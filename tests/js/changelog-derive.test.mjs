@@ -3,13 +3,14 @@
 // (test_changelog_derive_js.py).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(join(here, p), "utf8");
-const D = await import("data:text/javascript,"
-  + encodeURIComponent(read("../../app/web/js/changelog-derive.js")));
+// a file URL, not a data: one, so its `import { esc } from "./text.js"` resolves
+const D = await import(pathToFileURL(
+  join(here, "../../app/web/js/changelog-derive.js")).href);
 
 let failed = 0;
 function t(name, fn) {
@@ -65,6 +66,42 @@ t("the real changelog: every note lands in a card or is a Note:", () => {
     assert.deepEqual(loose, [], `v${v.version} shows loose notes`);
     assert.equal(groups.flat().length + rest.length, v.notes.length,
       `v${v.version} lost a note`);
+  }
+});
+
+t("**bold** becomes <b>, and nothing else turns into markup", () => {
+  assert.equal(D.rich("Press **Set as wallpaper** next to Play."),
+    "Press <b>Set as wallpaper</b> next to Play.");
+  assert.equal(D.rich("**A** and **B**"), "<b>A</b> and <b>B</b>");
+  assert.equal(D.rich("a lone ** stays"), "a lone ** stays");
+});
+
+t("escaping still holds: a tag in a note stays text, even inside bold", () => {
+  assert.equal(D.rich("<script>alert(1)</script>"),
+    "&lt;script&gt;alert(1)&lt;/script&gt;");
+  assert.equal(D.rich("**<img src=x onerror=y>**"),
+    "<b>&lt;img src=x onerror=y&gt;</b>");
+  assert.equal(D.rich(`Codes like "&amp;" & 'quotes'`),
+    "Codes like &quot;&amp;amp;&quot; &amp; &#39;quotes&#39;");
+});
+
+t("the real changelog: every version has a headline and an intro", () => {
+  const log = JSON.parse(read("../../app/web/changelog.json"));
+  for (const v of log) {
+    for (const k of ["title", "intro"]) {
+      assert.ok(typeof v[k] === "string" && v[k].trim(),
+        `v${v.version} has no ${k}`);
+    }
+  }
+});
+
+t("the real changelog: every ** opens and closes", () => {
+  const log = JSON.parse(read("../../app/web/changelog.json"));
+  for (const v of log) {
+    for (const s of [v.title, v.intro, ...v.notes]) {
+      assert.ok(!D.rich(s ?? "").includes("**"),
+        `v${v.version} has an unpaired ** in: ${s}`);
+    }
   }
 });
 

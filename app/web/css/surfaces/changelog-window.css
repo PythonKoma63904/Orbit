@@ -52,6 +52,10 @@
   border-radius: 99px; padding: 1px 7px; vertical-align: 1px; }
 .cl-notes { overflow-y: auto; padding: 26px 34px 34px; }
 .cl-notes h3 { margin: 0 0 5px; font-size: 1.55rem; letter-spacing: -.02em; }
+/* r37 announcement style: the one line under the headline that says what the
+   update brings — muted and italic so it reads as the lede, not a note */
+.cl-intro { margin: 0 0 8px; color: var(--text-dim); font-style: italic;
+  font-size: 1.05rem; line-height: 1.5; max-width: 78ch; }
 .cl-vsub { margin: 0 0 18px; color: var(--text-dim); font-size: .86rem; }
 /* the "N new · N changed · N fixed" anticipation summary */
 .cl-sum { display: flex; gap: 8px; margin: 0 0 22px; flex-wrap: wrap; }

@@ -42,8 +42,38 @@ def test_history_reaches_day_one():
 
 def test_notes_are_user_language():
     for v in _load():
-        for n in v["notes"]:
+        for n in [v.get("title", ""), v.get("intro", ""), *v["notes"]]:
             assert not DEV_SPEAK.search(n), f"dev-speak in v{v['version']}: {n}"
+
+
+PREFIXES = ("New: ", "Changed: ", "Fixed: ", "Note: ")
+
+
+def test_every_version_is_a_headline_an_intro_and_labelled_notes():
+    """r37, the announcement style: a headline, ONE intro line, then notes
+    that each say their card and read as a sentence once the window strips
+    the label.
+
+    The first character is judged with the `**` markup stripped — "New:
+    **What fits** on the wishlist…" paints as a capital W. A quote mark is
+    not a capital: a note that opens with one reads as a fragment in the card.
+    """
+    bad = []
+    for v in _load():
+        for k in ("title", "intro"):
+            if not (isinstance(v.get(k), str) and v[k].strip()):
+                bad.append(f"v{v['version']} has no {k}")
+        for n in v["notes"]:
+            p = next((p for p in PREFIXES if n.startswith(p)), None)
+            if p is None:
+                bad.append(f"v{v['version']} note has no New:/Changed:/"
+                           f"Fixed:/Note: label: {n[:60]}")
+                continue
+            first = n[len(p):].replace("**", "")[:1]
+            if not (first.isupper() or first.isdigit()):
+                bad.append(f"v{v['version']} note starts with {first!r} "
+                           f"after its label: {n[:60]}")
+    assert not bad, "\n".join(bad[:20])
 
 
 def test_no_merge_conflict_markers_survive_in_the_changelog():

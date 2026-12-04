@@ -922,8 +922,9 @@ def test_the_version_log_is_readable(browser, app_url):
         colour: getComputedStyle(li).color,
         dim,
         railBar: rail.offsetWidth - rail.clientWidth,
-        // the first LETTER: a note may open with a quote mark
-        // (“Open” on some games…, v3.52.2) and still be a sentence
+        // the first LETTER of the PAINTED text: a note may open with a
+        // **bold** label, which textContent has already stripped (the raw
+        // note's own first character is guarded in test_changelog.py)
         firstChar: (li.textContent.match(/\p{L}/u) || ['?'])[0],
       });})()"""))
     assert d["w"] >= 1000, f"the version log is only {d['w']}px wide"
@@ -938,6 +939,78 @@ def test_the_version_log_is_readable(browser, app_url):
     assert d["firstChar"].isupper(), (
         f"a note starts with {d['firstChar']!r} — stripping the 'Changed:' "
         f"prefix leaves a sentence fragment, not a patch note")
+
+
+def test_the_version_window_paints_its_intro_and_its_bold(browser, app_url):
+    """r37, the announcement style: every version is a headline, ONE line
+    saying what it brings, then the notes — and a button the user has to
+    find is written **bold**.
+
+    Both are easy to ship as data the window never shows: an `intro` key the
+    renderer ignores, or `**Set as wallpaper**` painted with its asterisks.
+    So this reads what is PAINTED — the intro's box, its computed style and
+    its place under the headline; the bold's computed weight and the absence
+    of a literal `**` — on the version that actually carries the markup."""
+    url, _ = app_url
+    _width(browser, 1400, 900)
+    _go(browser, f"{url}/#/", "document.querySelector('#version-pill')")
+    browser.eval("document.querySelector('#version-pill').click()")
+    time.sleep(1.0)
+    d = json.loads(browser.eval(r"""(async () => {
+      const log = await (await fetch('/changelog.json')).json();
+      const modal = document.getElementById('changelog-modal');
+      const pane = document.getElementById('cl-notes');
+      const intro = pane.querySelector('.cl-intro');
+      const h3 = pane.querySelector('h3');
+      const cs = intro && getComputedStyle(intro);
+      const r = intro && intro.getBoundingClientRect();
+      const p = pane.getBoundingClientRect();
+      const out = {
+        open: getComputedStyle(modal).display !== 'none',
+        want: log[0].intro,
+        text: intro ? intro.textContent : null,
+        display: cs && cs.display, vis: cs && cs.visibility,
+        opacity: cs && +cs.opacity, italic: cs && cs.fontStyle,
+        h: r && Math.round(r.height),
+        inside: !!r && r.top >= p.top && r.bottom <= p.bottom
+                && r.left >= p.left && r.right <= p.right,
+        under: !!r && r.top >= h3.getBoundingClientRect().bottom - 1,
+      };
+      // the newest version that writes a label in bold
+      const i = log.findIndex((v) =>
+        [v.title, v.intro, ...v.notes].some((s) => /\*\*.+?\*\*/.test(s || '')));
+      out.boldVersion = i >= 0 ? log[i].version : null;
+      if (i >= 0) {
+        document.querySelectorAll('#cl-rail .cl-railbtn')[i].click();
+        const b = pane.querySelector('b');
+        out.boldWeight = b ? +getComputedStyle(b).fontWeight : null;
+        out.boldText = b ? b.textContent : null;
+        out.stars = pane.textContent.includes('**');
+      }
+      return JSON.stringify(out);})()""", await_promise=True))
+    assert d["open"], "the version window never opened"
+    assert d["text"] is not None, (
+        "the newest version has an intro in changelog.json, but the window "
+        "paints no intro under its headline")
+    assert d["text"].strip() == d["want"].strip(), (
+        f"the intro painted {d['text']!r}, not the changelog's {d['want']!r}")
+    assert d["display"] != "none" and d["vis"] == "visible" and d["opacity"] > 0, (
+        f"the intro is in the page but not painted: display {d['display']}, "
+        f"visibility {d['vis']}, opacity {d['opacity']}")
+    assert d["h"] and d["h"] > 0 and d["inside"], (
+        f"the intro has no box inside the notes pane ({d['h']}px tall, "
+        f"inside: {d['inside']})")
+    assert d["under"], "the intro is not under the version's headline"
+    assert d["italic"] == "italic", (
+        f"the intro is set {d['italic']}, so it reads as one more note rather "
+        f"than the update's one-line lede")
+    assert d["boldVersion"], "no version in the changelog uses **bold**"
+    assert d["boldWeight"] and d["boldWeight"] >= 600, (
+        f"v{d['boldVersion']} writes a label in **bold**, but the window "
+        f"paints it at weight {d['boldWeight']}")
+    assert d["boldText"] and "*" not in d["boldText"], d["boldText"]
+    assert not d["stars"], (
+        f"v{d['boldVersion']} shows literal ** in the window instead of bold")
 
 
 def test_the_backlog_stage_clips_its_drifting_art(browser, app_url):

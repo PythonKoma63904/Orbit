@@ -14,7 +14,7 @@ import { registerSources } from "./labels.js";
 import { startTaskbar } from "./taskbar.js";
 import { initAddGame } from "./add-game.js";
 import { focusInto, keepTabIn } from "./dialogs.js";
-import { CATS, groupNotes } from "./changelog-derive.js";
+import { CATS, groupNotes, rich } from "./changelog-derive.js";
 import { openPalette, close as closePalette,
          isOpen as paletteOpen } from "./command-palette.js";
 import { initBell, closeBellPanel, noticeTitle, askRenamed } from "./notify-bell.js";
@@ -173,16 +173,19 @@ async function initChangelog() {
           <span class="cl-lbl">${esc(label)}</span>
           <span class="cl-n">${groups[i].length}</span>
         </div>
-        <ul>${groups[i].map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+        <ul>${groups[i].map((n) => `<li>${rich(n)}</li>`).join("")}</ul>
       </div>`;
     }).join("");
+    // Announcement style (r37): a headline, ONE line saying what the update
+    // brings, then the cards. Text goes through rich() — escaped, then **bold**.
     notesPane.innerHTML = `
-      <h3>${esc(v.title || `Version ${v.version}`)}</h3>
+      <h3>${rich(v.title || `Version ${v.version}`)}</h3>
+      ${v.intro ? `<p class="cl-intro">${rich(v.intro)}</p>` : ""}
       <p class="cl-vsub">v${esc(v.version)} · ${esc(v.date)}</p>
       ${summary ? `<div class="cl-sum">${summary}</div>` : ""}
       ${sections}
       ${rest.length ? `<div class="cl-sec"><ul>${rest.map((n) =>
-        `<li>${esc(n)}</li>`).join("")}</ul></div>` : ""}`;
+        `<li>${rich(n)}</li>`).join("")}</ul></div>` : ""}`;
     notesPane.scrollTop = 0;
   };
   pill.addEventListener("click", () => {

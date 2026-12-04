@@ -1,5 +1,14 @@
 // The version window's notes, sorted into its New / Changed / Fixed cards.
 // Pure (Node-tested: tests/js/changelog-derive.test.mjs); app.js paints them.
+import { esc } from "./text.js";
+
+/**
+ * A title, intro or note as HTML: escaped FIRST, then `**x**` becomes
+ * `<b>x</b>` — the one piece of markup changelog.json may carry (button and
+ * label names the user has to find). Escaping first is what keeps a `<script>` in a
+ * note plain text; the bold pass only ever sees `&lt;…&gt;`.
+ */
+export const rich = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
 
 // [prefix, label, icon, class key]
 export const CATS = [

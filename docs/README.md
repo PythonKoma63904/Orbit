@@ -83,5 +83,7 @@ tests/                 pytest files, tests/js Node suites, CDP driver
 - Reuse the shared modules listed in [web-ui.md](web-ui.md#shared-modules-one-implementation-each)
   instead of writing a second version; several are enforced by tests.
 - A user-visible change adds an entry to `app/web/changelog.json` and bumps
-  the version there.
+  the version there. An entry is a headline `title`, one `intro` sentence and
+  short notes, each starting `New:`, `Changed:`, `Fixed:` or `Note:`;
+  `**bold**` marks a button or setting to find (`tests/test_changelog.py`).
 - Run the whole suite, with Node and Edge installed, before sending a change.

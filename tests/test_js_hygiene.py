@@ -1016,4 +1016,10 @@ def test_favorite_is_spelled_one_way_on_screen():
             if (isinstance(n, ast.Constant) and isinstance(n.value, str)
                     and id(n) not in docs and re.search(r"favourit", n.value, re.I)):
                 hits.append(f"{p.relative_to(app_root)}:{n.lineno}")
+    # What's new is screen too: ui_code_views() has no .json, so the version
+    # window kept ten "favourites" — one in the very note announcing this rule
+    # (v3.53.0) — until r37 rewrote it.
+    log = (WEB_ROOT / "changelog.json").read_text(encoding="utf-8")
+    hits += [f"changelog.json: …{m.group(0)}…"
+             for m in re.finditer(r"\w*favourit\w*", log, re.I)]
     assert not hits, f"'favourite' on screen — orbit says 'favorite': {hits}"
