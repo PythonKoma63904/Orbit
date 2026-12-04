@@ -1,0 +1,88 @@
+/* The start-up screen — what the window shows between opening and Home.
+
+   Why this exists: `app.js` is a module with 70-odd dependencies, and the
+   first view then fetches the library and its artwork. Until all of that has
+   landed the shell is an empty sidebar and a blank `#view`, so the window sat
+   there saying nothing for as long as ten seconds, with no sign that it was
+   loading at all. This covers that gap with the orbit mark
+   turning and a line naming the step actually in progress.
+
+   It lives in the MARKUP (index.html), not in a view: every view module is
+   downstream of the wait it is covering, so anything JS-built would appear
+   only once the wait was already over.
+
+   The mark reuses the `ol-*` classes the brand logo and `orbitSpinner()`
+   already paint with (loading-and-dialogs.css owns their colour) — one mark,
+   three sizes, not a fourth drawing of the same thing. */
+
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;              /* above couch's 9000 bar — this covers everything */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  background: var(--bg, #131417);
+  transition: opacity .45s ease;
+}
+
+/* The one lit effect on this screen (one token per effect, and a
+   shadow on a black theme is made of light). It sits on the wrapper, so the
+   mark itself carries no second glow. */
+#boot .boot-halo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(circle at 50% 50%,
+    var(--accent-glow, rgba(140, 107, 223, .45)), transparent 62%);
+}
+
+/* The mark is the subject of this screen, so it is sized to be looked at —
+   the sidebar wears the same drawing at 30px. */
+#boot .boot-mark { width: 168px; height: 168px; }
+
+#boot .boot-word {
+  margin: 0;
+  font-family: var(--font-display, "Space Grotesk", system-ui, sans-serif);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  color: var(--text, #ececed);
+}
+
+/* Fixed height so a longer step name never nudges the mark above it. */
+#boot .boot-step {
+  margin: 0;
+  min-height: 20px;
+  font-family: var(--font-ui, "Inter", system-ui, sans-serif);
+  font-size: 14px;
+  color: var(--text-dim, #9a9da6);
+  transition: opacity .2s ease;
+}
+
+/* The flavour line (index.html rotates it). Quieter than the step above it, so
+   the two never compete: the real step is what the user reads, this is only
+   what tells them the window is alive while orbit has nothing true to report. Same
+   fixed height rule — "Deliberating…" and "Mulling it over…" must not move the
+   mark between them. */
+#boot .boot-flavour {
+  margin: -14px 0 0;
+  min-height: 18px;
+  font-family: var(--font-ui, "Inter", system-ui, sans-serif);
+  font-size: 12.5px;
+  color: var(--text-faint, #6d707a);
+}
+
+/* Dismissal: fade, then `hidden` takes it out of the layout for good.
+   `[hidden] { display: none !important }` is stated once in tokens-and-base
+   — this file must never restate it. */
+#boot.boot-out { opacity: 0; pointer-events: none; }
+
+/* The halo is the only thing that would keep animating behind a frozen mark,
+   and `#boot` is gone before the app's own reduce-motion switch is read, so
+   the transition above is all the motion there is. theme.js pauses the SVG
+   timeline itself (animateMotion ignores CSS). */

@@ -1,0 +1,92 @@
+/* wave 4: release calendar */
+/* 124px = "September 2026", the longest label, so the arrows never move */
+.cal-month { min-width: 124px; text-align: center; font-size: .95rem; }
+/* Today + the arrows + the month are ONE control: a narrow window wraps them
+   together instead of leaving "next" alone on a second row under the month
+   (qa30-cal-today; at 800 wide the Today button pushed it there). Compact,
+   so that at 800 it still shares the row with the title. */
+.cal-nav { flex: none; display: flex; align-items: center; gap: 6px; }
+.cal-nav #cal-today { padding: 0 10px; height: 32px; font-size: .85rem; }
+/* the grid used to run edge-to-edge — Monday flush against the sidebar and
+   Sunday flush against the window frame, under a header that starts at
+   --page-pad, so the last column read as cut off (round 7) */
+/* Seven columns of a MEASURED length, not `repeat(7, 1fr)` (a
+   stretching track above fixed 96px rows is the WebView2 shape). The wrapper is a
+   size container, so `100cqw` is the width this page actually has — it moves with
+   the window AND with the sidebar the user drags — and a calc() of it is a length that
+   resolves before layout, like the `clamp()` the Stats year grid uses. The
+   arithmetic: the content box (100cqw) minus the grid's own padding on both sides
+   minus the six 6px gaps, over seven. */
+.cal-wrap { container: cal / inline-size; }
+.cal-grid { display: grid;
+  grid-template-columns: repeat(7, calc((100cqw - 2 * var(--page-pad) - 36px) / 7));
+  grid-template-rows: 24px; grid-auto-rows: 96px; gap: 6px;
+  padding: 0 var(--page-pad); margin-bottom: 14px; }
+.cal-dow { height: 20px; font-size: .7rem; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint);
+  padding: 2px 6px; }
+.cal-cell { border: 1px solid var(--line); border-radius: 9px;
+  background: var(--surface-1); padding: 5px 7px; overflow: hidden;
+  position: relative; }
+.cal-cell.empty { background: transparent; border-color: transparent; }
+.cal-cell.today { border-color: var(--accent); }
+/* cover size + titles in the library toolbar (r7-poster-size-toolbar) — the
+   S/M/L buttons carry letters, not icons, so they need a text-button shape.
+   Tighter than the gap between the toolbar's other buttons so the three read
+   as ONE control, the way the grid/list pair does. */
+.size-toggle { gap: 2px; margin-left: -4px; }
+.size-toggle .size-btn { font: 700 11.5px var(--font-ui); letter-spacing: .04em;
+  min-width: 34px; }
+#titles-toggle { font: 700 12px var(--font-display); letter-spacing: -.01em; }
+
+/* an empty month points at the next one that holds something (r7-calendar-empty) */
+.cal-empty { margin: 0 var(--page-pad) 14px; padding: 46px 24px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--surface-1);
+  display: flex; flex-direction: column; align-items: center; text-align: center; }
+.cal-empty-month { font-size: .74rem; letter-spacing: .11em; text-transform: uppercase;
+  color: var(--text-faint); margin-bottom: 9px; }
+.cal-empty h2 { font-family: var(--font-display); font-size: 1.2rem; margin-bottom: 6px; }
+.cal-empty p { color: var(--text-dim); font-size: .92rem; margin-bottom: 18px; }
+.cal-empty p b { color: var(--text); }
+.cal-empty-art { width: 122px; height: 183px; border-radius: 10px; object-fit: cover;
+  box-shadow: var(--shadow-3); margin-bottom: 18px; }
+
+.cal-day { display: block; height: 14px; line-height: 14px;
+  font-size: .72rem; color: var(--text-faint); position: relative; z-index: 2; }
+/* on the one day of the month that matters, the number sat in --text-faint on
+   top of the release's key art and vanished (round 7) */
+.cal-cell.has-ev .cal-day { color: #fff; font-weight: 700;
+  text-shadow: 0 1px 5px #000, 0 0 3px #000; }
+.cal-cell.today .cal-day { color: var(--accent-hover); font-weight: 700; }
+/* A day's releases SHARE the cell (V2-07): a flex column, each tile an equal
+   slice. They were each `position: absolute; inset: 0`, so two on one day sat
+   exactly on top of one another and the earlier one could not be reached. */
+.cal-evs { position: absolute; inset: 0; display: flex; flex-direction: column;
+  gap: 2px; }
+/* a lone release's art fills the cell and the day number sits on it (the approved
+   look); a SHARED day starts its stack below the number, or the number lands on
+   the first title ("12" over "Dave the Diver") */
+.cal-evs.multi { top: 20px; }
+.cal-ev { position: relative; flex: 1 1 0; min-height: 0; display: block;
+  cursor: pointer; color: inherit; text-decoration: none; }
+/* a real link now (keyboard-reachable): the ring goes INSIDE the tile, because
+   the cell clips anything drawn outside it */
+.cal-ev:focus-visible { outline-offset: -2px; }
+.cal-ev img { position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; opacity: .5; }
+.cal-cell.has-ev:hover .cal-ev img { opacity: .75; }
+.cal-ev i { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 2;
+  font-style: normal; font-size: .68rem; font-weight: 700; color: #fff;
+  text-shadow: 0 1px 5px #000; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+/* more than three on one day: the last slot says how many are folded in */
+.cal-more { flex: 0 0 22px; position: relative; z-index: 2; display: block;
+  box-sizing: border-box; width: 100%; height: 22px; padding: 0; border: 0;
+  border-radius: 0; background: var(--surface-2);
+  color: var(--text); font: 800 .66rem var(--font-ui); letter-spacing: .03em;
+  cursor: pointer; }
+.cal-more:hover { color: var(--accent-hover); }
+.cal-ev .cal-studio { position: absolute; top: 4px; right: 5px; z-index: 2;
+  font-size: .58rem; font-weight: 800; letter-spacing: .04em; padding: 2px 6px;
+  border-radius: 5px; background: var(--accent); color: #fff; max-width: 70%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

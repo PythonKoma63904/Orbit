@@ -1,0 +1,1428 @@
+[
+  {
+    "version": "3.55.1",
+    "date": "2026-12-04",
+    "title": "The whole series, originals included",
+    "notes": [
+      "Fixed: a series page now lists the original game when you own a newer one with the same name. Owning Tomb Raider (2013) used to hide Tomb Raider (1996) from the full series, and the same went for God of War, Doom and others.",
+      "Fixed: a game folder you link in Settings (or with the + in the sidebar) now shows up in the sidebar straight away, with its games counted, instead of only after you leave the page."
+    ]
+  },
+  {
+    "version": "3.55.0",
+    "date": "2026-12-04",
+    "title": "orbit on handhelds",
+    "notes": [
+      "New: orbit recognises Windows handhelds (MSI Claw, Lenovo Legion Go, ASUS ROG Ally and similar). Settings has a This PC choice to say so yourself: Auto, Handheld or Desktop.",
+      "New: couch mode works by touch. Tap a game to open it, swipe through rows, tap the button hints at the bottom, and use the Back button in the corner of a game.",
+      "New: an “Open couch mode” hotkey (Ctrl+Alt+C). On a handheld you can give it to one of the extra buttons in the maker's app; Settings tells you which one.",
+      "Changed: on smaller screens the couch Library wall now fits a third column instead of leaving a gap at the side."
+    ]
+  },
+  {
+    "version": "3.54.0",
+    "date": "2026-12-04",
+    "title": "Ten small improvements",
+    "notes": [
+      "New: hold Ctrl and click covers on All games to pick several at once; Esc or Done leaves.",
+      "New: clearing your filters shows an Undo button that brings them back exactly as they were.",
+      "New: a “Back to top” button at the end of a long All games wall.",
+      "New: when nothing matches, orbit says what you searched for.",
+      "New: the Backlog heading shows how many games are left after you pick a mood or tag.",
+      "New: “What fits” on the wishlist shows how much of your budget is left.",
+      "New: the price-alert box shows what the game costs today.",
+      "New: a Today button on the Calendar, and “Back to” names the year when it's a different one.",
+      "New: hover a cut-off name in the sidebar to see all of it.",
+      "New: the Wallpaper wall marks the picture that's on Screen 1, Screen 2 or both.",
+      "Fixed: on All games, the filter tags and “Clear all” were hidden under the artwork banner's shade."
+    ]
+  },
+  {
+    "version": "3.53.0",
+    "date": "2026-12-03",
+    "title": "A big round of fixes from a full app test",
+    "notes": [
+      "New: in couch mode, press M on the keyboard to open or close the Quick menu.",
+      "Changed: “Watch again” at the end of Stats now plays the whole story again from the start.",
+      "Changed: Storage now says “installs” and explains why it can show more than the sidebar — demos, trials and test servers count there but are merged into their game in the sidebar.",
+      "Changed: deleting one game now asks about that game by name.",
+      "Fixed: switching tabs in couch mode no longer freezes for a moment, so quick button presses aren't lost.",
+      "Fixed: Calendar releases and Storage rows can be reached and opened with the keyboard, and going back from a release returns to the month you were looking at.",
+      "Fixed: game names in the bell's achievement list are no longer cut off, and long names in Storage use the space beside them.",
+      "Fixed: the “What's new” window works with the keyboard — Tab stays inside it and Esc returns you to where you were. Every other pop-up got the same treatment.",
+      "Fixed: some release notes in “What's new” appeared outside their section; they now sit in it.",
+      "Fixed: pinning or unpinning a collection updates the sidebar straight away, and the series cover wall lines up with its heading.",
+      "Fixed: pressing Esc while dragging a wallpaper picture now cancels the drag.",
+      "Fixed: at narrow window sizes, Settings no longer has buttons, fields or drop-downs sticking out of their boxes, and Stats figures no longer break onto two lines.",
+      "Fixed: the “Re-scan every N hours” box now shows the number that was actually saved.",
+      "Fixed: “favorite” is now spelled the same way everywhere."
+    ]
+  },
+  {
+    "version": "3.52.2",
+    "date": "2026-12-03",
+    "title": "Escape, window dragging and wishlist links",
+    "notes": [
+      "Fixed: the Open button on some games you brought in from your Steam wishlist showed “only http(s) links can be opened” instead of opening the store page. They now open Steam like the rest.",
+      "Escape now leaves “Select multiple” on All games and “Clear out…” on the Backlog, the same as pressing Done.",
+      "Fixed: dragging the window narrower or wider could make orbit's rows of game cards report an internal error at some window widths (most often with Windows display scaling at 125%). Nothing looked different, but it no longer happens."
+    ]
+  },
+  {
+    "version": "3.52.1",
+    "date": "2026-12-03",
+    "title": "Store names and DLC pictures",
+    "notes": [
+      "Fixed: some game names on the Store page and in GOG's giveaway showed codes like “&amp;amp;” instead of “&”.",
+      "Fixed: on a game's page, a Steam DLC's wide picture was cropped into a narrow poster so only its middle showed. It now keeps its shape."
+    ]
+  },
+  {
+    "version": "3.52.0",
+    "date": "2026-12-02",
+    "title": "One key is enough",
+    "notes": [
+      "You no longer need both metadata keys: an IGDB key on its own now brings game details, covers and screenshots, and a SteamGridDB key on its own brings covers, backgrounds and logos. With both, nothing changes.",
+      "The first-run welcome screen's buttons and key boxes now look like the rest of orbit instead of plain Windows boxes."
+    ]
+  },
+  {
+    "version": "3.51.1",
+    "date": "2026-12-02",
+    "title": "Honest sync errors",
+    "notes": [
+      "Fixed: when a store sync failed for a reason orbit didn't expect, it marked your account as needing to be reconnected and told you to disconnect and reconnect — even though your sign-in was fine. It now says the sync failed, leaves your sign-in alone, and asks you to try again later.",
+      "The Game Pass catalogue now shows the games available in your country, not the American list."
+    ]
+  },
+  {
+    "version": "3.51.0",
+    "date": "2026-12-01",
+    "title": "A Wallpaper page, a desk that changes by itself, and prices where you live",
+    "notes": [
+      "New: a Wallpaper page in the sidebar — your two screens on top, all your game banners below. Drag a banner onto a screen to make it your wallpaper, or drop it between the screens to spread one picture across both. No mouse? Click a banner, then a screen.",
+      "Your wallpaper can now change by itself: every 10 minutes, 30 minutes, hour or day, a different game on each screen, from your most played, your favourites or one of your collections. Pictures that would look blurry are skipped. Settings › Automation › Your wallpaper.",
+      "New switch, off by default: put the game you're playing across all your screens, with its logo on your main screen. Turning both off puts back the wallpaper you had before.",
+      "In couch mode, the Menu has “Set as wallpaper” for the game you're on — screen 1, screen 2 or both.",
+      "Prices in the Store, deals, wishlist and price alerts can now follow your Windows region or a country you pick (Settings › General › Prices for), in that country's currency. Yours stays Germany and euros until you change it.",
+      "A price alert you set in one currency pauses while you look at another country's prices, and comes back when you switch back.",
+      "The installer now shows orbit's licence (GPL-3.0) and installs the credits for everything orbit uses. It's also about 10 MB smaller.",
+      "Fixed on the Light theme: the screen names on the wallpaper map and the chosen option in two-way switches (like All Owned / Installed) were hard to read.",
+      "Fixed: “Fetch controller support” and other button rows in Settings were cut off in a narrow window."
+    ]
+  },
+  {
+    "version": "3.50.0",
+    "date": "2026-11-30",
+    "title": "Your games on your desktop, League's whole evening, and folders that keep their games",
+    "notes": [
+      "New: Set a game's art as your desktop wallpaper. Press “Set as wallpaper” next to Play on a game's page, pick a screen on a small map of your monitors — or “Across both screens” to spread one picture over your whole desk, lined up at the edge between them.",
+      "orbit tells you before you set it if a picture will look soft on that screen, and Undo puts your old wallpaper back.",
+      "If you rename or move a game's folder, orbit now asks “Is this the same game?” — say yes and it moves over with all your playtime, notes, tags, favourites and artwork. A scan that runs on its own leaves you a notification to answer.",
+      "orbit now records the time you spend in the League of Legends client — lobby, queue, champ select, after the game — as well as your matches. League's page shows both, without counting any minute twice.",
+      "New switch in Settings › Automation: count League's client time as playtime too. It's off, so only matches count unless you turn it on.",
+      "Fixed: after a long queue, League's next match could go unrecorded.",
+      "The Backlog's Co-op mood now picks games you can really play together — co-op or split-screen — instead of every game with online play. A game orbit knows little about may be missed.",
+      "Couch mode now grows to fit a 4K TV set to 100% scaling, instead of drawing everything at half size. At 150% or more it looks exactly as before."
+    ]
+  },
+  {
+    "version": "3.49.4",
+    "date": "2026-11-30",
+    "title": "Trailers play again, and a smoother hover",
+    "notes": [
+      "Fixed: trailers could show YouTube's “Sign in to confirm you're not a bot” page instead of playing. orbit now plays Steam's own trailer wherever a game has one — on Home, in couch mode, on a game's page and on the wishlist — which needs no sign-in.",
+      "A game without a Steam trailer still tries YouTube, but you only ever see it once it is actually playing; if it can't play, the artwork simply stays.",
+      "Pressing Play on a game page's trailer that can't play now offers “Watch the trailer on YouTube”, which opens it in your browser.",
+      "Fixed: pointing at a cover drew its outline first and its glow a moment later, so the light seemed to arrive in two steps. Both now fade in together, on every kind of card.",
+      "Couch mode's Store no longer just says “Loading the store…”: placeholder shelves hold the page's shape, and the real cards fade in along each row when they arrive.",
+      "Fixed: a store picture that failed to load showed a broken-image icon on the TV. The card now shows the game's name instead."
+    ]
+  },
+  {
+    "version": "3.49.3",
+    "date": "2026-11-19",
+    "title": "The sidebar shows where you are",
+    "notes": [
+      "Fixed: opening Wishlist, Achievements, Stats or Settings left the sidebar lit on the page you came from — say, Backlog — while the link you'd clicked never lit at all. Now the page you're on is the one highlighted.",
+      "Fixed: reloading orbit on a page like the Backlog could come up with nothing highlighted in the sidebar."
+    ]
+  },
+  {
+    "version": "3.49.2",
+    "date": "2026-11-08",
+    "title": "Safer under the hood",
+    "notes": [
+      "Updated: the parts orbit uses to download artwork, talk to the stores and read images are now on their newest versions, which close several known security holes — including one where a booby-trapped picture could crash orbit. Nothing looks or works differently."
+    ]
+  },
+  {
+    "version": "3.49.1",
+    "date": "2026-11-08",
+    "title": "Your saves and your games' pictures stay where they belong",
+    "notes": [
+      "Fixed: restoring a save backup while a save file was in use (by the game, OneDrive or Steam Cloud) could empty or damage your current saves. orbit now stops and tells you before anything changes, and won't restore while the game is running.",
+      "Fixed: a newly added game could turn up wearing a deleted game's cover, achievement ticks or save backups. That can no longer happen.",
+      "Changed: deleting a game or removing a folder now also clears its pictures, achievement ticks, save backups and per-game choices, and the delete question says so. Leftover pictures from games deleted earlier are tidied away the next time orbit starts.",
+      "Fixed: the Free up space page counted some game folders many times over, and a game being updated while orbit measured it lost its size."
+    ]
+  },
+  {
+    "version": "3.49.0",
+    "date": "2026-11-08",
+    "title": "Updates that don't close your games, steadier couch mode, and settings that stick",
+    "notes": [
+      "Fixed: installing an orbit update while a game you started from orbit was running closed the game too. The installer now asks orbit to quit politely and never touches your games, and uninstalling only removes what orbit itself put there.",
+      "Fixed: your IGDB secret could end up in orbit's log file and in the Settings fetch list when a request failed. It no longer travels where an error message can repeat it, and if Twitch rejects your keys orbit now says so plainly instead of retrying every game.",
+      "Fixed: changing a setting could quietly undo another one you'd just changed — for example the sidebar width or wall-only mode coming back after you touched something else in Settings. Every setting now saves only what you changed.",
+      "Fixed: a settings file saved by some Windows tools (with a hidden BOM or in UTF-16) made orbit forget all your settings or fail to start. It now reads them, and a damaged file is kept safely aside instead of being overwritten.",
+      "Fixed: hotkeys that orbit can't use were still shown as \"Saved\", the General tab's keys and \"Official stores only\" only stuck after pressing Save, and \"Sync all\" hid which accounts failed. Each now tells you what happened.",
+      "Fixed: in couch mode, hiding keyboard-only games no longer blanks the screen behind the menu, the \"Exit couch mode?\" prompt can no longer get stuck on screen, B from a search goes back to the tab you came from, and errors now show on the TV instead of behind it.",
+      "Fixed: couch mode said \"Multiplayer\" for every game, including single-player ones, and Home now fits on a 1280×720 TV picture.",
+      "Fixed: the \"A hundred hours\" badge only counted time orbit had watched itself, so it stayed locked; it now counts all your playtime, like Stats.",
+      "Fixed: matching sometimes picked a bundle or a DLC instead of the game (a bundle, a season pass), and titles written without spaces, like \"Voyager33\", now find their game.",
+      "Fixed: a capture belonged to every game whose name started the same way (Fallout took Fallout 2's screenshots); captures now go to the game whose title they really are. Achievement icons are saved for offline use.",
+      "Fixed: Discord's \"now playing\" status now stays visible instead of vanishing the moment it's set, and the controller is no longer read in the background while you're in a game.",
+      "Fixed: orbit now remembers small things between launches — like \"Not tonight\" — instead of forgetting them every time it closes."
+    ]
+  },
+  {
+    "version": "3.48.1",
+    "date": "2026-11-04",
+    "title": "The game page, wishlist and Store mean what they say",
+    "notes": [
+      "Fixed: the stars on a game's page were labelled \"critic score\" but showed IGDB's combined rating, so they could disagree with the Critics line right below them. They're now called a rating.",
+      "Fixed: a background you picked for only one place (this page, big Home cards or small cards) was kept as a web link, so it vanished offline and the page lost its colour wash. It's now saved with your other art.",
+      "Fixed: the wishlist's two price-alert boxes explained an empty answer in opposite ways. They now share one wording that's true for Must and Someday games.",
+      "Fixed: \"Last played\" ignored a later date from Steam, so the \"where was I?\" reminder could pop up for a game you played yesterday.",
+      "Fixed: switching Store tabs while a page was loading could show the previous tab's games under the new one, and when the stores couldn't be reached the Store said there were no sales instead of saying it couldn't reach them.",
+      "Fixed: the release calendar opened on the wrong month and circled yesterday between midnight and two in the morning, and two releases on the same day sat on top of each other.",
+      "Fixed: pressing Cancel in \"Edit info\" kept what you'd typed and saved it the next time, the ⋯ menu now closes when you click elsewhere or press Escape, and a failed \"Fix match\" now says why.",
+      "Fixed: playtimes like 1 h 59 min 50 s now read \"2 h\" instead of \"1 h 60 min\".",
+      "Fixed: the wishlist price chart lost its starting point an hour after each price check, and a failed wishlist load or import no longer leaves the page stuck.",
+      "Fixed: a free game no longer gets a \"key €0.00\" line, and a notification is only marked as seen once orbit has actually shown it to you."
+    ]
+  },
+  {
+    "version": "3.48.0",
+    "date": "2026-11-04",
+    "title": "Price alerts you can trust",
+    "notes": [
+      "Fixed: a sale that had ended stayed on your wishlist card and in Home's \"Price drops\" as if it were still on. The price now goes away with the sale, and the next sale is announced as new.",
+      "Fixed: a price you set yourself now alerts when the game reaches it even if it isn't marked as on sale, and it shows on Home too.",
+      "Fixed: price alerts no longer go silent for good on games that a key shop always lists at a discount.",
+      "Fixed: \"This isn't the right game\" now also forgets the wrong game's price chart and loads the right one straight away.",
+      "New: release dates and \"is out\" notices now work for games you imported from Steam or GOG or added by hand, as long as orbit can find an exact match.",
+      "Fixed: no more \"free right now\" for free-to-play games or games you already own, no more \"was 0\" on free Epic items, Epic freebies that have ended no longer say \"claim it\", and a game given away again later is announced again.",
+      "Fixed: importing a big wishlist no longer holds up the rest of orbit — before, it could even stop a play session from being saved.",
+      "Fixed: \"ELDEN RING™\" and \"Elden Ring\" now count as the same game when you add or import.",
+      "Fixed: Steam news snippets no longer show image links or stray codes like &amp;amp;, and the gift emoji is gone from older notices.",
+      "Fixed: a short store outage is no longer remembered for hours as \"no deals\", \"no demo\" or \"nothing coming soon\", and a slow store can no longer hang a page."
+    ]
+  },
+  {
+    "version": "3.47.6",
+    "date": "2026-11-04",
+    "title": "Stats tells the truth at every window size",
+    "notes": [
+      "Fixed: the \"Where your hours went\" page was cut off on a normal 1920-wide window — the last genre card, the heading and the footer ran off the edge — and \"Most played\" was cut off on any window narrower than about 1700. Every Stats page now fits at every size, down to the smallest window orbit allows.",
+      "Fixed: the genre page understated a genre's share of your time. Each genre's share is now worked out against all of your hours.",
+      "Fixed: on the \"Your #1\" page, the \"last played\" figure sat higher than the two figures beside it. All three now line up.",
+      "Fixed: some Stats captions said things that weren't true for your library — a \"first added\" year that was really when orbit imported your games, a store count that included orbit itself and a game folder, a year image heading over all-time totals, and \"you mostly play in under 30 minutes\" when that's only the most common length.",
+      "Fixed: Stats counted hidden games in \"games collected\", and \"your favourite genre\" had two different answers in different places. Both now match the rest of orbit.",
+      "Fixed: hovering a card on Stats now reacts straight away; before, it waited behind the page's own entrance animation, and the finale's covers took two seconds to respond.",
+      "Fixed: on the Backlog, \"Fit all\" now really fits every game, the trailer link in the large reading panel works and its screenshots show up, and while picking games to take off the pile only the ones you ticked wear the ring.",
+      "Fixed: taking a game off the pile while picking no longer leaves it counted as selected, and undo now puts each game back exactly as it was, including games you own on two stores."
+    ]
+  },
+  {
+    "version": "3.47.5",
+    "date": "2026-11-02",
+    "title": "Nothing floats over your dialogs any more",
+    "notes": [
+      "Fixed: an open question like \"Take these games off the pile?\" left the selection bar and the now-playing pill lit and clickable on top of it. Dialogs now cover them.",
+      "Fixed: the selection bar's buttons were squeezed into two-line labels on mid-size windows, and the now-playing pill, the selection bar and notifications could sit on top of each other. They now stack neatly, centred on the page.",
+      "Fixed: in couch mode the Achievements wall overlapped its cards at the Large size, and the first card of each row lost the top of its outline.",
+      "Fixed: the Store's cards, tabs and buttons had lost their thin outlines.",
+      "Fixed: on the Light theme the game name on the now-playing pill was unreadable, and dialogs, menus and bars have proper shadows on the OLED and Light themes.",
+      "Fixed: covers of games that aren't installed zoomed instantly on hover while the others eased; they all ease now, and the gloss sweep is quicker.",
+      "Changed: the game page now uses the whole window on large screens instead of stopping at a fixed width, and its facts card drops under the gallery when the page gets narrow, however wide your sidebar is.",
+      "Changed: the Wishlist's Add button is now the same main button as Play and Scan.",
+      "Changed: the sidebar fades at the bottom when there are more entries below, and \"Singleplayer\" now fits its label.",
+      "Fixed: with reduced motion on, the wishlist backdrop no longer waits three seconds to appear."
+    ]
+  },
+  {
+    "version": "3.47.4",
+    "date": "2026-11-02",
+    "title": "A scan leaves your fixes alone, and logins stop breaking themselves",
+    "notes": [
+      "Fixed: a game you renamed with Fix match went back to its folder name at the next scan, and Re-link game was undone the same way. orbit now remembers the name and the place you chose.",
+      "Fixed: games whose folder no longer exists, such as a GOG or Battle.net game you deleted by hand, no longer show as installed with a Play button that can only fail. Your playtime and notes are kept, and they return if the folder does.",
+      "Fixed: two syncs at the same moment could make a working GOG, Epic or Xbox login show \"Needs reconnect\". Sign-ins are now refreshed once, slightly early, and retried once if a store rejects one mid-sync.",
+      "Fixed: launch options containing Windows paths, like -savedir D:\\Saves\\one, lost their backslashes on the way to the game. They now arrive exactly as typed.",
+      "Fixed: when a game can't start, orbit says why in plain words, a game that needs administrator rights now shows the Windows permission prompt, and double-clicking Play no longer starts a game twice.",
+      "Fixed: a desktop shortcut that can't start its game now tells you so with a tray notification instead of doing nothing.",
+      "Fixed: a Steam profile with private game details now tells you to set Game details to Public, instead of reporting 0 games and later asking you to sign in again.",
+      "Fixed: if a store hiccups while you are connecting, orbit now says nothing was saved and to try again, and a damaged connections file no longer breaks the Connections page.",
+      "Fixed: Hearthstone and Heroes of the Storm no longer appear twice once installed, and Xbox games no longer get a second copy each time they update.",
+      "Fixed: automatic scanning could stop for the rest of the session after one failed settings read, one unreadable launcher could stop the others, and a linked folder that couldn't be read marked all its games not installed.",
+      "Fixed: a launcher library such as SteamLibrary is no longer listed as a game, and Start with Windows now reads off when its entry is stale or you switched it off in Task Manager."
+    ]
+  },
+  {
+    "version": "3.47.3",
+    "date": "2026-11-02",
+    "title": "The library wall, hearts and right-click menu tell the truth",
+    "notes": [
+      "Fixed: a heart you clicked on a library cover forgot itself the next time the wall redrew, so a search or a sort turned it off again even though the game was still in your Favorites.",
+      "Fixed: hiding a game you own on two stores only hid one copy, so it came straight back while orbit said it was hidden. Favourites, status and hiding now apply to every copy.",
+      "Fixed: \"Uninstall…\" in the right-click menu had never worked, and \"Open store page\" failed on every game. Both work now.",
+      "Fixed: \"Scan launchers\" stayed greyed out after one use, and a failed scan said nothing.",
+      "Fixed: a game installed on one store and not on another showed up under both Installed and Not installed, and the filter panel's counts didn't match the wall. The wall now works from the merged games, so the numbers agree, and the sidebar's All games and Installed counts now match what the wall shows.",
+      "Fixed: while artwork was downloading, the wall redrew every two seconds and threw away your keyboard position.",
+      "Fixed: the \"Set status\" menu no longer runs off the bottom of the window, Escape closes the right-click menu, and only one toolbar popup can be open at a time.",
+      "Fixed: on a collection, the hover buttons no longer sit on top of the facts line on smaller windows, and an empty collection now shows an Add games button you can actually see.",
+      "Fixed: double-clicking Add game made two copies, and double-clicking a heart on Home could leave the screen and your Favorites disagreeing."
+    ]
+  },
+  {
+    "version": "3.47.2",
+    "date": "2026-10-29",
+    "title": "The sidebar, Escape and search behave",
+    "notes": [
+      "Fixed: after you opened Stats or Achievements, clicking All games, Favorites, Installed or any other library link in the sidebar did nothing until orbit was restarted.",
+      "Fixed: clicking two links very quickly could leave the first page on screen under the second one's name.",
+      "Fixed: Escape now closes only the thing on top — the dialog, the menu or the quick-search palette — instead of everything at once, and the keyboard goes back to where you were when a dialog closes.",
+      "Fixed: searches like hltb:>5, beat:<10, genre:\"turn-based strategy\" and year:2010..2020 now find what they say.",
+      "Fixed: the \"What should I play?\" line in quick search showed a line of code instead of its icon.",
+      "Fixed: the notification bell's panel could slide under parts of a page, and some notices showed an emoji.",
+      "Fixed: the \"… added to …\" message after a game now also appears when you go straight from one game to another.",
+      "Fixed: the quick-launch popup dropped characters like ' and & from game names, and its arrow keys could pick a game that wasn't on screen.",
+      "Fixed: \"Scan my launchers\" in first-run setup and \"Add selected\" in folder review stayed greyed out after one use.",
+      "Changed: when something goes wrong you now get a plain sentence instead of \"INTERNAL SERVER ERROR\" or \"Failed to fetch\"."
+    ]
+  },
+  {
+    "version": "3.47.1",
+    "date": "2026-10-28",
+    "title": "Every minute you play is counted — once",
+    "notes": [
+      "Fixed: when a game's own launcher handed over to its store app — League of Legends, Ubisoft and EA games do this — orbit saw the game for a moment, saved a zero-second session and stopped watching, so the evening you then played was never recorded. orbit now waits for the game itself and starts counting when it actually appears.",
+      "Fixed: a game that took longer than two minutes to start after you pressed Play (a Steam update, a slow store login, League's lobby) was not tracked at all. orbit now waits up to half an hour, and keeps watching for ten minutes after a game closes in case it restarts itself.",
+      "Fixed: putting your PC to sleep with a game open counted the whole night as play. Sleep no longer counts: the session ends when the PC went to sleep, and a new one starts when you wake it.",
+      "Fixed: if orbit was closed by force — a crash, shutting Windows down, or an update — the session in progress was lost. orbit now saves a running session every minute and finishes it the next time it starts.",
+      "Fixed: in rare cases one session could be saved again every few seconds, so one hour showed up as six, and setting the PC's clock back while playing could subtract time from a game. A session now counts exactly once, and playtime can only go up.",
+      "Fixed: a game played more than fifty times said \"50 sessions\" forever, and a launch that handed straight over to a store app showed up as \"Played for —\"."
+    ]
+  },
+  {
+    "version": "3.47.0",
+    "date": "2026-10-27",
+    "title": "Restoring a backup brings your settings back — safely",
+    "notes": [
+      "Changed: restoring a backup now brings your settings back too — theme, sidebar, Home rows, game folders and the rest. A tick box, on by default, lets you keep this PC's settings instead.",
+      "Fixed: restoring a backup that was made without your API keys used to wipe the IGDB and SteamGridDB keys on this PC. Your keys now stay unless the backup has its own.",
+      "Fixed: if a restore can't finish, everything now goes back exactly as it was. Before, a restore that failed halfway could leave covers on the wrong games, or no artwork at all.",
+      "New: backups now include your save-game snapshots. Restoring adds the old ones back without removing any newer ones.",
+      "Fixed: your IsThereAnyDeal key stayed in a backup even when you hadn't ticked \"Include my API keys\". It's left out now.",
+      "Changed: backups are smaller (orbit's own thumbnail cache is left out), the Export button can't be double-clicked into two broken backups, and an update no longer makes the Backup page claim your settings changed."
+    ]
+  },
+  {
+    "version": "3.46.2",
+    "date": "2026-10-27",
+    "title": "Other websites can no longer talk to orbit",
+    "notes": [
+      "Fixed: a web page open in your normal browser could quietly send orbit commands — add a game, launch a program, change settings, or read your API keys. orbit now only listens to its own window and its own helpers, and refuses everything else."
+    ]
+  },
+  {
+    "version": "3.46.1",
+    "date": "2026-10-27",
+    "title": "A save restore keeps the backups you asked to keep",
+    "notes": [
+      "Fixed: restoring one of a game's save backups quietly deleted older backups down to five, even when you had asked orbit to keep more. It now keeps exactly as many as your setting says."
+    ]
+  },
+  {
+    "version": "3.46.0",
+    "date": "2026-10-26",
+    "title": "orbit opens in about two seconds now",
+    "notes": [
+      "Fixed: orbit took ten to twenty seconds to open, and almost all of it was one thing. Every launch, orbit read Steam's own achievement files for every Steam game you own — and the way it read them re-read each whole file once per line inside it, which on a large library was close to twenty seconds of solid work before the window could even paint. It now does the same job in a tenth of a second. The window appears in under a second and your games are on screen in about two, where both used to take around twenty.",
+      "Fixed: because that work was hogging the machine, the start-up screen itself could not paint for the first few seconds either — so the window opened black and looked dead before the spinning orbit mark appeared. It now shows up right as the window does.",
+      "New: a second line on the start-up screen with a bit of personality — Cooking…, Thinking…, Deliberating… — which turns over while orbit is still fetching its own bits and genuinely has nothing to report. The line above it still names the real step whenever there is one to name.",
+      "Changed: the confirm you get when taking games off the pile now shows each game's cover with its name beside it, the explanation underneath with a line between them, and the buttons centred. It also stops the buttons sliding off the bottom of a short window when there are a lot of games.",
+      "Changed: covers now lift and settle a little faster when you point at them — the Backlog wall in particular, which was the slowest in the app.",
+      "New: couch mode can draw its covers Small, Medium or Large. It is in the couch menu (☰ → Card size), and the wall re-flows to match.",
+      "Changed: the clock in couch mode was sitting seven pixels above everything else in the top bar, which is why it looked stuck on rather than part of it. It now lines up with the row, and it fades out while you are watching a trailer full-screen — it stays put behind the artwork on the home screen, which is only wallpaper."
+    ]
+  },
+  {
+    "version": "3.45.0",
+    "date": "2026-09-08",
+    "title": "Nothing gets cut off when you resize the window",
+    "notes": [
+      "Fixed: on a smaller or shorter window the Stats \"Your taste, fingerprinted\" page cut off the row of games underneath the chart — silently, with no scrollbar to tell you anything was missing. It now lays those covers out in a row and shrinks them so everything fits.",
+      "Fixed: the streak medal on Stats named the wrong game. It was showing your most-played game of all time rather than the one you actually played during that streak.",
+      "Fixed: two of the six points on the playstyle chart could never score. \"Co-op\" and \"Competitive\" describe how a game is played, and the data orbit reads keeps that separate from genres.",
+      "Changed: orbit now tests itself at five window sizes on every page, and fails its own build if anything is cut off at any of them."
+    ]
+  },
+  {
+    "version": "3.44.0",
+    "date": "2026-09-08",
+    "title": "The Stats artwork is sharp again, and “Fit all” stops hiding its own words",
+    "notes": [
+      "Fixed: the big artwork behind the Stats pages was blurry. When orbit started sending every picture at the size it is drawn, the Stats backdrops were told to use a cover's width — so a full-screen image was being blown up from a thumbnail. They are sent at full width again.",
+      "Fixed: on the Backlog's \"Fit all\", the game's logo, title and description were pushed up off the top of the screen and only the Play button was left. The banner now shrinks its contents to fit that view instead of cropping them away — so you can still see every game at once, and read what you are pointing at.",
+      "Fixed: restoring a backup could leave orbit still using the settings it had before the restore, until something else happened to change them.",
+      "Fixed: three more places on the Stats page were still asking for artwork smaller than they draw it — the big background, the game's poster and its logo. All of them are sharp now, and orbit will fail its own tests in future if any picture anywhere is sent smaller than the space it fills."
+    ]
+  },
+  {
+    "version": "3.42.0",
+    "date": "2026-09-08",
+    "title": "Stats tells the truth about your streaks, your sittings and how you play",
+    "notes": [
+      "Fixed: the two Stats chapters about your days now agree on how many there were. Your rhythm chapter and A year of playing gave two different numbers for exactly the same days. Opening a game through its own launcher can leave orbit holding a session that lasted no time at all, and one chapter counted those as days you played while the next one did not. A launch that lasted zero seconds is still listed as a launch, but it is no longer an evening, no longer a link in a streak, and no longer a late night.",
+      "Fixed: the game shown under \"Longest streak\" is now the game that actually carried that streak. It used to show your most-played game of all time.",
+      "Fixed: the Co-op corner of the playstyle radar could never move off zero, and Competitive only ever counted fighting games. Both corners now read how a game is actually played. The other four corners are unchanged, down to the number.",
+      "Fixed: a library with no genres on it at all no longer gets handed a confident verdict about your gaming style. It now says \"An all-rounder\" instead of inventing one."
+    ]
+  },
+  {
+    "version": "3.41.0",
+    "date": "2026-09-08",
+    "title": "Stats plays every chapter again, and its artwork is sharp",
+    "notes": [
+      "Fixed: every chapter of Stats animates each time you look at it. A chapter used to play once and then stay frozen at its finish — the numbers already counted up, the covers already risen — so scrolling back to one you had passed showed a still picture. Stats also starts playing itself a few seconds after you open it and moves on every six and a half seconds, which is why the second and third chapters were so often dead: they had been spent while you were still reading the first one. Leaving Stats and coming back was the only way to get the movement back.",
+      "Fixed: the big blurred artwork behind each Stats chapter is now sent at full width instead of at the width of a small cover, so it is no longer soft and blocky on a large screen.",
+      "Note: Settings → Appearance → Motion still switches all of this off, and no part of the page is ever left invisible when it is."
+    ]
+  },
+  {
+    "version": "3.40.0",
+    "date": "2026-09-01",
+    "title": "Each theme remembers its own accent colour",
+    "notes": [
+      "New: a \"Put the looks back\" button under Settings → Appearance, which returns the look of the app to how orbit ships — theme, accent, poster size, titles and the rest — while leaving your library choices alone: your hidden sidebar sections, pinned collections, Home shelves and couch settings all stay. It has been there since the Looks arrived but was never mentioned here.",
+      "New: the accent colour is now remembered per theme. A violet you picked against the black theme no longer follows you to Daylight, where it was never chosen — switch theme and each one brings back the colour you set on it. Clearing the accent on a theme is remembered too, rather than being treated as \"no choice made\".",
+      "Changed: \"Put the looks back\" clears the remembered per-theme colours along with the current one, so a reset actually stays reset when you change theme."
+    ]
+  },
+  {
+    "version": "3.39.0",
+    "date": "2026-09-01",
+    "title": "Your year, as one picture you can post",
+    "notes": [
+      "New: a \"Save as image\" button at the end of Stats. It paints your year as one tall picture — your most-played game's key art across the top with its logo and hours, the rest of your top five, the month you played the most and the game that made it, and a wall of everything you have finished. All of it your own cover art, none of it a chart.",
+      "New: the picture is saved as a real file (orbit-2026-in-games.png, in orbit's exports folder) and the dialog has a \"Show in folder\" button, so you can drag it straight into a chat.",
+      "Note: a part of the picture with nothing to say is left out rather than shown empty — no \"biggest month\" until orbit has watched you play across two months, and no finished wall until you have marked at least three games beaten or completed."
+    ]
+  },
+  {
+    "version": "3.38.0",
+    "date": "2026-09-01",
+    "title": "Clear out the pile, and every collection keeps its own order",
+    "notes": [
+      "New: the Backlog can take several games off the pile in one sitting. Press \"Clear out…\" above the wall, tick the covers you are done with — or \"Select all\" — then choose \"Finished them\" or \"Not for me\". Before anything happens orbit says how many games it is about to act on, names them, and says what it will record. Nothing is deleted and no game files are touched.",
+      "New: an Undo button appears at the bottom of the screen for a few seconds afterwards, and it puts each game back exactly as it was — a game you had marked \"Plan to play\" goes back to \"Plan to play\", not to blank. After that, any game can still be changed on its own page.",
+      "New: each of your own collections remembers how you like it sorted. Open one, use \"Sort by\" — Title, Last played, Playtime, Release date or My rating — and it opens that way every time. Each collection keeps its own choice; changing one leaves the others alone.",
+      "New: the Backup screen now tells you what has changed since your last backup — \"Since your last backup (2 Sep 2026): 14 new games, 1 new collection, settings changed\" — so you can see whether it is worth making a fresh one. If you have never made a backup, it says that instead, and a backup made by an older version of orbit will honestly say it can't tell you everything."
+    ]
+  },
+  {
+    "version": "3.37.0",
+    "date": "2026-09-01",
+    "title": "Logos instead of names, tag colours on your covers, and a Finished shelf",
+    "notes": [
+      "New: your covers can show each game's own logo instead of its name. Turn on View → Titles under covers, then the picture button next to it. Games orbit has no logo for keep their name, so a whole wall still reads properly rather than going half blank.",
+      "New: give a game a tag and its cover is edged in that tag's colour. Nothing sits on top of the artwork — it is the thin line already round the card, wearing your colour instead of grey — so it costs the picture nothing. A game with several tags shows the first one. Untagged games look exactly as they always did.",
+      "New: a Finished shelf in the sidebar, under Backlog. Everything you marked beaten or completed, together, as a wall. Games you gave up on are not in it — \"Not for me\" is not the same as finishing something, so those stay out.",
+      "New: the Backlog can be filtered by tag. Until now the pile could only be re-ordered — four sorts and the mood chips — so there was no way to ask it \"just the co-op ones\". The tag buttons sit beside the moods, in their tag's colour, and only tags that are actually on something in your pile appear.",
+      "Changed: Settings → Appearance → Sidebar can hide the new Finished row, like every other section.",
+      "Note: \"Nothing on the artwork\" (Settings → Appearance) turns the tag colours off along with the other cover marks, and puts the plain edge back."
+    ]
+  },
+  {
+    "version": "3.36.0",
+    "date": "2026-09-01",
+    "title": "Four small switches: a bare wall, a quieter Store, one hide",
+    "notes": [
+      "New: wall-only mode takes the sidebar away completely, so your covers get the whole window. Turn it on under Settings → Appearance → Sidebar. To bring the sidebar back, press Ctrl+B or click the little tab on the left edge of the screen — it sits there the whole time the sidebar is away, so you can never lose your way back.",
+      "New: couch mode can keep its own look. Settings → Automation → Couch mode now has \"Couch mode's own look\" — pick OLED black for the TV and leave the desktop on whatever you like. Couch mode always draws its own dark stage; what changes there is how black it is, and whether the highlight takes each game's own colour or keeps orbit's purple.",
+      "New: a quieter Store. Under Settings → Appearance → Notifications you can now say what the shops are allowed to tell you about: free games and deals over 50% (the default, and what orbit did before), free games only, or nothing at all. Bundles and small price cuts stop interrupting you without you having to turn every notification off.",
+      "Changed: a price you set yourself with the bell on a wishlist card still always gets through, whichever of those you pick — unless you choose \"Nothing\", which really does mean nothing. Release days and achievements are not store news and are never affected, and your wishlist and Home's price-drop row still show everything. This only decides what speaks up.",
+      "Changed: hiding a game is now one menu instead of two. Right-click a game and \"Hide…\" asks where it should stop showing up — from Home, from your library, or everywhere. Before, \"Hide\" and \"Not interested — keep off Home\" were two separate rows that did two unrelated things, and the Home one only appeared while you were actually standing on Home.",
+      "Changed: the same menu is how you undo it. Each answer flips back to \"Show it on Home again\" once you have used it, and the message that appears tells you where to find the game — a game hidden from your library is under Hidden in the sidebar. Before, the undo lived on a different screen and nothing said so."
+    ]
+  },
+  {
+    "version": "3.35.0",
+    "date": "2026-09-01",
+    "title": "Turn Home off, and a tidier quick-search",
+    "notes": [
+      "New: Home can be switched off completely, under Settings → Appearance → Sidebar. If you live on your library wall and never use the start screen, it now leaves — and orbit opens on your library instead, with the orbit mark in the corner taking you there too.",
+      "Fixed: the Ctrl+Alt+O quick-search popup was loading each game's full-size cover to draw a thumbnail the size of a postage stamp."
+    ]
+  },
+  {
+    "version": "3.34.0",
+    "date": "2026-09-01",
+    "title": "The TV clock stays on screen",
+    "notes": [
+      "Fixed: in couch mode the time disappeared the moment you opened anything — a game's details, the menu, a screenshot, or the idle slideshow all covered it. It now sits above all of them, which is the point of having a clock on a TV.",
+      "Changed: the “press to unmute” hint moved down a little so it no longer shares a corner with the clock."
+    ]
+  },
+  {
+    "version": "3.33.0",
+    "date": "2026-09-01",
+    "title": "Your wishlist remembers what things used to cost",
+    "notes": [
+      "New: wishlist games now show the last year of their price. Hover a card and you get the whole line — where it has been, what the cheapest moment was, and what it costs today. The full-size version, with the low marked, is on the game's own page under \"Price over the last year\".",
+      "New: when something is on sale, orbit tells you whether it is actually a good price or not. \"Cheapest it has ever been\", \"Matches its best price\", or \"It was cheaper in Dec 2025 — €5.25\". A discount that looks big is not always a deal, and now you can see which one you are looking at.",
+      "Changed: the price you set with the bell is now the final word on when orbit speaks up. Before, it could only ever make orbit quieter — it sat alongside two other rules, so a \"Someday\" game you had asked about under €10 still said nothing at €9 if it had once been €7. Now, if you name a price, you hear about it the moment it goes under, sale or no sale, and nothing else overrules that.",
+      "Changed: a game that drops under your price, goes back over it, and drops again will tell you a second time. It used to go quiet for good after the first alert.",
+      "Note: the price history is filled in the first time orbit checks prices after this update, and only for games it has matched to a store. Games with too little history — anything unreleased, mostly — simply show nothing rather than an empty chart."
+    ]
+  },
+  {
+    "version": "3.32.0",
+    "date": "2026-09-01",
+    "title": "A year of playing, and how long you actually stay",
+    "notes": [
+      "New: a chapter on Stats called \"A year of playing\" — one small square for every day of the last year, brighter the longer you played that day. Point at any square to see the day and how long you played it.",
+      "New: on the same chapter, how long your sittings actually are — under 30 minutes, 30 to 60, one to two hours, two to four, or four and up — so you can see at a glance whether you are a half-hour player or an all-evening one. It also names your usual sitting and your longest one ever, with the cover of the game you spent it on.",
+      "Changed: the squares from before you installed orbit are drawn fainter than the ones since. orbit could not know what you played before it existed, and a wall of empty days would have said you played nothing.",
+      "Changed: the number keys still jump straight to a chapter on Stats, and 0 now takes you to the last one."
+    ]
+  },
+  {
+    "version": "3.31.0",
+    "date": "2026-09-01",
+    "title": "When a store is down, orbit stops blaming your login",
+    "notes": [
+      "Fixed: orbit no longer tells you to reconnect an account when it is the store that is down. Steam, GOG, Epic, Xbox and Ubisoft Connect all have bad days — a request that times out, a server error, a maintenance page where the answer should be — and every one of those used to come back as \"sync failed unexpectedly — try Disconnect and reconnect\", with the account marked \"Needs reconnect\" on the Connections screen. You would sign in again, and it would work, and you would never know nothing had been wrong with your sign-in in the first place.",
+      "Changed: a store that is having a moment now says so — \"Steam isn't answering properly right now — orbit will try again. Your sign-in is fine and still saved.\" The account stays Connected, your saved sign-in is left exactly as it was, and the next sync picks it up.",
+      "Changed: an account that really has been signed out still says so, in the same plain words for all five — \"open it and sign in again\" — and still shows Needs reconnect. That is the only thing that earns the badge now.",
+      "Fixed: pressing Sync now while a store was unreachable marked the account as broken. Only the automatic background sync knew the difference between an outage and an expired login; the Sync now button and the first sync after connecting did not, so doing it by hand was the surest way to lose a working connection.",
+      "Fixed: a store sending back something orbit did not expect — an empty answer, a web page instead of an answer, a list where a set of details should be — used to end the sync with an unexplained failure. It is now treated as the store having a bad day, which is what it is."
+    ]
+  },
+  {
+    "version": "3.30.0",
+    "date": "2026-08-26",
+    "title": "The artwork stops being 40 times bigger than the screen",
+    "notes": [
+      "Changed: every picture in orbit is now sent at the size it is actually drawn. Home was loading 114 MB of artwork on every visit — full 4K key art and logos up to 15,000 pixels wide — to paint cards a few hundred pixels across. It is now 2.7 MB, and the memory the window holds for it went from about 705 MB to 60 MB. Nothing looks any different; there is just far less of it.",
+      "Changed: the first time you open orbit after this update it spends a few seconds making the smaller copies of your artwork. That happens once, and covers fill in as they are ready.",
+      "Fixed: leaving the Stats page left something behind every single time you visited it, holding on to that page's images and a copy of your whole library. Ten visits meant ten copies. The Backlog had the same problem in a different form. Both are gone, and the check that is supposed to catch this now walks every page instead of two.",
+      "Changed: orbit no longer checks for a controller twelve times a second when there isn't one plugged in, and no longer scans every running program on your PC every five seconds when no game is being timed. That was constant background work for nothing.",
+      "Changed: your settings file is no longer re-read from disk on every single request — one screen alone was reading it about 43,000 times a day to answer one yes-or-no question.",
+      "Fixed: sweeping the mouse across the library wall made the app re-measure every cover on every mouse movement instead of once per frame. The tilt effect is unchanged, it just costs a fraction of what it did.",
+      "Fixed: sitting on the Home page piled up a hidden watcher every twelve seconds as the hero banner rotated, each one holding on to the trailer before it.",
+      "Fixed: typing in the library search re-sorted your entire collection on every keystroke, not just the games being shown.",
+      "Changed: the Connections screen was re-reading your saved logins from disk twelve times every time it opened. Once now.",
+      "Changed: the wishlist checks for free demos all at once instead of one game after another, so that screen stops hanging on a slow reply.",
+      "Fixed: opening a game's captures asked Windows about every file in your Videos folder three times over. Once now — and a file deleted while orbit was looking no longer breaks the list."
+    ]
+  },
+  {
+    "version": "3.29.0",
+    "date": "2026-08-26",
+    "title": "orbit tells you it is starting",
+    "notes": [
+      "New: a start-up screen. From the moment the window opens you now see the orbit mark turning, with a line under it naming what is being loaded — reading your settings, setting up your look, loading your games — instead of an empty window that gave no sign it was doing anything. It disappears as soon as your games are on screen.",
+      "Changed: the window itself is now orbit's own dark colour from the instant it opens. It used to be white for a moment before the page appeared, which was a bright flash on a black-themed app.",
+      "Fixed: with reduced motion switched on, only the small orbit mark in the sidebar actually stopped moving. Every other copy of it in the app kept turning."
+    ]
+  },
+  {
+    "version": "3.28.0",
+    "date": "2026-08-18",
+    "title": "Five looks, one click — and the sidebar tells the truth",
+    "notes": [
+      "New: the Backlog's Large view is now a reading page rather than just bigger covers — the game you are pointing at gets a wide card on the left, with its description, details and screenshots beside it, and the pile stays underneath so you can keep moving through it.",
+      "New: a banner on the All games page, showing the artwork of the last game you played.",
+      "New: pointing at a cover on the Backlog now shows the same details card the library has — what it is, its genres, how long it takes to beat, and whether it is ready to play.",
+      "New: artwork can be chosen for small cards separately from big ones. A wide still that looks right on a large Home card is often unusable squeezed into a small one, so they are now separate choices — and the question is asked for covers too, not only backgrounds.",
+      "Fixed: the details card that appears when you point at a cover could never actually appear. One card is shared by the whole app, and the tooltip system was hiding it whenever the mouse moved off anything else — cancelling it before it had a chance to open.",
+      "New: on the Backlog, pointing at a cover now brings that game up on the banner above — its artwork, its title and its details — and marks the cover you are looking at. Go through the pile and check out whatever looks good without opening anything. Play and \"Not tonight\" always act on the game the banner is showing.",
+      "Changed: the Backlog's three wall sizes are now called what they are — Fit all, Small, Large. \"Read\" was a bad name for what it did, which was simply bigger covers, and \"Browse\" and \"Read\" produced an identical wall on any pile of 24 games or fewer. The hero banner also stays on all three sizes now; \"Fit all\" used to remove it entirely, and it still fits your whole pile on one screen with the banner in place.",
+      "New: point at any cover in your library and a card now appears with the game's details — what it is, its genres, how long you've played it, your rating, and whether it takes a controller. It uses what orbit already knows, so it answers the moment you point at it rather than after a wait.",
+      "New: come back after a long break and Home now opens with \"Where you left off\" — the game you were actually in the middle of, on its own key art, with how long ago it was, how many hours you had in it, and your own last journal note. One game, not a shelf. It only appears when you have genuinely been away a couple of weeks; if you played something this week there is nothing to remind you of and it stays out of the way.",
+      "Changed: the sidebar switches in Settings → Appearance now show each section's own icon next to its name, so the list reads like the sidebar you are editing.",
+      "Changed: your couch-mode settings now live with the rest of your settings instead of inside the app window. Until now they sat in the browser's own storage, which meant none of them were in your backup zip, none came back on a new PC, and clearing the app's profile lost them all. Your existing choices are carried over automatically the first time you open orbit — nothing to redo.",
+      "New: the idle slideshow on the TV finally has controls, in the couch quick menu. Change how long it waits (4, 10 or 30 minutes) or turn it Off — until now it started after four minutes and the only way to stop it was turning all animation down. You can also choose what it shows: everything, favourites only, or your backlog.",
+      "New: five ready-made looks at the top of Settings → Appearance. Cinema (the artwork leads, big covers, no titles), OLED (true black), Midnight (one steady colour), Daylight (for a bright room) and Quiet (small covers, everything labelled, animation turned down). One click sets the theme, the artwork tint, the cover size and the motion together — combinations that have been checked as a whole rather than the thousand-odd you could reach by hand. All the individual settings stay exactly where they were underneath, and nudging one simply unhighlights the look you started from.",
+      "New: you can now choose where a background applies. Open a game → Change background, and pick Everywhere, Only on this page, or Only on Home cards. A picture that looks right behind a game's title is often the wrong one squeezed into a small Home card, and until now it had to be the same image in both places. Choosing one for Home leaves the game's own page exactly as it was, and \"Back to automatic\" undoes it.",
+      "New: \"Nothing on the artwork\" — one switch in Settings → Appearance that clears every permanent mark off your covers at once: the store badge, the time-to-beat chip, the controller mark, and the favourite heart. They all come back the moment you point at a card, so you can still favourite and launch from the wall — the covers are just clean while you're looking at them. It replaces hunting for a separate switch per mark.",
+      "New: you can now hide any sidebar section, not just three of them. Favorites, Backlog, Tags, Saved views and Store were all permanent rows with no switch anywhere — Settings offered you Collections, Wishlist and Stats and nothing else. All eight are under Settings → Appearance → Sidebar, and hiding one only removes the row: nothing in it is deleted, and it comes straight back when you tick it again.",
+      "Fixed: two of the four controls under the library's View button forgot your choice the moment you closed orbit. Cover size and titles were remembered; grid-or-list and the sort order were not, and the only way to make those two stick was a different screen under different names. All four are remembered now.",
+      "New: choose how many save-game snapshots orbit keeps for each game, next to the folder they go in. It was fixed at five and could only be changed by hand-editing a file.",
+      "Fixed: changing two or three settings quickly one after another threw most of them away. Each switch sent your whole set of preferences, but read them from before the previous switch had finished saving — so it wrote the old value back over it. Unticking three sidebar sections in one go kept only the last one, and switching the library to List and then changing the sort put it back to a grid. Settings now save one after another and all of them stick.",
+      "Changed: a leftover setting for the achievement count on covers has been removed. The count itself came off your covers a while ago; the switch stayed behind doing nothing, and your settings file still had it turned on for a thing that could not happen. The number is still on the Achievements screen and on each game's own page."
+    ]
+  },
+  {
+    "version": "3.27.3",
+    "date": "2026-08-18",
+    "title": "Five ways the TV forgot which screen you were on",
+    "notes": [
+      "Fixed: on the TV, opening the menu on top of a game's full-screen page and closing it again put you back on the shelves behind it while the game's page was still covering the screen — so the next press of B asked whether you wanted to leave couch mode instead of closing the page. Closing the menu now puts you back on exactly what it was covering.",
+      "Fixed: opening Achievements, the genre list or search from the menu while a game's full-screen page was open drew the new screen underneath it, leaving you looking at the page you thought you had left.",
+      "Fixed: picking a tab while the menu was open left the menu sitting on top of the tab it had just opened, and the arrows moved the covers behind it.",
+      "Fixed: turning \"Hide keyboard-only games\" on or off from the menu threw away whichever screen you were standing on — the Achievements wall or a game's page — and dropped you back on the tab underneath.",
+      "Fixed: while \"Exit couch mode?\" was on screen, the arrow keys still walked the highlight along the shelves behind it. The prompt now holds the controls until you answer it, which is what a controller already did."
+    ]
+  },
+  {
+    "version": "3.27.2",
+    "date": "2026-08-16",
+    "title": "A pile of things you were never told about",
+    "notes": [
+      "Fixed: the cards on Home's rows were being stretched bigger than their proper size to fill the row, and the narrower your window the bigger they got — a 320-pixel card came out 485 at the smaller sizes. Cards are back to the size they are meant to be, and the leftover space goes between them instead.",
+      "Fixed: a game could quietly end up wearing another game's cover, summary and release date. When several games in a series look almost identical by name — Dark Souls II next to Dark Souls III, Final Fantasy VI next to VII — orbit would pick one and call it certain. It now only calls a match certain when there is a clear winner, and marks the rest for you to confirm.",
+      "Fixed: games could come back as \"no catalogue match\" even when their information had been found perfectly. If the artwork site was busy or rate-limited, the whole lookup was thrown away instead of just the extra artwork. One bad afternoon could leave a lot of your library looking unmatched.",
+      "Fixed: a wishlist price alert arrived wearing a game controller instead of a bell, and the line telling you the price had dropped below the figure you asked for never appeared at all — on exactly the alert you set up for that reason. It says so now, with the right icon.",
+      "Fixed: orbit could go unresponsive for a second or two while a big account sync was writing, and your library would simply sit there. Reading and writing no longer wait for each other, so that pause is gone.",
+      "Fixed: every trip back to your library left a little of the last one behind. Over a long evening of moving between pages orbit got heavier and slower for no visible reason. Nothing is left behind now.",
+      "Fixed: filling in controller support for a big library stopped part-way through and left the rest blank, because orbit asked Steam about every game as fast as it could and got cut off. It now paces itself and finishes the job.",
+      "Fixed: a backup that was interrupted half-way — closing the window, a full disk — left a file behind that still passed inspection while missing most of your artwork. An unfinished backup no longer looks like a finished one.",
+      "Fixed: if restoring a backup failed part-way, your library could be left with its own games but the backup's artwork, so every cover belonged to a different game. Both halves are now swapped together or not at all, and a restore that can't get in tells you what to close instead of blaming the file.",
+      "Changed: notification titles use orbit's own line icons rather than coloured emoji, matching the rest of the app."
+    ]
+  },
+  {
+    "version": "3.27.1",
+    "date": "2026-08-16",
+    "title": "Four things the last three updates left behind",
+    "notes": [
+      "Fixed: a cover on the Backlog could go permanently blank. If orbit was interrupted while shrinking a cover for the wall — closing the window while the pile was still filling is enough — it kept the half-written file and trusted it forever, so that one game stayed empty no matter how many times you reloaded. The shrunken covers are now written all-or-nothing, and any half-written one still on your machine is spotted and redrawn.",
+      "Fixed: on the TV, opening a game's page and then the Achievements screen from the menu left the arrow keys and the stick dead — you had to press B to get out. orbit was quietly still on the game page you had left. It now forgets a screen when it leaves it, which also means the left trigger hearts the game you're actually looking at rather than the last one you opened.",
+      "Fixed: the top row of covers on the Backlog was cut off by the filter bar above it — including the ring around tonight's game — and pointing at one made it worse instead of lifting it. The wall now leaves itself room to lift into.",
+      "Fixed: on the TV's Achievements screen, moving up through the wall pushed the highlighted game right against the top edge and sliced the glow off it. It now stops with room to spare, the same way the cover wall already did."
+    ]
+  },
+  {
+    "version": "3.27.0",
+    "date": "2026-08-15",
+    "title": "The Backlog is your whole pile, on one screen",
+    "notes": [
+      "New: the Backlog is one page now — tonight's game filling the top in its own key art, dissolving straight into every unfinished game you own. No panels, no charts, no rows of numbers: just the covers, at full brightness, every one of them.",
+      "New: three sizes for the wall. \"All\" puts every last game on one screen with nothing to scroll, \"Browse\" is comfortable, and \"Read\" makes the covers big enough to read the titles off. It remembers nothing and costs nothing — click another one whenever you feel like it.",
+      "New: four ways to order the pile — best first, the ones you've never once opened, the ones you played once and then never again, and the quickest to finish. Every cover slides to its new place rather than the page blinking.",
+      "New: point at any cover and it lifts and lights up; click it and you're on that game's page. That's the whole interaction — nothing sits on top of your artwork at rest.",
+      "New: \"take it off\" under the hero asks whether you finished it or it's just not for you, and records the answer. Either way it leaves the pile.",
+      "Changed: covers on the Backlog load at the size they're actually drawn instead of full resolution. Painting the whole pile used to mean about 135 MB of artwork; it's now closer to 5 MB, so the page appears at once instead of filling in.",
+      "Fixed: games with no cover art came out as raw blue underlined text in the wall. They're drawn covers again, each with its own colour.",
+      "Fixed: on a shorter window the top of the hero — the game's name and the word above it — was cut off above the edge of the page. The artwork now grows to fit its own words."
+    ]
+  },
+  {
+    "version": "3.26.2",
+    "date": "2026-08-13",
+    "title": "The Backlog's numbers add up",
+    "notes": [
+      "Fixed: the Backlog's pile count didn't match the line of numbers under it. The bar and the numbers under it now describe the pile itself — what you've started and what you've never opened — and how many you've finished is a sentence of its own underneath, on the same left edge as everything else in the panel.",
+      "Fixed: \"Looks finished?\" kept offering the same endless games, for good, because they were played far past their main story. orbit stops guessing past that point, so the question only appears when it has something real to ask.",
+      "Fixed: a short row no longer sits in a row built for thirteen. \"Quick wins\" showed five covers beside a great deal of nothing; a row with only a few games in it now grows them to fill the space instead."
+    ]
+  },
+  {
+    "version": "3.26.1",
+    "date": "2026-08-13",
+    "title": "Achievements moved into the couch menu",
+    "notes": [
+      "Changed: on the TV, Achievements is now in the ☰ menu instead of sitting in the tab row next to the genres. Press B and you go back to whichever tab you were on, rather than being thrown to Home."
+    ]
+  },
+  {
+    "version": "3.26.0",
+    "date": "2026-08-13",
+    "title": "Four things for the TV",
+    "notes": [
+      "New: couch mode has an Achievements screen. Your games in their own artwork, closest to finished first, with a bar and the count on each cover — and orbit's own nine in their own row above them. Press A on a game to read its whole list from the sofa.",
+      "New: you can favourite a game with the controller. The left trigger does it on any card, on any couch screen, and the button is named along the bottom of the screen so you don't have to guess. It is the same heart as the one on your desktop — one list, both places.",
+      "New: couch mode has a Store tab. Your wishlist, what's free to grab, what's on sale and what's coming, all browsable from the sofa. The left trigger adds something to your wishlist or takes it off again — the same list you see on the desktop.",
+      "Changed: couch mode now opens on the last game you played, already selected, with the date you last played it. It used to reopen whichever tab you left and always jump back to the first card. If you preferred the old way, Settings → Automation → Couch mode has the switch (and so does the couch menu itself).",
+      "Fixed: on the new Achievements screen the top row of covers sat too close to the heading above it once one was selected."
+    ]
+  },
+  {
+    "version": "3.25.0",
+    "date": "2026-08-13",
+    "title": "The cut-off labels, everywhere this time",
+    "notes": [
+      "Fixed: the little labels that appear when you point at something were still being cut off on Home, the Wishlist, the Store, collections and game pages — they had only been fixed on the All-games wall. Every one of them in the app now comes from the same pop-up that can't be cut, so there is no screen left to forget.",
+      "Changed: the orbit logo sits on the same left edge as the rows below it, and the wordmark is a touch smaller and tighter next to the planet."
+    ]
+  },
+  {
+    "version": "3.24.0",
+    "date": "2026-08-13",
+    "title": "The Windows drop-downs are gone, and your logos aren't squashed any more",
+    "notes": [
+      "Fixed: every drop-down is orbit's own now — Sort by, Multiplayer, Controller and all six in Settings. They used to open a bright white Windows list on a black page. Earlier attempts to restyle them didn't work because Windows draws that list itself and ignores anything orbit says about it; this replaces the list rather than trying to paint it.",
+      "Fixed: the game logos on the Home rows were being stretched. Very wide logos were being squeezed into a much narrower box, so those lockups looked flattened. They keep their own shape now.",
+      "Fixed: on the TV, the first card in a row had its left edge and corner faded away the moment you landed on it.",
+      "Fixed: the 'From Steam' label on a game's page appeared behind the chips next to it, so it read 'From' with the rest hidden.",
+      "Changed: the small dark labels that appear when you point at something are no longer slightly see-through."
+    ]
+  },
+  {
+    "version": "3.23.0",
+    "date": "2026-08-13",
+    "title": "Cleaner covers and a bigger logo",
+    "notes": [
+      "Fixed: the labels on a cover were cut off at the card's edge — the 'Favorite' one read 'Favorit'. Every label on a cover now floats free of it, so it can say its whole sentence.",
+      "Changed: the achievement count is off your covers. The same numbers are still on the Achievements screen and on each game's own page.",
+      "Changed: the heart on a cover is smaller.",
+      "Changed: the second store's mark is gone from covers entirely — you'll find which shops a game is on, on the game's page.",
+      "Fixed: hovering a cover in the top row of the Achievements screen no longer covers the heading above it. It only ever happened while you pointed at a card, which is why it never showed up in a still picture.",
+      "Fixed: clearing a search from inside Favorites (or any other section) no longer dumps you back into All games. It clears the search and leaves you where you were.",
+      "Changed: the orbit logo is another 30% bigger, centred in the rail, and it now grows and shrinks as you drag the sidebar."
+    ]
+  },
+  {
+    "version": "3.22.0",
+    "date": "2026-08-13",
+    "title": "A bolder logo, quieter covers and a clearer Backlog",
+    "notes": [
+      "Changed: the orbit logo in the sidebar is 20% bigger.",
+      "Changed: the Play button on a cover is dark glass with a thin outline instead of a filled purple slab. It only appears when you point at a cover, and now the artwork wins.",
+      "Changed: a game you own on two stores no longer has their names written across the middle of its cover. The second store shows as a small roundel in the same spot instead — same fact, off your artwork.",
+      "Changed: the Backlog opens with tonight's pick. The banner is the first thing on the page instead of sitting under two rows of chips, and its two unlabelled buttons now say 'Finished it' and 'Not for me'.",
+      "Fixed: the sentence explaining the Backlog's progress bar was flung to the far right of the panel with nothing lined up against it. It sits under the legend it explains.",
+      "Changed: notifications are grouped and told apart at a glance — achievements in one group, offers and deals in another, coming-out dates in a third. Deals and freebies show the game's own artwork with a coloured edge: green when it's free, amber when it's a price cut. Achievements get orbit's own trophy mark."
+    ]
+  },
+  {
+    "version": "3.21.0",
+    "date": "2026-08-13",
+    "title": "The navigation bug, a resizable sidebar and a sortable Wishlist",
+    "notes": [
+      "Fixed: clicking All Games from a game's page did nothing. Once you had opened the library, every sidebar section — All Games, Favorites, Installed — quietly stopped working from anywhere else in the app, because orbit was still updating the library page you had already left. It only ever happened while moving around inside orbit, which is why restarting it seemed to fix it.",
+      "New: you can drag the sidebar wider or narrower. Grab its right-hand edge and pull; double-click that edge to put it back. The width is remembered, and everything else on screen moves with it.",
+      "New: the Wishlist can be sorted — recently added, title, cheapest first, biggest discount, release date, or must-plays first. Your choice is remembered.",
+      "Fixed: the achievement rarity line ('54% of players have this') only showed on games whose list orbit happened to refresh after the feature shipped. Every list now updates itself once and shows it.",
+      "Fixed: the achievement pop-up was slightly see-through, so the progress line behind it read through the text.",
+      "Fixed: tooltips on a game's page kept being painted over by whatever was next to them — the Play button covered one, a tag chip cut through another, and the 'Add hours' one disappeared behind the panel beside it.",
+      "Fixed: the drop-down lists (Sort by, Multiplayer, Controller) opened as bright white Windows lists on the black page. They follow orbit's dark theme now.",
+      "Fixed: a DRM-free game no longer blames Steam for having no achievements. It says plainly that no list exists for that copy and that you can tick them off by hand.",
+      "Fixed: an error in your log when orbit refreshed artwork that was on screen at that moment. It now waits a beat and, if the picture is genuinely busy, keeps the one you already have instead of writing a crash into the log."
+    ]
+  },
+  {
+    "version": "3.20.0",
+    "date": "2026-08-13",
+    "title": "Hover an achievement — and a clean-up of the library wall",
+    "notes": [
+      "New: hover any achievement icon on a game's page and a card appears above it with the achievement's name, what you have to do to get it, the date you unlocked it, and how many players worldwide have it — so you can finally see at a glance which of the ones you are missing are the hard ones.",
+      "Fixed: the achievement icons never explained themselves at all. They were meant to show their name when you pointed at them, but the little pop-up was being cut off to nothing by the icon's own rounded corner, so nothing ever appeared. That is why hovering them did nothing.",
+      "Fixed: a game's achievement list stopped after the first 60, while the heading counted all of them. You can now see every one.",
+      "Fixed: ticking an achievement off by hand did nothing on most of your games. Lists that had been saved a while ago were missing the internal name orbit needs to match a tick to an achievement, so the click was silently ignored; those lists now refresh themselves the next time you open the game.",
+      "Fixed: the Multiplayer and Controller drop-downs on a game's page never showed their explanation on hover. Windows draws those boxes itself and would not let orbit's label appear over them.",
+      "Fixed: an empty outlined box has been sitting under the Filter button on your All-games screen, every time you opened it. It was the filter panel itself failing to hide. It's gone, and the panel still opens where it always did.",
+      "Changed: the covers of games you haven't installed no longer carry a big blue download button on the artwork. It was on most of a big library at once. Point at a cover and it comes back.",
+      "Fixed: pointing at a greyed cover now really does bring its full colour back, as it was always meant to. It was fading the picture in two separate ways and only undoing one of them on hover — so you never actually saw the normal colours. The badges on those covers are easier to read now too.",
+      "Fixed: a collection whose name is one long word no longer breaks in the middle in the sidebar — a name like Singleplayer used to read as SINGLEPLAYE with a lone R underneath, on every screen.",
+      "Fixed: in a narrow window the filter panel used to open half-hidden behind the sidebar, with the left edge sliced off every option — Battle.net read as 'ttle.net'. And Settings → Data pushed its Browse buttons off the edge of the window.",
+      "Fixed: a wishlist price sitting next to a Demo pill was cut off — '−50% €10…' instead of '−50% €10.00'. Half a price looks exactly like a whole one, which is the problem."
+    ]
+  },
+  {
+    "version": "3.19.0",
+    "date": "2026-08-12",
+    "title": "The achievements you already earned",
+    "notes": [
+      "New: every Steam achievement you have already earned now shows up straight away. orbit only ever noticed unlocks while you were actually playing that game, so a game you finished last year still showed no unlocks at all. It now reads Steam's own records on your PC when it starts.",
+      "Fixed: losing your internet connection no longer tells you to sign in to your stores again. One offline moment used to stamp “Needs reconnect” on every connected account and ask you to redo perfectly good logins; now it simply says the store couldn't be reached and tries again on the next check.",
+      "Fixed: a store that hands back an empty library is no longer recorded as a good sync. If Steam, GOG, Epic or Ubisoft suddenly returns nothing for an account you own games on, the card says so instead of reading “Last synced: just now” while your library quietly stops growing.",
+      "Changed: your Battle.net card now reads “Library captured” rather than “Last synced”, and says why. Battle.net only shares your list while you are signed in to it, so that date was moving every few hours for a list that had not actually changed since your last login.",
+      "Fixed: one unreadable saved sign-in can no longer cut a background check short, so your wishlist prices, freebie alerts and folder games keep updating even if a single store's details go bad."
+    ]
+  },
+  {
+    "version": "3.18.0",
+    "date": "2026-08-12",
+    "title": "Closest to finished — a new Stats chapter",
+    "notes": [
+      "New: Stats has a ninth chapter, \"Closest to finished\" — the five games you're nearest to completing, big, in their own artwork, with a ring on each cover showing how far along you are. Press 8 on the Stats page to jump straight to it.",
+      "Changed: the achievement figure that sat in the footer of \"The greats you played\" has moved into that new chapter, so the same number isn't printed twice in one run-through. The total still appears in the line that sums up your library at the end."
+    ]
+  },
+  {
+    "version": "3.17.0",
+    "date": "2026-08-12",
+    "title": "Achievements, everywhere you look",
+    "notes": [
+      "New: an Achievements page of its own, in the sidebar under Wishlist. Every game you have a list for, in its own artwork, ordered by how close you are to finishing it — the ones you could realistically polish off are at the top.",
+      "New: orbit's own nine achievements have their own section at the top of that page, with the date you earned each one. They're about your whole library rather than any one game, so they stay off individual game pages.",
+      "New: a small unlock count in the corner of a cover, like 12/40. Games orbit has no list for show nothing at all. There's a switch to turn it off in Settings, under Display.",
+      "New: orbit now reads your unlocks straight out of Steam's own files on this PC. That means it needs no Steam key at all, and it works even if your profile is set to private. It still checks online as a backup.",
+      "Changed: every game's achievement panel shows the percentage as well as the count, including a disc or GOG copy where you tick things off yourself. A game without a store behind it now reads exactly like a Steam one.",
+      "Changed: your Stats now count your achievements — in \"The greats you played\", and in the line that sums up your library at the end.",
+      "Fixed: a game's achievement list could vanish a day after it was loaded, showing \"Connect Steam in Settings\" instead. The list orbit already saved for you now stays put, however old it is, which is the whole point of it working offline."
+    ]
+  },
+  {
+    "version": "3.16.0",
+    "date": "2026-08-11",
+    "title": "Achievements, for every game you own",
+    "notes": [
+      "New: achievements now work for games that aren't on Steam — including a GOG copy you burned to a CD. The names, descriptions and pictures are the real ones, and they're saved on your disk, so the list still works with the internet unplugged.",
+      "New: tick an achievement off yourself. A disc copy can't tell anyone anything, so nothing can spot your unlocks for you — click one to mark it done, click it again to undo. Ones Steam reported stay as Steam's; they're a fact, not an opinion.",
+      "New: while you're playing a Steam game, orbit notices what you unlock and tells you. It needs the internet and a public Steam profile, and it checks every minute and a half rather than the instant it happens.",
+      "New: orbit has nine achievements of its own, about your whole library rather than one game — a hundred hours, seven days running, ten off the pile, night owl. Those work offline, always, for everything you own.",
+      "Changed: an empty Achievements panel now says why it's empty. \"No Steam key\", \"this game has none\" and \"orbit isn't sure which game this is\" used to look identical, which was no help at all."
+    ]
+  },
+  {
+    "version": "3.15.1",
+    "date": "2026-08-10",
+    "title": "Badges back on their covers",
+    "notes": [
+      "Fixed: the little store and controller badges had fallen off the bottom of every cover in the app — library, Home, collections and couch mode. They arrived there in the last update, when those badges were switched to orbit's own tooltips.",
+      "Fixed: in couch mode a long game name ran underneath the controller badge, so it looked cut off mid-word — “Clockwork Captain: Echoes of the De”. The name now ends with a “…” before the badge.",
+      "Changed: a “Looks finished?” card shows the hours you've put in and nothing else. One card saying “12 h in” next to others saying “18 h in · 40% achievements” just looked broken; achievements still decide which games get suggested."
+    ]
+  },
+  {
+    "version": "3.15.0",
+    "date": "2026-08-10",
+    "title": "“What should I play?” picks one, and shows it properly",
+    "notes": [
+      "Changed: it now picks ONE game and shows it big, in that game's own artwork, with a line saying why it chose it and what you're in for — never played, ★ 9.1, ~40 h to finish, installed. A small list was the one shape that didn't help, because a list is just another decision.",
+      "New: a “Not tonight” button. Turn a game down and orbit stops offering it for a fortnight — it stays gone when you close the panel and come back.",
+      "Changed: the “Try another” button is now “Show me another”, and it sits next to Play instead of down in a corner.",
+      "Changed: the game's name and its cover open its page, so the panel is three buttons rather than four."
+    ]
+  },
+  {
+    "version": "3.14.1",
+    "date": "2026-08-10",
+    "title": "The last of the Windows tooltips",
+    "notes": [
+      "Fixed: the store badge on a cover, the controller badge, the notifications bell, the “free demo” button, the folder ＋, an achievement's description and a few more still popped Windows' own tooltip. Last month's sweep reported itself finished and had missed nineteen of them. They're orbit's now, and a test fails the build if one ever comes back.",
+      "Changed: hovering a cover no longer pops a little box repeating the name that's already printed on the card.",
+      "Fixed: the Free to grab row could fail to load entirely when one of its sources answered oddly, taking the other four down with it."
+    ]
+  },
+  {
+    "version": "3.14.0",
+    "date": "2026-08-10",
+    "title": "Filters that tell you what you'll get",
+    "notes": [
+      "New: every filter now says how many games are behind it. “Steam 120”, “Never played 85” — so you know what you're about to get before you tick it, instead of finding out by watching your library shrink.",
+      "New: the filter panel has its own search box. Type “co” and you get your Co-op night tag and Completed, rather than scrolling past forty genres to find one thing.",
+      "New: the Filter button carries a number when filters are on, and lights up. Together with the chips above your covers, the answer to “why am I only seeing 12 games” is now always on screen.",
+      "Changed: the panel's title and search box stay put while the list of filters scrolls under them.",
+      "Fixed: tick boxes, drop-downs and scrollbars were being drawn by Windows in its light style — a column of bright white squares on a black panel. They match the app now, in every theme."
+    ]
+  },
+  {
+    "version": "3.13.0",
+    "date": "2026-08-09",
+    "title": "A toolbar you can read",
+    "notes": [
+      "Changed: the row of buttons above your library is grouped and labelled. There were eleven of them, every one an identical unlabelled square, spread over two rows before you saw a single game. It's Filter, View, Pick for me and a ⋮ now.",
+      "Changed: nothing was taken away. Grid/list, cover size and titles-under-covers live behind View — they're all the same question. Select multiple, Surprise me and Scan launchers moved into the ⋮, because you press those once in a while, not once a minute.",
+      "Changed: Scan launchers is a quiet menu entry instead of a big purple button. It's housekeeping; it shouldn't be the loudest thing on a screen about games.",
+      "Changed: on a narrower window the buttons drop their words and keep their icons, so the first row of covers stays on screen."
+    ]
+  },
+  {
+    "version": "3.12.0",
+    "date": "2026-08-09",
+    "title": "“What should I play?” actually listens",
+    "notes": [
+      "Fixed: the time buttons in “What should I play?” now change the answer. “~30 min”, “An hour or two” and “Long haul” were all handing you the same game — the length you picked only nudged the score slightly instead of ruling anything out, and “An hour or two” did nothing whatsoever. Each one now looks for a game of roughly that length, and won't offer you a sixty-hour game when you've said you have half an hour, even if you're partway through it. A game whose length orbit doesn't know still shows up, just behind the ones that clearly fit.",
+      "Changed: every remaining tooltip in the app is orbit's own instead of Windows'. That's the Backlog, the wishlist, a game's page, collections, couch mode, Settings and the calendar — about fifty of them."
+    ]
+  },
+  {
+    "version": "3.11.1",
+    "date": "2026-08-09",
+    "title": "Hovering works now",
+    "notes": [
+      "Fixed: hovering a button in the library toolbar shows its label quickly and reliably. Those were Windows' own tooltips — the little yellow boxes — which wait about a second, disappear after five, and don't show up at all if you moved the mouse quickly. They're orbit's now.",
+      "Fixed: the same thing was behind the ugly pop-up on the now-playing bar at the bottom. It opens upward so it can't fall off the screen.",
+      "Changed: the search box explains what you can type — genre:rpg, year:>2015, installed:yes — in a readable panel instead of a one-line Windows tooltip."
+    ]
+  },
+  {
+    "version": "3.11.0",
+    "date": "2026-08-09",
+    "title": "The wall, the way you wanted it",
+    "notes": [
+      "Changed: a game you haven't installed still rests grey, but the moment you point at it the cover comes back to full colour. The wall tells you what you own without looking dead.",
+      "Changed: the Install button on a cover is glass instead of solid purple, so a screen of not-installed games reads as artwork rather than forty purple dots. It still turns purple under the pointer.",
+      "Changed: the little “~6h” time badge only appears when you point at a cover, and it no longer jumps upward when it does — it fades in exactly where it belongs.",
+      "Changed: the amber warning on a cover says what it means — orbit isn't sure it matched the right game, and where to fix it.",
+      "Changed: the trailer in couch mode is bigger, and the game's details sit on a darker band instead of over the picture."
+    ]
+  },
+  {
+    "version": "3.10.3",
+    "date": "2026-08-09",
+    "title": "Couch mode tidied up",
+    "notes": [
+      "Fixed: rows of covers in couch mode fade out at the screen edge instead of being chopped off square. The desktop rows have done this for a while; the 10-foot ones never did.",
+      "Changed: the button-hints bar along the bottom of couch mode is solid now, with a soft fade above it. Covers used to show straight through it, so the row behind looked cut in half rather than scrolled underneath."
+    ]
+  },
+  {
+    "version": "3.10.2",
+    "date": "2026-08-09",
+    "title": "Odds and ends",
+    "notes": [
+      "Changed: the Backlog uses the whole window. It was capping itself at 1200 pixels wide, so on a big screen most of the page was empty black and the rows showed half as many covers as they could.",
+      "Changed: the orbit mark next to the name is bigger — it was small enough that you had to look for it.",
+      "Changed: the light theme is a little calmer. Cards and panels stay white so they still stand out from the page.",
+      "Fixed: a bright hairline of artwork ran around the edge of the Backlog's “Tonight's pick”, because the dark wash over the picture stopped one pixel short of the card's own border."
+    ]
+  },
+  {
+    "version": "3.10.1",
+    "date": "2026-08-09",
+    "title": "A readable What's-new",
+    "notes": [
+      "Changed: the What's-new window is much bigger and much easier to read. A whole release fits on screen now instead of a bullet and a half, the text is proper size and full brightness instead of grey, and the version list down the side no longer has its own scrollbar.",
+      "Fixed: each line in it reads as a sentence again. Stripping the “Changed:” label off the front was leaving every line starting with a lower-case letter."
+    ]
+  },
+  {
+    "version": "3.10.0",
+    "date": "2026-08-09",
+    "title": "No more half a cover",
+    "notes": [
+      "Changed: a row of covers now fits whole covers. Every row works out how many fit the window and sizes them so they fill it exactly — no more half a cover hanging off either end, and no more rows that stop in different places from each other. Resize the window and they re-fit.",
+      "Changed: the arrows page a row by whole covers too, so it always lands cleanly.",
+      "Changed: rows don't scroll sideways from the mouse wheel or a trackpad swipe any more — the wheel is for scrolling down. Use the arrows.",
+      "Fixed: the All-games wall leaves the same space on the left and the right. It used to leave about 37 pixels on one side and 100 on the other, which is why the right-hand side looked empty. Your cover size setting is untouched — the spare space goes between the covers."
+    ]
+  },
+  {
+    "version": "3.9.6",
+    "date": "2026-08-09",
+    "title": "Uninstall, and a shorter menu",
+    "notes": [
+      "New: Uninstall. Right-click any installed game and it's there. For Steam and Epic games orbit hands it straight to the launcher; for the others it tells you where to do it and offers to open the game's folder or Windows' Installed apps. Your saves and your play history in orbit are never touched.",
+      "Changed: the right-click menu is about a third shorter. The six completion states used to be listed one under the other; they're behind “Set status” now, with a tick on the one the game is on.",
+      "Changed: “Not interested — keep off Home” only appears when you're on Home. It was turning up in All games too, where it doesn't mean anything.",
+      "Fixed: hovering “End session” on the now-playing bar said it would open the game's page. It has its own label now."
+    ]
+  },
+  {
+    "version": "3.9.5",
+    "date": "2026-08-09",
+    "title": "No more Windows emoji",
+    "notes": [
+      "Changed: every little picture in orbit is one of its own line icons now. A handful of Windows emoji had crept in — the light bulb on the Backlog, the dice on “Surprise me”, the sparkle in the command palette, the bell on price alerts, the key on cheapest-key prices. They looked like they came from a different app, because they did.",
+      "Changed: notifications come one at a time. Several could land in the same moment and pile up on top of each other.",
+      "Changed: pressing Ctrl+K now lists the games you played most recently, instead of the first six alphabetically."
+    ]
+  },
+  {
+    "version": "3.9.4",
+    "date": "2026-08-09",
+    "title": "The accent colour sticks",
+    "notes": [
+      "Fixed: the accent colour you choose now stays chosen. Picking one and then going anywhere else in orbit put the old colour straight back — it had saved correctly, which is why restarting appeared to fix it, but the app forgot it the moment you left the page.",
+      "Fixed: “Tint the app with each game's artwork” works. Switching it off is supposed to leave your own colour everywhere; it was putting back the colour from when orbit started, so the switch looked like it did nothing.",
+      "Changed: choosing a custom accent opens orbit's own colour picker instead of the Windows one — a hue slider, strength, brightness and a hex box. The Windows dialog was the last bit of borrowed chrome in the app and it could leave the window unresponsive."
+    ]
+  },
+  {
+    "version": "3.9.3",
+    "date": "2026-08-09",
+    "title": "Turned the lights down",
+    "notes": [
+      "Changed: the purple glow when you hover a cover is much softer, and it no longer washes over the game's name underneath. It used to be painting two lights on top of each other on the black theme — a grey pool and the purple halo — which is why titles went slightly lavender.",
+      "Changed: the shadow under everything on the pure-black theme is quieter. It should read as depth you don't really notice, not as a glow.",
+      "Changed: the green light around a game that's running is a clean rim with a soft halo instead of a big green block filling the row.",
+      "Fixed: the ‹ › arrows on a row of covers sat 11 pixels below the middle of the covers they scroll. They're centred now.",
+      "Fixed: the sidebar no longer grows a scrollbar when you open Launchers and Collections at the same time. The bar was also making the rail narrower, which cut off names like “Battle.net” and “Cyberpunk”.",
+      "Fixed: long names in the sidebar wrap onto a second line instead of being chopped.",
+      "Fixed: a collection's row of covers fades in like every other row. It was appearing instantly while “More like this” right below it faded — same page, two behaviours."
+    ]
+  },
+  {
+    "version": "3.9.2",
+    "date": "2026-08-07",
+    "title": "Covers you can see the edge of",
+    "notes": [
+      "Changed: on the pure-black theme, covers and panels now sit on a soft pool of light instead of nothing at all. A shadow on that theme was black on black — it painted nothing whatsoever, so every cover, menu and pop-up was a flat shape with a hairline round it. Menus and confirmations look like they're floating above the page now, the way they always did on the other themes.",
+      "Changed: a game that's running looks the same wherever you see it. The green glow round its cover on Home used to be a fraction of the size of the one on the All-games wall."
+    ]
+  },
+  {
+    "version": "3.9.1",
+    "date": "2026-08-07",
+    "title": "Light, not boxes",
+    "notes": [
+      "Fixed: the purple glow around a cover you're hovering on Home no longer stops dead at a straight line just below it. The rows of covers on Home slide sideways, and anything that reaches past a cover's edge was being trimmed off at the row — so the same glow spread comfortably on the All-games wall and was cut to a sliver on Home. It now looks the same in both places.",
+      "Fixed: the green “playing now” glow on a Home cover was being trimmed the same way, so a running game looked different depending on which screen you were on.",
+      "Fixed: with motion turned down in Appearance, the soft purple light at the top of the sidebar came out brighter than it ever is with motion on — and stayed that way for as long as orbit was open. It's now the same quiet glow either way.",
+      "Fixed: opening a collection with ten or more games cut the bottom off its row of covers while they faded in.",
+      "Fixed: the words in the sidebar now start on the same line as each other. “Home” and “Store” were sitting about 40 pixels further right than “All games”, and no two rows in the rail quite lined up."
+    ]
+  },
+  {
+    "version": "3.9.0",
+    "date": "2026-08-07",
+    "title": "Ten Home and library refinements",
+    "notes": [
+      "Changed: no game appears twice on Home any more. “Make a dent — from your pile” was showing all twelve of the same games as “Top rated in your library” right below it; each shelf now skips whatever a shelf above it already showed. Jump back in and Favorites are left alone — those are meant to be exactly those games.",
+      "Changed: the big banner on Home rotates through five games instead of twelve. It picks a fresh five each time you open orbit, so you still see everything eventually.",
+      "Changed: hours are written the same way everywhere. The Backlog used to say “47.1h”, the library list “1 h 23 min” and couch mode “6.2h played”. Now it's minutes under an hour, “6 h 19 min” under ten hours, and whole hours above that.",
+      "Changed: so are dates — “21 Nov 2025”, everywhere. A game's page used to manage “1 Nov 2025” in one panel and “21/11/2025” in the news list underneath.",
+      "New: a game with no artwork gets a cover drawn for it — its name, big, on a colour of its own — instead of a flat grey rectangle. On a wishlist card the tier chip used to sit right on top of the name and cut it in half.",
+      "New: cover size (S / M / L) and “titles under covers” are in the library toolbar, next to the grid/list switch. They were only in Settings → Display, which is the one place you aren't looking at covers.",
+      "New: a “Fix match” button on every game in Settings → Fetch queue. That list told you which games orbit couldn't identify and then left you with nowhere to go; the button opens the search box already filled in with the name.",
+      "Changed: a calendar month with nothing in it no longer shows thirty-one empty boxes. It names the next release you're waiting for, shows its cover, and offers to jump there.",
+      "Fixed: the “Free to grab” placeholder on Home is the same shape and size as the real thing, so the page doesn't grow underneath you when it loads."
+    ]
+  },
+  {
+    "version": "3.8.1",
+    "date": "2026-08-07",
+    "title": "Everything lines up now",
+    "notes": [
+      "Fixed: “Delete for ever” buttons are RED. Every confirm in orbit — delete a game, remove a folder, replace your library from a backup — used to paint the destructive answer in the same friendly purple as Save.",
+      "Fixed: wishlist prices no longer get cut off. A card showing “−10% €47…” was hiding the actual price (€47.69); that only needed to happen on cards with a Demo button beside it.",
+      "Changed: the library's covers now start level with the “All games” title above them, and stay there. They used to sit somewhere between 18 and 71 pixels further right depending on the window size, sliding sideways whenever a resize fitted one more column — and jumping again when you switched to the list.",
+      "Fixed: no card shelf shows a scrollbar any more. Home hid its own, but the Backlog's four rows and a game page's screenshot strip each showed a pale grey bar. They now all fade at the edge and get the same hover arrows to page through them.",
+      "Fixed: the scrollbar was invisible on the light theme and much too faint on the high-contrast one — it now follows whichever theme you're using.",
+      "Fixed: Free up space had its list pressed against the sidebar while its title sat further in, and one long game name pushed that row's bar out of line with all the others.",
+      "Fixed: the release calendar ran off both edges of the window, so Sunday looked cut in half. The date on a day that has a release is readable now instead of disappearing behind the artwork.",
+      "Fixed: opening the wishlist, Free up space, Settings, the calendar or a game page as the very first screen left the whole sidebar blank.",
+      "Fixed: on the light theme, the Backlog's “Tonight's pick” showed the game's name in near-black on its dark artwork.",
+      "Changed: the “+ tag” button on a game page is centred with everything else in the header instead of stranded at the far left, and Settings' Save button is the same size and shape as the buttons next to it."
+    ]
+  },
+  {
+    "version": "3.8.0",
+    "date": "2026-08-07",
+    "title": "Four more library refinements",
+    "notes": [
+      "New: Play (or Install) straight from the list view — hover a row and the button is there. It was the one place in the library where you had to open a game's page first.",
+      "New: Settings → Your library → “These don't look like games”. Launchers report things that aren't games (the Battle.net app itself, a game's mod kit or its expansion) — they show up here with Hide and Keep, instead of sitting in your library with a Play button that can only fail.",
+      "New: the same page manages your lists — rename or delete a tag, a saved view or a collection you made. Doing so never touches the games in it.",
+      "Changed: the ＋Wishlist button on store cards starts as a check when the game is already on your wishlist, instead of always offering to add it again."
+    ]
+  },
+  {
+    "version": "3.7.0",
+    "date": "2026-08-06",
+    "title": "Undo, “Not interested” and a clearer library",
+    "notes": [
+      "New: when you quit a game, orbit tells you the time landed — “2 h 14 min added to Terraria”. If orbit is sitting in the tray you get a Windows notification instead of a pop-up you'd never see.",
+      "New: undo. For a few seconds after a bulk change (hide, status, favourite, tag, controller, genre) a small bar offers to put it back. Deleting is still forever — the confirm says so.",
+      "New: the library says how much it's hiding — “Showing 42 of 180 · clear filters” — whenever a section, a tab, a search or a filter is leaving games out.",
+      "New: right-click a card and choose “Not interested — keep off Home”. The game stays in your library, Home just stops offering it. Undo the whole list in Settings → Home.",
+      "New: the library remembers where you were in each sidebar section, so Steam → All games → Steam lands where you left off.",
+      "New: the tray menu shows what's playing and for how long, and has a “Hide orbit” entry.",
+      "New: Stats' rhythm chapter now draws your whole tracked history as bars — hover one to see the dates and the hours. Number keys 1–9 jump straight to a chapter, and the dots on the right say which one they are.",
+      "New: your screenshots carry the date they were taken, so deleting the right one isn't guesswork.",
+      "New: on a wishlist game's page, “this isn't the right game” forgets the price match and looks it up again on the spot.",
+      "Changed: free games say when they end in your own time — “Free until Thu 17:00” — instead of a fuzzy day count.",
+      "Changed: a price alert wakes back up once the game returns to full price, so the next real sale can still reach you.",
+      "Changed: the little clock chip on a cover says “~1200h to 100%” when only the completionist time is known. It's how long the GAME takes (How Long To Beat), never your own hours.",
+      "Changed: “Fix match — wrong game?” now also corrects the name (RH6 → Rally Horizon 6). A title you typed yourself is left alone."
+    ]
+  },
+  {
+    "version": "3.6.0",
+    "date": "2026-08-06",
+    "title": "The big bug hunt",
+    "notes": [
+      "Fixed: the green glow around the game you're playing. In the library it was a washed-out grey-green instead of the bright halo it is meant to be, the small covers on Home never lit up at all, and after switching pages it took up to five seconds to appear. All three are sorted.",
+      "Fixed: play time can no longer go missing. Pressing Play on a game that is already running used to throw away the session so far and start counting from zero, and if saving a session ever failed those hours vanished with no warning — orbit now keeps them and tries again.",
+      "Fixed: restoring your oldest save backup used to delete that very backup and then fail. It restores properly now, and the backup stays.",
+      "Fixed: while orbit measured how much space your games take (part of the scheduled scan), everything you clicked — a heart, a note, a journal entry — could fail with an error. It no longer blocks anything.",
+      "Fixed: things that aren't games no longer show up in your library. The Battle.net app itself and GOG's add-ons (expansions, mod tools) were listed as games with a Play button that could only fail, and each one claimed the base game's full install size on the Free-up-space page. A Blizzard game with no launch link (Sea of Thieves) now finds its own program instead.",
+      "Fixed: the bulk-edit bar no longer follows you around. Tick a few games, leave the library, and the dark bar with its Hide button used to stay on screen over Home, Settings and game pages. Select-mode also stopped sticking, which is what made covers refuse to open.",
+      "Fixed: the Home banner. Clicking it after it had cycled a few games pushed several pages into your history, so Back walked backwards through them instead of returning Home.",
+      "Fixed: Home now merges a game you own on several stores into one card, the way the library and the backlog already did — a game owned four times no longer fills half a shelf.",
+      "Fixed: “No games yet — hit Scan launchers” was shown whenever a filter or a search matched nothing. It now says that's what happened and offers to clear them.",
+      "Fixed: right-clicking a card on Home or in a collection to favourite or hide it changed nothing on screen (and the menu kept offering “Hide” for a game already hidden).",
+      "Fixed: every game imported from your Steam or GOG wishlist had a dead “Open” button. And an import that couldn't reach the store used to report “nothing new — all of them are already here”; it now says how many it couldn't look up.",
+      "Fixed: notifications. A Windows pop-up appeared even with notifications set to Silent, and every other setting notified you twice for the same thing. Now exactly one notification per event — and while orbit sits in the tray it uses a Windows pop-up so you actually see it.",
+      "Fixed: “Ignore key resellers” was ignored by the price line on Home and the Store page, and by the best-price lookup on a wishlist game's page.",
+      "Fixed: adding a game to your wishlist twice no longer creates two entries (which also toasted twice and counted twice in the “what fits €20?” picker).",
+      "Fixed: a free game on Epic with no store page of its own used to silence every later freebie alert, for good.",
+      "Fixed: “Ends 24 Jun · ends today” — the date and the countdown disagreed all evening. Offers that have already ended stop showing a countdown at all.",
+      "Fixed: “Best price ever seen” sometimes showed today's price under that label, telling you to buy at full price.",
+      "Fixed: typing something like “40 EUR” into a price alert silently deleted the alert instead of setting it.",
+      "Fixed: claimed free games no longer keep a Claim button for the rest of the week — they read “In your library”.",
+      "Fixed: after using “Fix match — wrong game?”, the artwork stayed the wrong game's. The cover, background and screenshots are now replaced too (your own hand-picked art is never touched).",
+      "Fixed: your play streak and “days played” in Stats were counted in the wrong time zone, so an evening that ran past midnight went missing. A 7-day streak could be shown as 5.",
+      "Fixed: a page could repaint itself over another one. Refreshing a game's info and then walking away replaced whatever you were looking at with that game's page.",
+      "Fixed: deleting a screenshot could delete the one next to it if a new capture had landed in the meantime.",
+      "Fixed: the trophies on a game's page ignored hours played on Steam, and “Free up space” called a game with 300 Steam hours “never played”.",
+      "Fixed: “avg score of what you played” in Stats was the average of the five games shown, not of everything you played.",
+      "Fixed: card clutter. The “needs a better match” warning was completely hidden behind the favourite heart, the store chips and the time-to-beat chip ran under the Play button, and on a wishlist card the price slid under the ▶ Demo button.",
+      "Fixed: Home's “Coming up” row dropped apostrophes from titles (“Marvels Wolverine”).",
+      "Fixed: “Try another” in What-should-I-play stayed dead for the rest of the session once a filter matched nothing.",
+      "Fixed: Play in the backlog triage did nothing at all when it failed — it tells you why now.",
+      "Fixed: a game owned on two stores invented a “collection” of itself, and hiding a merged card only hid one of its copies.",
+      "Fixed: the Free-up-space page counted a shared folder twice (a game with its add-ons, an online game with its free trial), inflating the total by a lot.",
+      "Changed: prices, deals and add-on lookups are remembered for the session, so the Store page and Home stop re-asking for the same things every time you open them."
+    ]
+  },
+  {
+    "version": "3.5.0",
+    "date": "2026-07-11",
+    "title": "The installer is now the updater",
+    "notes": [
+      "New: updating orbit is now just running the newer setup file. It closes the running orbit for you, removes every file of the old version and puts the new one in its place — no uninstalling first, no leftovers. Your games, artwork, playtime and settings are stored separately and stay exactly as they are.",
+      "Changed: when orbit is already installed, the setup no longer asks where to install — it updates the existing copy in place."
+    ]
+  },
+  {
+    "version": "3.4.4",
+    "date": "2026-07-11",
+    "title": "Your Steam hours count everywhere",
+    "notes": [
+      "Fixed: hours played on your connected accounts (Steam etc.) now count everywhere. Smart collections, the “Because you like …” row, the backlog shelves, the hours: search filter and the library’s playtime / last-played sorting no longer treat a game you played 100 hours on Steam as “never played”.",
+      "Fixed: in couch mode, opening a game from the search results and pressing Back works properly again — before, navigation could go dead and the next Back press wrongly asked “Exit couch mode?”.",
+      "Fixed: couch mode no longer shows odd symbols for names with apostrophes (like the genre “Beat ’em up”).",
+      "Fixed: on the couch detail page, the trailer now also plays when you open a game with X from a game wall.",
+      "Fixed: small clean-ups — leaving couch mode by any route (even the mouse’s back button) now tidies up properly behind itself."
+    ]
+  },
+  {
+    "version": "3.4.3",
+    "date": "2026-07-10",
+    "title": "GOG freebie alerts actually alert",
+    "notes": [
+      "Fixed: \"Free on GOG\" notifications now actually appear when GOG runs a giveaway — a hidden error had silently swallowed them since the feature shipped."
+    ]
+  },
+  {
+    "version": "3.4.2",
+    "date": "2026-07-10",
+    "title": "Deep-clean fixes",
+    "notes": [
+      "Fixed: screenshots and clip recordings now save properly for games with ':' or other special characters in their title (like \"Half-Life 2: Episode Two\") — before, the capture silently failed for those games.",
+      "Fixed: starting orbit while it's already running now just brings the existing window forward — before, a second copy could quietly start (for example with \"start with Windows\" on plus a double-click on the icon) and playtime could be counted twice."
+    ]
+  },
+  {
+    "version": "3.4.1",
+    "date": "2026-07-10",
+    "title": "Small fixes — pop-ups behave",
+    "notes": [
+      "Fixed: pressing Esc now closes any pop-up cleanly. Before, a pop-up could disappear but leave the page silently stuck — for example after clicking the pop-up's text and then pressing Esc.",
+      "Fixed: the notification bell can no longer get stuck on \"Loading…\" — if the list can't load, it says so and you can try again."
+    ]
+  },
+  {
+    "version": "3.4.0",
+    "date": "2026-07-09",
+    "title": "Art search that works, a cleaner glow and a reachable bell",
+    "notes": [
+      "New: add games to your own collections right from the collection page — hit \"Add games\", tick what belongs, done.",
+      "New: the artwork search actually searches now — type any game (like \"Helldivers 2\") and it pulls matching art from the web; example chips get you started, and the picker is roomy instead of cramped.",
+      "New: click a game's banner or trailer on Home and it opens that game's page.",
+      "Changed: the running-game glow has soft, rounded corners now instead of a boxy edge, and the PLAYING tag sits still instead of pulsing.",
+      "Changed: the version number moved to its own clear spot at the bottom of the sidebar — no more fighting the Settings row to click it.",
+      "Changed: the \"What's new\" window got a proper redesign — a two-pane layout (pick a version on the left, read its notes on the right), grouped into New / Changed / Fixed with soft coloured icons and a quick \"what's inside\" summary up top.",
+      "Fixed: the notification bell opens a proper little popup by the bell now, instead of dumping the list in the bottom corner."
+    ]
+  },
+  {
+    "version": "3.3.0",
+    "date": "2026-07-08",
+    "title": "Design round three — the dock, wishlist pages and collection art",
+    "notes": [
+      "New: the running game now floats in a little dock above the bottom edge — cover, session time, End button — and its cards breathe a real neon glow with a PLAYING tag instead of that thin rectangle.",
+      "New: your wishlist game pages lead with the trailer playing big, the key art fades in underneath, and the price, rating, release date and every screenshot sit around it — one screen tells you everything.",
+      "New: ＋ buttons on \"My folders\" and \"Collections\" in the sidebar — create a folder or a collection right there.",
+      "New: pick the artwork that fronts each of your folders (the ✎ on hover) — filter your own covers or fetch extra art with one click, never automatically.",
+      "New: collections got a proper edit row on their banner — choose the hero picture AND which game's box fronts the collection in the sidebar and on Home. \"Find more art\" can pull fan art on demand.",
+      "Changed: \"What's new\" is no longer a wall of text — every version folds into New stuff / Changes / Fixed groups with colored dots, and only the newest starts open.",
+      "Changed: the version number moved to a tiny spot in the bottom corner of the sidebar — out of the way, still one click to the story."
+    ]
+  },
+  {
+    "version": "3.2.0",
+    "date": "2026-07-08",
+    "title": "The bell, smarter backups, sharper details",
+    "notes": [
+      "New: a bell at the top of the sidebar collects every alert — price drops, freebies, release days — so nothing disappears before you've seen it. Unread ones are counted on the little badge.",
+      "New: choose how orbit notifies you (Settings → Appearance): pop-ups inside the app, real Windows notifications, or fully silent with everything waiting under the bell.",
+      "New: setting up save backups no longer means digging through folders — orbit looks up where the game keeps its saves and offers what it found. You can also pick one folder where ALL save snapshots go (Settings → Backup & data).",
+      "New: screenshots and clips now capture the monitor your game is actually on, not just the main one.",
+      "New: typing a budget on the wishlist now lights up the games that fit it together and fades the rest — no more text answer.",
+      "New: the Home search filters the shelves live while you type; Enter still takes you to the full library.",
+      "New: choosing what to do with a capture now shows the screenshot in big while you decide.",
+      "Changed: the little Actions button on captures is a readable dark chip now, and all dialog buttons share one clean shape.",
+      "Changed: the Smart section left the sidebar (it still powers couch mode) — less clutter.",
+      "Changed: opening the Stats, collection, game and wishlist pages shows the orbit mark while things load instead of a blank pane.",
+      "Fixed: \"More like this\" no longer renders as clipped card slices.",
+      "Fixed: going Back now lands on exactly the spot you left, even while images are still loading in.",
+      "Fixed: the quick-note popup accepts typing immediately — no click needed first.",
+      "Fixed: the wishlist card's Open button no longer hides behind the price and tier chips."
+    ]
+  },
+  {
+    "version": "3.1.0",
+    "date": "2026-07-08",
+    "title": "Polish everywhere",
+    "notes": [
+      "New: screenshots and clips are HDR-correct now — no more washed-out \"flashbang\" captures, and none of it needs Game Bar or any Xbox stuff.",
+      "New: record a game clip straight from orbit — the Record clip button in the quick-note popup (Ctrl+Alt+J) starts and stops it, and the video lands in that game's captures like screenshots do.",
+      "New: every capture has an Actions button — set it as the game's background, hide it, or delete the file.",
+      "New: a search box on Home — type a game, press Enter, and you land in your library with the results ready.",
+      "New: the Store has a proper \"DLC deals\" tab (with a little \"you own …\" tag on each deal), and each game page shows the current best price on its DLC — small and out of the way.",
+      "New: your hand-made collections can be pinned to the top of the sidebar (the Pin button lives on the collection page) — perfect for things like \"Games with Friends\".",
+      "New: desktop shortcuts now ask where to go — Desktop, Start menu, or any folder you pick — and their icons no longer get their heads cut off.",
+      "Changed: the sidebar got a spring clean — your linked folders and hand-added games live under \"My folders\" (they're not launchers), Hidden games have their own section, long collection lists fold behind \"Show all\", and the messy indent line is gone.",
+      "Changed: going Back returns you to the exact spot you were scrolled to, up to three pages deep.",
+      "Changed: all pop-up questions and messages are orbit-styled now — no more plain browser boxes anywhere.",
+      "Changed: while a game is running, its cards glow green and a \"Playing\" pill with an End-session button sits in the bottom strip (it notices your game closed within seconds).",
+      "Changed: the game page is balanced now — gallery and story on the left, quick facts on the right, no more empty half-page, and per-game patch notes moved off Home onto the game page where they belong.",
+      "Changed: adding an extra Play button or a sidekick app is friendlier — pick the program first and orbit fills in the name; a proper Browse button replaced the tiny folder icon.",
+      "Changed: journal entries show the time too, and the delete button stays in one place so you can clear several quickly.",
+      "Changed: anything that loads now shows the little orbit mark idling instead of a blank pane.",
+      "Fixed: the quick-note and search popups react to typing and Esc immediately — no click-first needed.",
+      "Fixed: the little typing window is no longer visible in screenshots you take from it.",
+      "Fixed: two free-game alerts from launch day never showed — they do now.",
+      "Fixed: clicking a game's developer actually opens the studio page now.",
+      "Fixed: the Nexus Mods button opens a working search instead of an error page.",
+      "Fixed: wishlist cards no longer pile chips on top of each other — the alert bell is reachable again, and each wishlist game got a cleaner page with its trailer playing on top."
+    ]
+  },
+  {
+    "version": "3.0.0",
+    "date": "2026-07-07",
+    "title": "Additions round 2 — 31 new features",
+    "notes": [
+      "New: your Steam and GOG wishlists import into orbit with one click (or automatically with each scan) — art included, nothing duplicated, and the price alerts now watch all of it.",
+      "New: wishlist tiers — ★ Must-have games get every alert, Someday games only speak up at an all-time low.",
+      "New: release-day alerts — a toast the day a wishlist game comes out, plus each wishlist page now shows the current best price and the all-time low.",
+      "New: free-game alerts — when Epic or GOG gives something away, orbit tells you once, with the claim link.",
+      "New: bundle watch — if a Humble/Fanatical bundle contains one of your wishlist games, you hear about it.",
+      "New: the Store's On-sale tab opens with DLC deals for games you already own.",
+      "New: \"What can I get for €X?\" on the wishlist — type a budget, see the best haul from current sales.",
+      "New: \"On Game Pass\" badges on wishlist games (only when your Xbox account is connected) and \"▶ Demo\" chips where a free demo exists.",
+      "New: a release calendar (Home shows a \"Coming up\" row) with your wishlist dates and new games from studios you love.",
+      "New: studio pages — click a game's developer to see everything they made, with your owned games marked. orbit picked your starting studios from what you play most.",
+      "New: every game page grew — \"More like this from your shelf\", a PCGamingWiki fixes card, the game's own update history, and a \"Your story\" panel (in your library since, longest sitting, your notes and captures).",
+      "New: captures now include your Game Bar video clips, and any screenshot can become that game's background art with one click.",
+      "New: global hotkeys — Ctrl+Alt+J drops a quick journal note over any game (the Screenshot button saves one straight into its captures), Ctrl+Alt+O summons a tiny search box that launches anything.",
+      "New: desktop shortcuts per game that launch through orbit, and orbit:// links that work anywhere in Windows.",
+      "New: start orbit with Windows (quietly, in the tray) and optionally boot straight into couch mode when a controller is on.",
+      "New: sidekick apps — start Discord or a mod manager together with a game, and orbit can close them again when you stop playing.",
+      "New: a live \"Now running\" bar on Home while a game is open, with a polite End-session button.",
+      "New: \"Free up space\" — every installed game with its real size on disk, heaviest first.",
+      "New: add missed hours by hand (folder games, offline play) — shown as yours, never mixed into tracked time.",
+      "New: bulk-edit tags, genres and controller support across many games at once.",
+      "New: pick which game's art fronts each collection.",
+      "New: arrange the Home shelves in any order you like (Settings → Home).",
+      "New: couch mode shows your controller's battery next to the clock.",
+      "New: this changelog — click the version number any time to see how far orbit has come."
+    ]
+  },
+  {
+    "version": "2.0.0",
+    "date": "2026-07-04",
+    "title": "Additions round 1 + a real installer",
+    "notes": [
+      "New: wishlist price-drop alerts — orbit watches prices in the background and pops a toast anywhere in the app when something you want gets cheaper.",
+      "New: a per-game journal — notes to your future self; the newest one resurfaces under Play when a game sat idle for weeks.",
+      "New: launch splash — a beautiful full-screen cover while Steam does its \"preparing to launch\" business.",
+      "New: your own screenshots (Steam F12 + Game Bar) show on each game's page.",
+      "New: a \"What changed\" shelf on Home with fresh patch notes for your games.",
+      "New: couch mode gets a screensaver — leave it idle and your library's art drifts by.",
+      "New: Discord can show what you're playing (off by default).",
+      "New: a proper Windows installer (orbit-setup.exe) with a Start-menu entry and uninstaller.",
+      "Changed: Home deals now show Euro prices.",
+      "Fixed: retired a dead how-long-to-beat source — times now come from a reliable one."
+    ]
+  },
+  {
+    "version": "1.9.0",
+    "date": "2026-07-03",
+    "title": "The polish audit",
+    "notes": [
+      "Fixed: the cinematic Stats page animations now actually play on PCs with Windows animations turned off.",
+      "Fixed: light mode — titles and captions on artwork are readable again.",
+      "Fixed: a corrupted settings file can no longer stop orbit from starting.",
+      "Changed: clearer error behavior when the metadata services are unreachable."
+    ]
+  },
+  {
+    "version": "1.8.0",
+    "date": "2026-07-02",
+    "title": "Backlog complete + live-data fixes",
+    "notes": [
+      "New: mood chips, a surprise pick, hidden-gem/co-op/quick-win shelves and \"finish the set\" banners on the Backlog page.",
+      "New: \"Looks finished?\" — orbit suggests marking games you've clearly beaten, you confirm.",
+      "Fixed: two quietly-broken integrations (game matching for new Steam/GOG games, Ubisoft sync) work again.",
+      "Changed: duplicate copies of the same game across launchers now count once everywhere."
+    ]
+  },
+  {
+    "version": "1.7.0",
+    "date": "2026-06-25",
+    "title": "The Backlog — your pile of shame",
+    "notes": [
+      "New: a Backlog page that turns owned-but-unplayed games into tonight's decision — top-rated untouched, jump-back-in, and a \"Tonight's pick\"."
+    ]
+  },
+  {
+    "version": "1.6.0",
+    "date": "2026-06-23",
+    "title": "A real Store page",
+    "notes": [
+      "New: the Store — On sale (endless scroll), Free to grab (Epic/Steam/GOG), Coming soon ranked to your taste, and Under €5.",
+      "New: cheapest-key prices appear on deals when you add a free IsThereAnyDeal key."
+    ]
+  },
+  {
+    "version": "1.5.0",
+    "date": "2026-06-22",
+    "title": "Collections, leveled up",
+    "notes": [
+      "New: collection pages got a cinematic hero, smarter layouts and a series checklist — see which entries of a saga you own and which are missing."
+    ]
+  },
+  {
+    "version": "1.4.0",
+    "date": "2026-06-20",
+    "title": "Stats as a story",
+    "notes": [
+      "New: the Stats page became an eight-chapter story of your library — your #1 game in the spotlight, most-played shelf, where your hours went, your taste fingerprint, and more. Built from your real artwork, not charts."
+    ]
+  },
+  {
+    "version": "1.3.0",
+    "date": "2026-06-17",
+    "title": "A calmer sidebar",
+    "notes": [
+      "Changed: the sidebar became a fixed frame (Home · Store · All games · Favorites · Installed · Backlog) with collapsible folders for launchers, collections, tags and views — nothing jumps around any more."
+    ]
+  },
+  {
+    "version": "1.2.0",
+    "date": "2026-06-16",
+    "title": "Smart collections + snappier app",
+    "notes": [
+      "New: four self-maintaining smart collections — Unplayed in your top genre, Co-op couch night, Beaten classics, Quick sessions.",
+      "Changed: fewer background requests and no polling while the window is hidden — the app feels lighter."
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-06-15",
+    "title": "Couch mode 2.0",
+    "notes": [
+      "New: couch mode rebuilt as a real console experience — hero spotlight, shelves, cover wall with live details, on-screen-keyboard search, quick menu, Xbox/PlayStation button glyphs.",
+      "New: every game knows its controller support; keyboard-only games are clearly marked (and can be hidden on the couch).",
+      "Changed: metadata refresh skips art it already has — a full refresh went from ages to quick."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-06-17",
+    "title": "orbit becomes installable",
+    "notes": [
+      "New: a double-click build of orbit — no Python needed. The app you can put on any PC.",
+      "Everything below happened in the frantic first week — the road to 1.0."
+    ]
+  },
+  {
+    "version": "0.9.0",
+    "date": "2026-06-14",
+    "title": "The perfect-app push (waves 1–5)",
+    "notes": [
+      "New: tags, saved views, favorites, completion states, notes, manual collections — organize everything your way.",
+      "New: command palette (Ctrl+K), right-click menus, bulk select, surprise-me dice.",
+      "New: per-game launch options and alternate play actions; re-link moved games; drop-to-tray while gaming.",
+      "New: theme presets (Midnight, OLED, Nebula, Light, High contrast), achievements wall, a local recommender, Game Pass catalog browser.",
+      "New: the first full-screen couch mode with controller support.",
+      "New: how-long-to-beat times on game pages."
+    ]
+  },
+  {
+    "version": "0.8.0",
+    "date": "2026-06-14",
+    "title": "Link your own folders",
+    "notes": [
+      "New: point orbit at any game folder (like C:\\Games) — each one becomes its own renamable category, with a review popup before anything is added."
+    ]
+  },
+  {
+    "version": "0.7.0",
+    "date": "2026-06-14",
+    "title": "orbit gets its name",
+    "notes": [
+      "Changed: the app is now called orbit, with a living logo whose planets actually orbit.",
+      "New: a full motion system — page transitions, card hover effects, skeleton loaders, hero Ken Burns. One switch in Settings calms it all down.",
+      "New: typo-tolerant library search with power filters (genre:rpg, hours>10…)."
+    ]
+  },
+  {
+    "version": "0.6.0",
+    "date": "2026-06-14",
+    "title": "Game pages & discovery",
+    "notes": [
+      "New: game pages rebuilt — media gallery, live Steam facts (players, reviews, Metacritic), DLC cards, quick-facts rail.",
+      "New: Home mixes cinematic rows with live Steam deals; collections merge duplicate franchises; wishlist entries autocomplete against the game database.",
+      "New: a cinematic year-in-review Stats page."
+    ]
+  },
+  {
+    "version": "0.5.0",
+    "date": "2026-06-13",
+    "title": "Make it yours",
+    "notes": [
+      "New: accent colour, start page, default sort and hidden sections — customize the look from Settings.",
+      "New: scheduled background scans so new installs just appear.",
+      "New: adding a game by hand now autocompletes against the game database."
+    ]
+  },
+  {
+    "version": "0.4.0",
+    "date": "2026-06-13",
+    "title": "Looks & reliability",
+    "notes": [
+      "New: real launcher logos in the sidebar, a proper app icon, slick uniform buttons and icons everywhere.",
+      "New: an in-app login window fixes Xbox and Epic sign-ins.",
+      "New: hero banner carousel with muted trailers.",
+      "Changed: one Settings page with sub-tabs instead of scattered screens."
+    ]
+  },
+  {
+    "version": "0.3.0",
+    "date": "2026-06-13",
+    "title": "All your accounts",
+    "notes": [
+      "New: connect Steam, GOG, Epic, Xbox and Battle.net accounts — owned-but-uninstalled games appear in the library with an Install button that hands off to the right launcher.",
+      "New: duplicate games across platforms merge into one card."
+    ]
+  },
+  {
+    "version": "0.2.0",
+    "date": "2026-06-13",
+    "title": "The GOG feature wave",
+    "notes": [
+      "New: ratings, hide, list view, poster sizes, manual games, the wishlist, an art chooser with per-field locks, Home with a hero trailer, auto-collections by series, and the first Stats page."
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-06-12",
+    "title": "Day one",
+    "notes": [
+      "New: orbit is born — it finds the games installed by Steam, Epic, GOG and Battle.net, fetches covers and details automatically, launches everything from one place, and tracks your playtime."
+    ]
+  }
+]

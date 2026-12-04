@@ -1,0 +1,131 @@
+/* ---------- "Set as wallpaper" (r25-wp-button; js/wallpaper-picker.js) ----------
+   The game-page button wears `.play-action`'s look (game-extras.css); this
+   file holds what is its own: the icon gap, the busy state, and the dialog's
+   map of the user's screens. The map's tiles are absolutely positioned at
+   pixel rects JS computes from the real desk (wallpaper-derive.js screenMap) —
+   no grid, so the grid rules have nothing to bite on. */
+
+.wp-btn { display: inline-flex; align-items: center; gap: 8px; vertical-align: top; }
+.wp-btn.busy { cursor: progress; opacity: .7; }
+
+/* Wider than a plain confirm (480px) so two screens are worth looking at,
+   never wider than the window it opens in. `.modal.dlg` caps every confirm at
+   440px (loading-and-dialogs.css), so the cap is lifted here, not widened there. */
+.modal.dlg.wp-modal { width: min(640px, calc(100vw - 48px)); max-width: none; }
+.wp-sub { margin: -4px 0 0; color: var(--text-dim); font-size: .86rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp-map { position: relative; flex: none; }
+.wp-hint { margin: 0; min-height: 2.6em; color: var(--text-dim); font-size: .84rem;
+  line-height: 1.3; }
+
+/* A screen. Rests with its hairline and the unlit glow, lights to the card
+   glow in place (one effect; test_card_glow). No lift: it sits in a dialog
+   with neighbours on every side, and a ring says "this one" well enough. */
+.wp-map .wp-screen { position: absolute; padding: 0; border: 0; border-radius: 6px;
+  overflow: hidden; cursor: pointer; background: #050608; color: var(--text);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--card-glow-rest); }
+.wp-map .wp-screen:hover, .wp-map .wp-screen:focus-visible,
+.wp-map.span .wp-screen { outline: none;
+  box-shadow: 0 0 0 2px var(--accent-hover), var(--card-glow); }
+/* the picture it would get, dimmed until the pointer is on it */
+.wp-art { position: absolute; inset: 0; background-repeat: no-repeat; opacity: .55;
+  transition: opacity var(--dur-1) var(--ease-out); }
+.wp-screen:hover .wp-art, .wp-screen:focus-visible .wp-art,
+.wp-map.span .wp-art { opacity: 1; }
+
+/* Labels ride ON the screen as small opaque chips, so the map needs no room
+   under each tile — a stacked or three-screen desk cannot collide labels.
+   The chips are always dark (they sit on art), so their text is a fixed light
+   colour, never `--text`/`--text-dim`: on the light theme those are dark, and
+   the screen names and "Your own wallpaper" read dark-on-dark. */
+.wp-name, .wp-q { position: absolute; left: 6px; display: flex; align-items: center;
+  gap: 5px; max-width: calc(100% - 12px); }
+.wp-name { top: 6px; }
+.wp-q { bottom: 6px; }
+.wp-name-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .74rem; font-weight: 600; padding: 2px 7px; border-radius: 99px;
+  background: #0f1014e0; color: #eceef3; }
+.wp-pill { flex: none; font-size: .68rem; padding: 2px 7px; border-radius: 99px;
+  background: #0f1014e0; color: #a9adb8; white-space: nowrap; }
+.wp-pill.wp-main { color: #d9ccfb; background: #2b2147e6; }
+.wp-pill.wp-q { color: #b6dfb8; }
+.wp-pill.wp-q.soft { color: #f0d4a2; }
+
+/* ---------- the Wallpaper room (r25-wp-room; js/views/wallpaper.js) ----------
+   Screens on top, the wall underneath. The page is a column the height of the
+   window: the desk never scrolls away (a picture dragged from the 200th row
+   still has somewhere to go), and the wall is its own scroller below it.
+   The map reuses the picker's screens (`.wp-map .wp-screen` above) — same
+   ring, same glow, same chips — at pixel rects JS computes from the desk. */
+.wpr { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wpr-desk { flex: none; padding: 16px var(--page-pad) 0; }
+.wpr-map { width: 100%; border-radius: 14px; }
+.wpr-map .wp-art { opacity: .9; }
+.wp-map .wp-screen.drop .wp-art { opacity: 1; }
+.wpr-screen .wp-pill.wp-q.now { color: #a9adb8; }
+/* a screen showing the user's own picture: orbit only shows files it made, so this
+   is a quiet panel, not a black hole */
+.wp-map .wpr-screen.own { background: radial-gradient(120% 90% at 30% 20%,
+  color-mix(in srgb, var(--accent) 14%, #14151b), #08090c 70%); }
+/* "Drop it round them to cover both": the ring is the map's own padding. It
+   shows only while a picture is in hand, and lights when it is the target. */
+.wpr-map::before { content: ""; position: absolute; inset: 0; border-radius: 14px;
+  border: 1.5px dashed transparent; pointer-events: none;
+  transition: border-color var(--dur-1) var(--ease-out),
+              background-color var(--dur-1) var(--ease-out); }
+.wpr.dragging .wpr-map::before, .wpr.holding .wpr-map::before {
+  border-color: var(--line-strong); }
+.wpr-map.span::before { border-color: var(--accent-hover); background-color: var(--accent-soft); }
+
+.wpr-bar { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 6px 0; }
+.wpr-hint { flex: 1; min-width: 0; margin: 0; color: var(--text-dim); font-size: .86rem;
+  line-height: 1.35; }
+.wpr-both { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.wpr-both.drop { color: var(--text); border-color: var(--accent-hover); }
+.wpr-filters .wpr-count { margin-left: 4px; font-size: .74rem; opacity: .7; }
+
+/* The wall. Its own scroller, so its padding is the room the hover glow throws
+   (0 12px 30px -12px: 18px sideways, 30px down) — nothing is clipped. Fixed
+   tracks and rows; the slack goes in the gaps. */
+.wpr-wall { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line);
+  padding: 18px var(--page-pad) 36px; }
+.wpr-grid { display: grid; grid-template-columns: repeat(auto-fill, 280px);
+  grid-auto-rows: 92px; gap: 16px; justify-content: space-between; }
+.wpr-empty { grid-column: 1 / -1; margin: 8px 0; }
+
+/* A banner. No lift — it lights where it sits, like the screens above it. */
+.wpr-tile { position: relative; width: 280px; height: 92px; padding: 0; border: 0;
+  border-radius: 9px; overflow: hidden; background: var(--surface-1); cursor: grab;
+  user-select: none; -webkit-user-select: none; touch-action: pan-y;
+  box-shadow: 0 0 0 1px var(--line), var(--card-glow-rest);
+  transition: box-shadow var(--dur-1) var(--ease-out), opacity var(--dur-1) var(--ease-out); }
+.wpr-tile:hover, .wpr-tile:focus-visible, .wpr-tile.picked { outline: none;
+  box-shadow: 0 0 0 2px var(--accent-hover), var(--card-glow); }
+.wpr-tile-art { position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; pointer-events: none; }
+.wpr-tile::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, #000a, #0000 58%); }
+.wpr-tile img.wpr-tile-logo { position: absolute; left: 10px; bottom: 8px; z-index: 1;
+  width: auto; height: auto; max-width: 48%; max-height: 44px; object-fit: contain;
+  object-position: left bottom; pointer-events: none;
+  filter: drop-shadow(0 2px 8px #000c); }
+.wpr-tile-title { position: absolute; left: 10px; right: 64px; bottom: 8px; z-index: 1;
+  text-align: left; font-weight: 700; font-size: .9rem; color: #fff;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 1px 6px #000; }
+.wpr-tile-hrs { position: absolute; right: 7px; top: 7px; z-index: 2; font-size: .7rem;
+  padding: 2px 7px; border-radius: 99px; background: #0f1014d0; color: #c3c6cf; }
+/* the picture on a screen now (qa30-wp-marks): the playtime chip's shape in
+   the opposite corner, in the "main" pill's violet so it reads as orbit's
+   state, not the game's */
+.wpr-tile-on { position: absolute; left: 7px; top: 7px; z-index: 2; display: inline-flex;
+  align-items: center; gap: 5px; font-size: .7rem; font-weight: 600; padding: 2px 7px;
+  border-radius: 99px; background: #2b2147e6; color: #d9ccfb; }
+.wpr-tile.lifted { opacity: .35; }
+/* the picture being dragged — on <body>, at the popup rung */
+.wpr-ghost { position: fixed; left: 0; top: 0; z-index: var(--z-popup);
+  pointer-events: none; transform-origin: 0 0; opacity: .95;
+  box-shadow: 0 0 0 2px var(--accent-hover), var(--shadow-3); }
+.wpr.dragging, .wpr.dragging * { cursor: grabbing; }
+.wpr.busy { cursor: progress; }
+.wpr.busy .wpr-map, .wpr.busy .wpr-wall { pointer-events: none; opacity: .7; }

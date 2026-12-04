@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>orbit</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/motion.css">
+</head>
+<body>
+<!-- The start-up screen. It is written out here rather than built by a view
+     because everything that could build it — app.js and its ~70 modules — is
+     downstream of the very wait it exists to cover, so a JS-built version
+     would first appear once the waiting was already over.
+     boot-splash.js names the step and takes it away; surfaces/boot.css styles
+     it. The mark is the brand logo at 132px, wearing the same `ol-*` classes
+     the sidebar mark and orbitSpinner() do. -->
+<div id="boot" role="status" aria-live="polite">
+  <span class="boot-halo">
+    <!-- `boot-mark` only, NOT `brand-mark`: #boot is the first element in the
+         body, so wearing the sidebar's class made every
+         `querySelector('.brand-mark')` in the app find THIS one instead of the
+         sidebar logo — and once this screen is hidden it measures 0px. It also
+         picked up the sidebar's own sizing rules. Same drawing, own name. -->
+    <svg class="boot-mark" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+      <g transform="rotate(18 40 40)">
+        <ellipse class="ol-ring ol-ring-out" cx="40" cy="40" rx="32" ry="11"/>
+        <ellipse class="ol-ring ol-ring-in" cx="40" cy="40" rx="19" ry="7"/>
+        <circle class="ol-planet" r="5.5">
+          <animateMotion dur="3.4s" repeatCount="indefinite" path="M8,40 a32,11 0 1,0 64,0 a32,11 0 1,0 -64,0"/>
+        </circle>
+        <circle class="ol-planet ol-planet-in" r="4.3">
+          <animateMotion dur="2.1s" begin="-0.7s" repeatCount="indefinite" path="M21,40 a19,7 0 1,0 38,0 a19,7 0 1,0 -38,0"/>
+        </circle>
+      </g>
+      <circle class="ol-core" cx="40" cy="40" r="5"/>
+    </svg>
+  </span>
+  <p class="boot-word">orbit</p>
+  <p class="boot-step" id="boot-step">Starting up…</p>
+  <!-- The SECOND line, and the two say different kinds of thing on purpose.
+       Above: the step actually in progress, named only
+       when orbit truly knows it. Here: a line with some character, for the
+       long stretch where it honestly does not — the app's own ~70 modules are
+       still arriving, so nothing in the page can yet report anything real.
+       These words deliberately do NOT sound like steps; a message may not name
+       a cause it cannot know, and "Unpacking your library…" over a browser
+       still downloading JavaScript would be exactly that invention.
+       aria-hidden: #boot is aria-live, and a line that changes every two
+       seconds would talk over the real one. -->
+  <p class="boot-flavour" id="boot-flavour" aria-hidden="true">Cooking…</p>
+</div>
+<script>
+  /* Life on the screen, from the first byte — and deliberately NOT a module,
+     for the same reason the failsafe below isn't: the wait this covers IS the
+     module graph arriving, so anything that waits for a module shows up after
+     the wait is over. The brief: like an AI assistant while you wait for its
+     response — "Cooking…", "Thinking…", "Deliberating…" and so on. */
+  (function () {
+    var line = document.getElementById("boot-flavour");
+    var words = ["Cooking…", "Thinking…", "Deliberating…", "Pondering…",
+                 "Simmering…", "Mulling it over…", "Still cooking…",
+                 "Working on it…", "Nearly plated…"];
+    var at = 0;
+    var timer = setInterval(function () {
+      var box = document.getElementById("boot");
+      if (!box || box.hidden) { clearInterval(timer); return; }
+      at = (at + 1) % words.length;
+      line.textContent = words[at];
+    }, 2200);
+  })();
+
+  /* The failsafe, and deliberately NOT a module.
+     boot-splash.js takes this screen away in the normal case — but it is one
+     of ~70 modules, and if any of them fails to load then nothing on the page
+     can remove the screen at all. A logo spinning forever over an app you
+     cannot click is a worse failure than the blank window this replaces, so
+     the escape hatch has to live outside the module graph that would be
+     broken. Runs long after any real boot has finished. */
+  setTimeout(function () {
+    var box = document.getElementById("boot");
+    if (!box || box.hidden) return;
+    document.getElementById("boot-step").textContent =
+      "orbit could not finish starting — close the window and open it again.";
+    document.getElementById("boot-flavour").hidden = true;   // not funny now
+    setTimeout(function () { box.hidden = true; }, 5000);
+  }, 30000);
+</script>
+<div id="nav-progress" aria-hidden="true"></div>
+<aside id="sidebar">
+  <a id="brand" href="#/">
+    <svg id="brand-logo" class="brand-mark" viewBox="0 0 80 80" width="30" height="30" fill="none" aria-hidden="true">
+      <g transform="rotate(18 40 40)">
+        <ellipse class="ol-ring ol-ring-out" cx="40" cy="40" rx="32" ry="11"/>
+        <ellipse class="ol-ring ol-ring-in" cx="40" cy="40" rx="19" ry="7"/>
+        <circle class="ol-planet" r="5.5">
+          <animateMotion dur="16s" repeatCount="indefinite" path="M8,40 a32,11 0 1,0 64,0 a32,11 0 1,0 -64,0"/>
+        </circle>
+        <circle class="ol-planet ol-planet-in" r="4.3">
+          <animateMotion dur="9s" begin="-5s" repeatCount="indefinite" path="M21,40 a19,7 0 1,0 38,0 a19,7 0 1,0 -38,0"/>
+        </circle>
+      </g>
+      <circle class="ol-core" cx="40" cy="40" r="5"/>
+    </svg>
+    <h1>orbit</h1>
+  </a>
+  <!-- data-tip, never title= (no native OS tooltip). This pill kept the Windows
+       tooltip through two sweeps that both reported themselves finished,
+       because the guard only walked app/web/js. It walks .html now.
+       "up": the pill sits on the bottom edge of the sidebar. -->
+  <button id="version-pill" data-tip="What's new — the whole story of orbit"
+    data-tip-side="up" hidden></button>
+  <nav id="nav"></nav>
+  <div id="sidebar-footer">
+    <button id="add-game" class="nav-item" data-icon="plus">Add game</button>
+    <a class="nav-item" data-icon="gamepad" href="#/fullscreen">Fullscreen</a>
+    <a class="nav-item" data-icon="heart" href="#/wishlist">Wishlist</a>
+    <a class="nav-item" data-icon="trophy" href="#/achievements">Achievements</a>
+    <a class="nav-item" data-icon="stats" href="#/stats">Stats</a>
+    <a class="nav-item" data-icon="monitor" href="#/wallpaper">Wallpaper</a>
+    <a class="nav-item" data-icon="settings" href="#/settings">Settings</a>
+  </div>
+</aside>
+<main id="view"></main>
+<div id="grain" aria-hidden="true"></div>
+<footer id="taskbar" hidden></footer>
+<div id="changelog-modal" class="overlay" hidden>
+  <div class="modal changelog-modal">
+    <div class="cl-head">
+      <span class="cl-spark"></span>
+      <h2>What's new <span id="cl-current" class="cl-current"></span></h2>
+      <span id="cl-count" class="cl-count"></span>
+    </div>
+    <div class="cl-two">
+      <div id="cl-rail" class="cl-rail"></div>
+      <div id="cl-notes" class="cl-notes"></div>
+    </div>
+    <button id="cl-close" class="ghost">Close</button>
+  </div>
+</div>
+<div id="addgame-modal" class="overlay" hidden>
+  <div class="modal">
+    <h2>Add a game</h2>
+    <label>Title <input id="ag-title" placeholder="What's it called?" autocomplete="off"></label>
+    <ul id="ag-suggest" class="ag-suggest" hidden></ul>
+    <label>Program (.exe)
+      <span class="row-inline">
+        <input id="ag-exe" placeholder="C:\Games\Something\game.exe">
+        <button id="ag-browse" class="ghost">Browse…</button>
+      </span>
+    </label>
+    <p id="ag-riot-hint" class="hint" hidden></p>
+    <label>Game folder <input id="ag-dir"
+      placeholder="optional — used for playtime tracking; defaults to the exe's folder"></label>
+    <p id="ag-error" class="hint"></p>
+    <div class="row">
+      <button id="ag-save">Add game</button>
+      <button id="ag-cancel" class="ghost">Cancel</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

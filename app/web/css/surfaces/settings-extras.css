@@ -1,0 +1,111 @@
+/* wave 8: collection cover picker + Home-order rows + couch battery pill */
+/* hero-hover edit row (round 3): hero banner · lead cover · pin.
+   TOP-right, level with the back button (V9). At the bottom it shared a band
+   with the title block, and from ~1280px down "+ Add games" painted over the
+   facts line ("Indie · Strategy"). Up here nothing else lives at any width; it
+   wraps right-aligned rather than reaching the back button on a narrow window. */
+.coll-editrow { position: absolute; right: 18px; top: 18px; z-index: 3;
+  max-width: calc(100% - 100px); flex-wrap: wrap; justify-content: flex-end;
+  display: flex; gap: 8px; opacity: 0; transition: opacity .15s; }
+/* Up here there is no bottom shade under the buttons, and a 5%-white ghost
+   vanished over bright key art ("Unpin from sidebar" over a white sky). A dark
+   backing, like the back button's, reads over any picture. */
+.coll-editrow .ghost { background: rgba(12, 13, 17, .72); }
+.coll-editrow .ghost:hover { background: rgba(30, 32, 40, .88); }
+.coll-hero:hover .coll-editrow, .coll-editrow:focus-within { opacity: 1; }
+/* (.coll-pick removed — the art picker modal replaced the inline box, r3) */
+.ho-row { display: flex; align-items: center; gap: 8px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 9px; padding: 7px 12px; margin-bottom: 6px; }
+.ho-row b { flex: 1; font-size: .88rem; font-weight: 600; }
+.fs-batt { display: inline-flex; align-items: center; gap: 7px;
+  font-size: 13px; font-weight: 600; color: #cdd2dc; }
+.fs-batt .bi { width: 20px; height: 10px; border: 1.5px solid #9aa3b2;
+  border-radius: 3px; position: relative; display: inline-block; }
+.fs-batt .bi::after { content: ""; position: absolute; right: -4px; top: 2.5px;
+  width: 2.5px; height: 5px; background: #9aa3b2; border-radius: 1px; }
+.fs-batt .bi i { position: absolute; inset: 1.5px; border-radius: 1.5px;
+  background: #43c478; }
+.fs-batt.low .bi i { background: #e05d5d;
+  animation: nr-pulse 1.2s ease-in-out infinite; }
+
+/* wave 8: Free up space view */
+/* the list had NO inset, so every row sat 9px off the sidebar while the header
+   above them started at --page-pad (round 7) */
+#st-list { padding: 0 var(--page-pad) 40px; }
+.st-row { display: flex; align-items: center; gap: 13px;
+  background: var(--surface-1); border: 1px solid var(--line);
+  border-radius: 11px; padding: 8px 14px 8px 8px; margin-bottom: 8px;
+  cursor: pointer; color: inherit; text-decoration: none; }
+.st-row:hover { border-color: var(--line-strong); }
+.st-row img, .st-row .st-noart { width: 42px; height: 60px;
+  object-fit: cover; border-radius: 7px; background: var(--surface-2);
+  flex: none; display: block; }
+/* FIXED, not min-width: one long title ("Skyward Realms Online Free Trial")
+   pushed its own bar 43px right of every other row's (round 7). The same
+   length on every row, but it grows with the window — a flat 220px cut
+   "Starfall Legion: Iron Va..." while 1200px of bar sat beside it (QA r31).
+   A clamp() of pixels is a length, the same on every row, so the bars still
+   start on one line. */
+.st-row .st-t { width: clamp(220px, 28vw, 440px); flex: none; min-width: 0; }
+.st-row .st-t b, .st-row .st-t span { display: block;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-row .st-t b { font-size: .92rem; }
+.st-row .st-t span { font-size: .76rem; color: var(--text-faint); }
+.st-row .st-bar { flex: 1; height: 5px; border-radius: 4px;
+  background: #ffffff12; overflow: hidden; }
+.st-row .st-bar i { display: block; height: 100%; background: var(--accent);
+  border-radius: 4px; }
+.st-row .st-gb { min-width: 76px; text-align: right; font-size: .92rem; }
+
+/* ---------- the five Looks (Settings -> Appearance) ----------------------
+   A row of named presets, each writing the dials below it. Explicit px on the
+   chip and the swatch (no intrinsic sizing, no aspect-ratio); the
+   row wraps rather than scrolling, so nothing can be half-cut off the edge.
+   The swatch previews the Look's THEME colours with literal values copied from
+   surfaces/theme-presets.css — it cannot use var(--bg), which would resolve to
+   the theme currently applied and paint all five chips identically. */
+.look-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 10px; }
+.look-chip {
+  display: flex; align-items: center; gap: 10px;
+  width: 172px; height: 56px; padding: 0 12px 0 10px;
+  background: var(--surface-1); color: var(--text);
+  border: 1px solid var(--line); border-radius: 11px;
+  cursor: pointer; font: inherit; text-align: left;
+  transition: border-color .16s, background .16s;
+}
+.look-chip:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.look-chip.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-soft);
+}
+.look-chip .lc-swatch {
+  width: 30px; height: 30px; border-radius: 8px; flex: none;
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(135deg, #131417 0 50%, #8c6bdf 50% 100%);
+}
+.look-chip[data-theme-preview="oled"] .lc-swatch {
+  background: linear-gradient(135deg, #000 0 50%, #8c6bdf 50% 100%); }
+.look-chip[data-theme-preview="nebula"] .lc-swatch {
+  background: linear-gradient(135deg, #0f0a1e 0 50%, #b07bff 50% 100%); }
+.look-chip[data-theme-preview="light"] .lc-swatch {
+  background: linear-gradient(135deg, #e9ebf0 0 50%, #8c6bdf 50% 100%); }
+.look-chip[data-theme-preview="contrast"] .lc-swatch {
+  background: linear-gradient(135deg, #000 0 50%, #fff 50% 100%); }
+.look-chip .lc-t { min-width: 0; }
+.look-chip .lc-t b { display: block; font-size: .92rem; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-chip .lc-t span { display: block; font-size: .76rem; color: var(--text-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-blurb { min-height: 34px; margin-top: 2px; }
+
+/* Each sidebar toggle wears that section's own icon (check-64: the
+   checkboxes should show the icons themselves, so the list reads better).
+   Fixed 15px box so the labels start on one column whatever the
+   glyph's width — a ragged left edge is what makes a list of eight read as
+   noise. */
+.nav-row { display: flex; align-items: center; gap: 8px; }
+.nav-row .nav-ic { width: 15px; height: 15px; flex: none; display: flex;
+  align-items: center; justify-content: center; color: var(--text-dim); }
+.nav-row .nav-ic svg { width: 15px; height: 15px; display: block; }
+.nav-row input:checked ~ .nav-ic { color: var(--accent); }

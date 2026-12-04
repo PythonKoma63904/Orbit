@@ -1,0 +1,142 @@
+/* wave 3: Game Pass flag + demo chip on wishlist cards */
+.wl-gp { position: absolute; right: 8px; bottom: 34px; z-index: 3;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 3px 9px;
+  border-radius: 6px; background: #0e7a0d; color: #eafbe2; }
+.wl-demo { position: absolute; right: 8px; bottom: 8px; z-index: 3; border: 0;
+  border-radius: 7px; padding: 4px 10px; cursor: pointer; font-size: 11px;
+  font-weight: 700; background: var(--accent); color: #fff; }
+.wl-demo:hover { filter: brightness(1.15); }
+
+/* ---- price history (w3-price-history / w3-sale-memory) ----
+   The sparkline is an <svg> with explicit width/height attributes and a
+   matching viewBox, sized by wishlist-spark.js. No `aspect-ratio` and no
+   intrinsic grid track anywhere near it — the grid rule, and a chart is exactly
+   where that gets violated. */
+/* The svg keeps the explicit width/height it was built with — deliberately NO
+   `height: auto`, which would derive the height from the viewBox ratio and is
+   the same intrinsic sizing `aspect-ratio` is banned for. `max-width` only
+   letterboxes on a narrow window; it can never mispaint. */
+.wl-spark { display: block; max-width: 100%; overflow: visible;
+  margin-top: 9px; }
+.wl-spark-area { fill: color-mix(in srgb, var(--accent) 22%, transparent);
+  stroke: none; }
+.wl-spark-line { fill: none; stroke: var(--accent-hover);
+  stroke-width: 1.5; stroke-linejoin: round; }
+/* the user's own target price: a quiet dashed rule across the same scale as the line */
+.wl-spark-target { stroke: var(--text-faint); stroke-width: 1;
+  stroke-dasharray: 3 3; }
+/* the all-time low — the one moment on the line worth pointing at */
+.wl-spark-low { fill: #8bd46a; stroke: #0b0e13; stroke-width: 1.5; }
+.wl-spark-cap { margin-top: 4px; font-size: .68rem; color: var(--text-faint); }
+
+/* Detail-page panel. Flex, not grid: the panel is full-width and a 420px
+   chart alone left half of it empty, so the reading sits beside the drawing
+   and wraps under it on a narrow window. No grid tracks here at all — the
+   WebView2 rule is easiest to keep by not needing a track. */
+.wlg2-history .wl-hist-row { display: flex; flex-wrap: wrap; gap: 10px 26px;
+  align-items: center; }
+.wlg2-history .wl-hist-read { min-width: 220px; }
+.wlg2-history .wl-spark { margin-top: 2px; }
+.wl-spark-legend { display: flex; flex-wrap: wrap; gap: 14px;
+  font-size: .7rem; color: var(--text-faint); letter-spacing: .04em; }
+.wl-spark-key { display: inline-flex; align-items: center; gap: 6px; }
+.wl-spark-key::before { content: ""; width: 9px; height: 9px;
+  border-radius: 99px; background: currentColor; }
+.wl-spark-key.low { color: #8bd46a; }
+.wl-spark-key.target { color: var(--text-dim); }
+.wl-verdict-line { margin: 10px 0 0; font-size: .92rem; line-height: 1.5; }
+.wl-verdict-line.best,
+.wl-verdict-line.matched { color: #8bd46a; }
+.wl-verdict-line.worse { color: var(--text-dim); }
+
+/* At rest on a wishlist CARD the verdict is a state on the existing price
+   chip, never a seventh overlay — the poster is 180px wide (140px small) and
+   a new pill on the bottom row would overlap the tier chip. The words are on
+   the hover card. `.on-sale` already paints #8bd46a, so `best` brightens and
+   `worse` cools rather than adding a second lit effect. */
+.wl-price.v-best { color: #b6f58f; }
+.wl-price.v-worse { color: #cdd2dc; }
+
+/* "what can I get for €X" — a compact topbar control + a result banner */
+.wl-budget { display: inline-flex; align-items: center; gap: 7px;
+  color: var(--text-dim); font-size: .86rem; background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 99px; padding: 5px 12px; }
+.wl-budget input { width: 44px; background: transparent; color: var(--text);
+  border: 0; outline: none; font: inherit; text-align: center;
+  border-bottom: 1px solid var(--line-strong); }
+/* wishlist detail page — design round 3 (approved): the trailer IS the
+   page; the key art blooms in underneath a few seconds later; price, stat
+   tiles, About and all screenshots sit around it. */
+.wlg2 { position: relative; min-height: 100%; }
+.wlg2-art { position: absolute; inset: 0; background-size: cover;
+  background-position: center 20%; opacity: 0; pointer-events: none;
+  animation: wlg-art-in 2.2s ease 3.2s forwards;
+  -webkit-mask: linear-gradient(180deg, transparent 0, #000 46%);
+  mask: linear-gradient(180deg, transparent 0, #000 46%); }
+@keyframes wlg-art-in { to { opacity: .5; } }
+.wlg2-inner { position: relative; padding: 18px 26px 30px; }
+.wlg2-title { display: flex; align-items: baseline; gap: 14px;
+  margin: 14px 0; flex-wrap: wrap; }
+.wlg2-title h1 { margin: 0; font-size: clamp(22px, 2.6vw, 30px);
+  letter-spacing: .03em; }
+.wlg2-meta { color: var(--text-dim); font-size: .88rem; }
+/* explicit height, no aspect-ratio (banned — WebView2 mispaints) */
+.wlg2-frame { position: relative; width: 100%;
+  height: min(56vh, 52vw); border-radius: 14px; overflow: hidden;
+  background: #000; box-shadow: var(--shadow-3); }
+.wlg2-frame iframe, .wlg2-frame video { position: absolute; inset: 0;
+  width: 100%; height: 100%; border: 0; object-fit: cover;
+  transition: opacity .6s; }
+.wlg2-novid { width: 100%; height: 100%; background-size: cover;
+  background-position: center; }
+.wlg2-cta { display: flex; gap: 10px; align-items: center; margin-top: 16px;
+  flex-wrap: wrap; }
+.wlg2-price { margin-left: auto; text-align: right; line-height: 1.2; }
+.wlg2-price b { color: #8bd46a; font-size: 1.25rem; }
+.wlg2-price s { color: var(--text-faint); font-size: .85rem;
+  margin-right: 7px; }
+.wlg2-price span { display: block; font-size: .74rem;
+  color: var(--text-faint); }
+/* "this isn't the right game" — quiet until you look for it */
+.wlg2-rematch { display: block; margin-left: auto; margin-top: 2px;
+  background: none; border: 0; padding: 0; cursor: pointer;
+  font: inherit; font-size: .72rem; color: var(--text-faint);
+  text-decoration: underline; }
+.wlg2-rematch:hover { color: var(--accent-hover); }
+.wlg2-rematch:disabled { text-decoration: none; cursor: default; }
+/* The detail page's stat tiles and its two text panels are flex, not grid (F6).
+   Both were JS-filled grids with IMPLICIT AUTO ROWS — `repeat(4, 1fr)` and
+   `1.5fr 1fr` over rows nobody sized — which is the WebView2 bug's exact shape. Their
+   heights are text, so there is no honest px row to name; a flex row sizes to
+   its tallest item without being a grid track at all, and `align-items: stretch`
+   keeps the tiles level like the grid row did. Four tiles at most (critic
+   rating, released, developer, best price), so a tile is a quarter of the row
+   less its share of the gaps — fewer tiles leave the rest empty, as before. */
+.wlg2-tiles { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.wlg2-tiles .tile { flex: 0 0 calc((100% - 30px) / 4); background: color-mix(in srgb, var(--panel-solid) 88%, transparent);
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  backdrop-filter: blur(6px); min-width: 0; }
+.wlg2-tiles .tile b { display: block; font-size: 1.05rem; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.wlg2-tiles .tile span { font-size: .68rem; color: var(--text-faint);
+  letter-spacing: .08em; text-transform: uppercase; }
+/* `1.5fr 1fr` is 60% : 40% of the row LESS the gap. Spelled as a basis rather
+   than `flex-grow: 3 / 2`, because grow shares out only the space left after
+   each item's padding + border and so lands 7.6px off the track widths. */
+.wlg2-grid { display: flex; gap: 14px; margin-top: 14px; }
+.wlg2-grid > .wlg2-panel { flex: 0 0 calc((100% - 14px) * .4); min-width: 0; }
+.wlg2-grid > .wlg2-panel:first-child { flex-basis: calc((100% - 14px) * .6); }
+.wlg2-grid > .wlg2-panel:only-child { flex-basis: 100%; }
+.wlg2-panel { background: color-mix(in srgb, var(--panel-solid) 88%, transparent);
+  border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px;
+  backdrop-filter: blur(6px); }
+.wlg2-panel h4 { margin: 0 0 6px; font-size: .68rem; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--text-faint); }
+.wlg2-panel p { margin: 0; color: var(--text-dim); font-size: .92rem;
+  line-height: 1.6; }
+.wlg2-shots { display: grid; grid-auto-flow: column; grid-auto-columns: 240px;
+  grid-template-rows: 135px; gap: 10px; overflow-x: auto; margin-top: 14px;
+  padding-bottom: 6px; scrollbar-width: none; }
+.wlg2-shots::-webkit-scrollbar { display: none; }
+.wlg2-shots img { width: 240px; height: 135px; object-fit: cover;
+  border-radius: 9px; border: 1px solid var(--line); }

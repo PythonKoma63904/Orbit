@@ -1,0 +1,803 @@
+/* ---------- stats page ---------- */
+
+/* P10: use the screen — was capped at 980px (the "generic, doesn't fill the space" look) */
+/* ══ Stats — all-time cinematic scrollytelling (.sx2-*) ═══════════════════════
+   Replaces the old dashboard. Ten full-viewport chapters carried by REAL
+   cover/hero/logo art (the design rule: art over charts; the only chart is the
+   hexagon playstyle radar). Ported from the locked prototype, scoped under .sx2
+   and wired to app tokens. Grids use explicit pixel/calc tracks
+   (aspect-ratio banned — 2:3 covers derive width from height). */
+.stats-page { width: 100%; }
+/* Explicit viewport heights (NOT a flex + height:100% chain — older WebView2
+   doesn't resolve % height against a flex-item parent, collapsing chapters to 0
+   and blanking the page). #view is exactly 100vh, so 100vh == the content area. */
+/* `isolation: isolate` keeps the deck's chrome (z 25-26) INSIDE the page: the
+   page was no stacking context, so "Scroll, or press Auto-play" (z 25) painted
+   over the app's own #taskbar (z 20). */
+.stats-page.sx2 { position: relative; height: 100vh; overflow: hidden; isolation: isolate;
+  --gold: #e7b04b; --green: #6ee7a0; --spring: cubic-bezier(.16, 1, .3, 1); }
+
+/* ── scroll engine ── */
+/* Slide DECK (not a scroller): all chapters stack absolutely; one is .active
+   (shown), the rest fade + blur + drop away. The transition is a clean CSS
+   crossfade/blur driven by stats.js goTo() — no scroll, so it can NEVER teleport.
+   visibility flips to hidden only AFTER the fade-out (delayed transition) so the
+   outgoing slide stays visible through the crossfade, then stops rendering. */
+.sx2-stage { height: 100%; overflow: hidden; position: relative; }
+.sx2 .chapter {
+  position: absolute; inset: 0;
+  opacity: 0; visibility: hidden; transform: translateY(32px) scale(.994);
+  filter: blur(11px); pointer-events: none;
+  transition: opacity .6s var(--ease-out), transform .68s var(--ease-out),
+              filter .6s var(--ease-out), visibility 0s linear .68s;
+  overflow: hidden; display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* ONE definite column. With rows only, the column was implicit `auto` and
+     grew to the body's min-content width: c3's row measured 1755px in a
+     1536px chapter at 1920x1080, and because the HEADER and FOOTER share that
+     column they were dragged off-screen with it ("GENRES IN Y…", the 5th card
+     sliced, the footer line cut) — clipped silently by `overflow: hidden`.
+     A body that is too wide may only ever overflow its own row. */
+  grid-template-columns: 100%;
+  padding: clamp(30px, 3.8vh, 48px) clamp(40px, 4vw, 80px) clamp(22px, 2.8vh, 38px);
+  gap: clamp(14px, 2vh, 24px); --maxw: 1700px; }
+/* ── the row budget (2026-10-28) ──
+   A chapter whose body is ONE row of art (c2, c3, c5, c6, c8) is a query
+   container, and `--u` is "one pixel of the approved row, scaled to the room
+   this chapter actually has": 100cqw over the row's natural width at its clamp
+   maxima. Every horizontal size in the row is `min(<approved clamp>, <its px>
+   × --u)`, so the shares can never sum past 100cqw and the row shrinks as ONE
+   picture — art, text column, gaps, the big figures — instead of slicing its
+   last card. Where the chapter has the room (--u ≥ 1px) the approved clamp
+   wins and nothing changes.
+   Measured from the CHAPTER, not the window: the old c5 cap (`30vw - 120px`)
+   assumed a ~130px rail, the rail is 230px by default and draggable, and
+   wall-only mode takes it away entirely — a vw sum is right for one of those.
+   `--u` is unregistered, so it resolves where it is USED: inside the chapter,
+   where 100cqw means the chapter. Each chapter's --row is the sum written
+   beside it; change a clamp maximum and the sum changes with it. */
+.sx2 .c2, .sx2 .c3, .sx2 .c5, .sx2 .c6, .sx2 .c8 { container-type: inline-size; }
+.sx2 .chapter.active {
+  opacity: 1; visibility: visible; transform: none; filter: none;
+  pointer-events: auto; z-index: 2; transition-delay: 0s; }
+.sx2 .chapter a { cursor: pointer; text-decoration: none; color: inherit; }
+.sx2 .bg { position: absolute; inset: 0; z-index: 0; background-size: cover;
+  background-position: center 24%; filter: blur(16px) brightness(.46) saturate(1.04);
+  transform: scale(1.08); animation: sx2ken 48s ease-in-out infinite alternate;
+  animation-play-state: paused; opacity: 0; transition: opacity .9s ease; }
+.sx2 .bg.ph { filter: brightness(.7) saturate(1.04); }
+.sx2 .show .bg, .sx2 .chapter.show .bg { opacity: 1; animation-play-state: running; }
+@keyframes sx2ken { to { transform: scale(1.16) translate(-1.4%, -1%); } }
+.sx2 .cw { position: relative; z-index: 3; width: 100%; max-width: var(--maxw); margin-inline: auto; }
+
+/* ── shared header / footer / type ── */
+.sx2 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; }
+.sx2 .eyebrow { display: inline-flex; align-items: center; gap: 9px; font: 700 12.5px var(--font-ui);
+  letter-spacing: .26em; text-transform: uppercase; color: var(--accent-hover); }
+.sx2 .h2 { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 3.2vw, 46px);
+  letter-spacing: -.022em; margin-top: 10px; line-height: 1.02; color: #fff; }
+.sx2 .h2 em { font-style: normal; background: linear-gradient(92deg, var(--accent-hover), var(--gold));
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sx2 .leadsub { color: var(--text-dim); font-size: 14.5px; margin-top: 11px; line-height: 1.5; max-width: 560px; }
+.sx2 .headstat { text-align: right; flex: none; }
+.sx2 .headstat b { font-family: var(--font-display); font-weight: 700; font-size: clamp(24px, 2.3vw, 38px); color: #fff; line-height: 1; }
+.sx2 .headstat span { display: block; color: var(--text-dim); font-size: 12px; margin-top: 6px; letter-spacing: .02em; }
+.sx2 .chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 99px;
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: #d7dae2; font-size: 12.5px; font-weight: 600; }
+.sx2 .chip.acc { background: var(--accent-soft); border-color: var(--accent); color: #e7deff; }
+.sx2 .foot { display: flex; align-items: center; gap: clamp(22px, 2.4vw, 46px);
+  border-top: 1px solid var(--line); padding-top: clamp(11px, 1.4vh, 17px); }
+.sx2 .fstat { display: flex; align-items: center; gap: 11px; }
+.sx2 .fstat b { font-family: var(--font-display); font-weight: 700; font-size: clamp(18px, 1.7vw, 26px); color: #fff; line-height: 1;
+  white-space: nowrap; }   /* "3 h 41 / min" at 800x600 (QA r31 P08): a figure is one unit */
+.sx2 .fstat span { display: block; color: var(--text-dim); font-size: 11.5px; margin-top: 5px; }
+.sx2 .fstat .ac { color: var(--accent-hover); } .sx2 .fstat .gd { color: var(--gold); } .sx2 .fstat .gr { color: var(--green); }
+.sx2 .fspacer { flex: 1; }
+.sx2 .fline { color: var(--text-dim); font-size: 13px; max-width: 340px; text-align: right; line-height: 1.5; }
+.sx2 .fline b { color: #e8e9ec; }
+.sx2 .pa { position: absolute; inset: 0; background-size: cover; background-position: center; transform: scale(1.02); transition: transform .4s ease; }
+/* tactile shine sweep on hover (over art, under captions) */
+.sx2 .c2 .pcard::before, .sx2 .c3 .gcard::before, .sx2 .c5 .bigcard::before,
+.sx2 .c8 .bigcard::before { content: ""; position: absolute;
+  inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 36%, rgba(255, 255, 255, .15) 50%, transparent 64%);
+  transform: translateX(-130%); opacity: 0; transition: transform .65s var(--spring), opacity .65s ease; }
+.sx2 .c2 .pcard:hover::before, .sx2 .c3 .gcard:hover::before,
+.sx2 .c5 .bigcard:hover::before, .sx2 .c8 .bigcard:hover::before { transform: translateX(130%); opacity: 1; }
+.sx2 .c2 .fposter, .sx2 .c3 .fposter, .sx2 .c6 .fposter, .sx2 .c9 .fposter { transition: box-shadow .25s ease, filter .25s ease; }
+.sx2 .c2 .fposter:hover, .sx2 .c3 .fposter:hover, .sx2 .c6 .fposter:hover, .sx2 .c9 .fposter:hover { filter: brightness(1.06); }
+.sx2 .c7 .fw { cursor: pointer; }
+.sx2 .c7 .fw:hover .fc { filter: brightness(1.09); }
+
+/* shared reveal — an ANIMATION, so it never touches a card's own `transition`.
+   It used to be `transition: .8s var(--spring)` plus a `.dN` delay on the SAME
+   elements that carry the hover effects: no property list means `all`, and the
+   rule out-ranked every card's own hover transition, so a hovered card waited
+   .06–.76s and then took .8s to brighten. An animation and a transition are
+   separate channels — the rise-in plays here, and each card's hover keeps the
+   timing it declares. `backwards` holds the start pose through the stagger and
+   then hands the element back to the cascade, so nothing it ends on can out-rank
+   a hover. Re-arming (stats.js disarm) is unchanged: `.show` comes off, comes
+   back, and the animation restarts. */
+.sx2 .rv { opacity: 0; transform: translateY(18px); }
+.sx2 .show .rv, .sx2 .chapter.show .rv { opacity: 1; transform: none;
+  animation: sx2rv .8s var(--spring) var(--rvd, 0s) backwards; }
+@keyframes sx2rv { from { opacity: 0; transform: translateY(18px); } }
+.sx2 .rv.d1 { --rvd: .06s; } .sx2 .rv.d2 { --rvd: .16s; } .sx2 .rv.d3 { --rvd: .26s; }
+.sx2 .rv.d4 { --rvd: .36s; } .sx2 .rv.d5 { --rvd: .46s; } .sx2 .rv.d6 { --rvd: .56s; }
+.sx2 .rv.d7 { --rvd: .66s; } .sx2 .rv.d8 { --rvd: .76s; }
+
+/* ════ C0 INTRO — drifting wall of real covers behind an oversized title ════ */
+.sx2 .c0 { display: block; padding: 0; background:
+  radial-gradient(120% 90% at 78% -8%, #221d3a 0%, transparent 56%),
+  radial-gradient(110% 80% at -6% 4%, #1a1b27 0%, transparent 52%),
+  linear-gradient(180deg, #15161c 0%, #0f1015 100%); }
+.sx2 .c0 .vault { position: absolute; inset: -6% -2%; z-index: 0; display: grid; grid-auto-flow: column;
+  grid-auto-columns: clamp(150px, 11vw, 250px); gap: clamp(12px, 1vw, 22px);
+  transform: rotate(-7deg) scale(1.2); transform-origin: center;
+  -webkit-mask-image: radial-gradient(135% 100% at 30% 45%, #000 16%, transparent 80%);
+          mask-image: radial-gradient(135% 100% at 30% 45%, #000 16%, transparent 80%);
+  opacity: .5; filter: saturate(.9) brightness(.6); }
+.sx2 .c0 .vcol { display: grid; grid-auto-flow: row; grid-auto-rows: calc(clamp(150px, 11vw, 250px) * 1.5);
+  gap: clamp(12px, 1vw, 22px); will-change: transform; animation: sx2vdrift linear infinite;
+  opacity: 0; transition: opacity 1s ease var(--vdelay, 0ms); }
+.sx2 .c0.active .vcol { opacity: 1; }   /* columns fade in (staggered) when the intro shows, then keep drifting */
+.sx2 .c0 .vcol img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 10px; background: #0e0f12; box-shadow: 0 10px 30px #0009; }
+@keyframes sx2vdrift { from { transform: translateY(0); } to { transform: translateY(-33.337%); } }
+.sx2 .c0 .vwash { position: absolute; inset: 0; z-index: 1; pointer-events: none; background:
+  radial-gradient(75% 80% at 26% 52%, rgba(140, 107, 223, .2), transparent 62%),
+  radial-gradient(120% 120% at 50% 50%, transparent 38%, rgba(11, 12, 16, .78) 100%),
+  linear-gradient(90deg, rgba(11, 12, 16, .88) 0%, rgba(11, 12, 16, .42) 40%, transparent 66%); }
+.sx2 .c0 .iwrap { position: relative; z-index: 3; height: 100%; display: grid; align-content: center;
+  padding: 0 clamp(48px, 5.5vw, 150px); max-width: 1680px; }
+.sx2 .c0 .kicker { display: inline-flex; align-items: center; gap: 11px; font: 700 clamp(11px, .82vw, 16px) var(--font-ui);
+  letter-spacing: .26em; text-transform: uppercase; color: var(--accent-hover); margin-bottom: clamp(18px, 2vh, 34px); }
+.sx2 .c0 .kicker .rule { width: clamp(34px, 3vw, 62px); height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent-hover), transparent); }
+.sx2 .c0 .kicker svg { color: var(--accent-hover); }
+.sx2 .c0 .big { font-family: var(--font-display); font-weight: 700; font-size: clamp(60px, min(11vw, 19vh), 200px);
+  line-height: .9; letter-spacing: -.03em; margin: 0 0 clamp(16px, 2.4vh, 40px); color: #fff; }
+.sx2 .c0 .big .lede { display: block; color: var(--text); }
+.sx2 .c0 .big .mark { display: block; background: linear-gradient(96deg, #fff 0%, #d9ccff 32%, var(--accent-hover) 74%, var(--gold) 122%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 8px 40px rgba(140, 107, 223, .35));
+  line-height: 1.02; padding-bottom: .1em; margin-top: -.1em; margin-bottom: -.1em; }
+.sx2 .c0 .sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: clamp(14px, 1.6vw, 30px);
+  font-family: var(--font-display); font-weight: 500; font-size: clamp(20px, 2.4vw, 50px); color: var(--text); letter-spacing: -.01em; }
+.sx2 .c0 .sub b { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sx2 .c0 .sub .dot { width: 6px; height: 6px; border-radius: 99px; background: var(--text-faint); align-self: center; }
+.sx2 .c0 .meta { margin-top: clamp(20px, 2.6vh, 42px); display: flex; align-items: center; flex-wrap: wrap; gap: 16px; color: var(--text-dim); font-size: clamp(13px, 1vw, 18px); }
+.sx2 .c0 .meta .pill { display: inline-flex; align-items: center; gap: 9px; padding: 9px 16px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: rgba(20, 21, 26, .5); backdrop-filter: blur(6px); color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sx2 .c0 .meta .pill svg { color: var(--gold); }
+.sx2 .c0 .cue { position: absolute; left: 50%; bottom: clamp(22px, 3vh, 46px); z-index: 4; transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 9px; color: var(--text-faint); font: 700 12px var(--font-ui); letter-spacing: .22em; text-transform: uppercase; }
+.sx2 .c0 .cue .chev { color: var(--accent-hover); animation: sx2cuebob 1.9s ease infinite; }
+@keyframes sx2cuebob { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(6px); opacity: 1; } }
+
+/* ════ C1 — #1 SPOTLIGHT: full-bleed cinematic hero of the most-played game ════ */
+.sx2 .c1 { display: block; padding: 0; container-type: inline-size; }
+.sx2 .c1 .bg { filter: brightness(.66) saturate(1.06) contrast(1.02); background-position: center 26%; }
+.sx2 .c1 .heroscrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background:
+  linear-gradient(0deg, rgba(7, 8, 12, .97) 3%, rgba(7, 8, 12, .62) 30%, rgba(7, 8, 12, .12) 56%, transparent 74%),
+  linear-gradient(90deg, rgba(7, 8, 12, .92) 0%, rgba(7, 8, 12, .44) 34%, transparent 64%),
+  radial-gradient(70% 90% at 12% 110%, var(--accent-soft), transparent 60%); }
+/* The text column stops where the box-art begins. `.herostack` is pinned to
+   the chapter's right edge and the text runs from its left, so between ~1180
+   and ~1600 wide the poster used to land ON the logo, the "hours" caption and
+   the chips (measured at 1440 and 1280). The cap is the chapter's width minus
+   the stack's own footprint — its `right`, the wider of the poster and the
+   ~410px stat row under it, and a gap — so at 4K, where there is room for both,
+   the approved 1520px measure still wins. The gap is why there is no right
+   padding here: paying both wrapped "hours" under "480" at 1920x1080. */
+.sx2 .c1 .hwrap { position: relative; z-index: 3; height: 100%; display: flex; flex-direction: column; justify-content: flex-end;
+  padding: clamp(40px, 7vh, 116px) 0 clamp(40px, 7vh, 116px) clamp(44px, 5.5vw, 132px);
+  max-width: min(1520px, calc(100cqw - clamp(64px, 15vw, 400px)
+    - max(clamp(420px, 68vh, 760px) * .667, 424px) - clamp(28px, 3vw, 64px))); }
+.sx2 .c1 .hmedal { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin-bottom: clamp(16px, 2vh, 30px);
+  padding: 9px 16px 9px 12px; border-radius: 99px; background: rgba(20, 16, 8, .7); border: 1px solid rgba(231, 176, 75, .55);
+  color: var(--gold); font: 700 12.5px var(--font-ui); letter-spacing: .14em; text-transform: uppercase; backdrop-filter: blur(6px); }
+.sx2 .c1 .hlogo { max-width: min(640px, 48vw, 100%); max-height: clamp(110px, 19vh, 290px); object-fit: contain; object-position: left bottom;
+  filter: drop-shadow(0 10px 30px #000d); margin-bottom: clamp(14px, 2vh, 28px); }
+.sx2 .c1 .htitle { font-family: var(--font-display); font-weight: 700; font-size: clamp(54px, 7vw, 150px); line-height: .9; color: #fff;
+  letter-spacing: -.03em; text-shadow: 0 6px 40px #000c; margin-bottom: clamp(10px, 1.4vh, 20px); }
+.sx2 .c1 .hstat { display: flex; align-items: flex-end; gap: clamp(14px, 1.4vw, 26px); flex-wrap: wrap; }
+.sx2 .c1 .hnum { font-family: var(--font-display); font-weight: 700; font-size: clamp(86px, min(12vw, 22vh), 260px); line-height: .86; color: #fff;
+  letter-spacing: -.045em; text-shadow: 0 14px 70px rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; }
+.sx2 .c1 .hunit { padding-bottom: clamp(10px, 1.4vw, 26px); }
+.sx2 .c1 .hunit b { font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 2.6vw, 52px); color: var(--gold); display: block; line-height: 1; letter-spacing: .02em; }
+.sx2 .c1 .hunit span { color: #c7cad3; font-size: clamp(13px, 1.05vw, 19px); margin-top: 7px; display: block; }
+.sx2 .c1 .hchips { display: flex; flex-wrap: wrap; gap: 11px; margin-top: clamp(18px, 2.4vh, 34px); }
+.sx2 .c1 .hchip { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 99px;
+  background: rgba(255, 255, 255, .08); border: 1px solid var(--line-strong); font-size: clamp(13px, 1vw, 16px); font-weight: 600; color: #e6e8ee; backdrop-filter: blur(4px); }
+.sx2 .c1 .hchip svg { color: var(--gold); }
+/* The share of total playtime is said ONCE on screen: under the box-art
+   ("11% of all playtime") while the box-art shows, and as this chip only when
+   the box-art steps aside (≤1180, below) — it used to print both, side by side. */
+.sx2 .c1 .hchip.hshare { display: none; }
+.sx2 .c1 .hcap { margin-top: clamp(16px, 2vh, 28px); color: #c4c7d0; font-size: clamp(14px, 1.15vw, 20px); line-height: 1.5; max-width: 560px; }
+.sx2 .c1 .hcap b { color: #fff; font-weight: 600; }
+.sx2 .c1 .herostack { position: absolute; z-index: 4; right: clamp(64px, 15vw, 400px); top: 50%;
+  display: flex; flex-direction: column; align-items: center; gap: clamp(18px, 2.4vh, 34px);
+  opacity: 0; transform: translateY(-46%); transition: opacity .9s var(--spring), transform 1s var(--spring); }
+.sx2 .c1.show .herostack { opacity: 1; transform: translateY(-50%); }
+.sx2 .c1 .heroposter { position: relative; --ph: clamp(420px, 68vh, 760px); height: var(--ph); width: calc(var(--ph) * .667);
+  border-radius: 20px; overflow: hidden; border: 1px solid var(--line-strong);
+  box-shadow: 0 56px 120px -38px #000, 0 0 0 1px rgba(0, 0, 0, .5), 0 0 130px -36px rgba(140, 107, 223, .5);
+  transform: rotate(-2deg); transform-origin: center; transition: filter .25s ease, transform .4s var(--spring); }
+.sx2 .c1 .heroposter .hpa { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.sx2 .c1 .heroposter:hover { filter: brightness(1.06); transform: rotate(-2deg) translateY(-6px); }
+.sx2 .c1 .heroposter::after { content: ""; position: absolute; inset: 0; border-radius: 20px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), inset 0 -90px 90px -50px rgba(0, 0, 0, .55); }
+.sx2 .c1 .heroposter .pbadge { position: absolute; left: 13px; top: 13px; z-index: 2; display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 13px 7px 10px; border-radius: 99px; background: rgba(13, 14, 17, .74); border: 1px solid var(--line-strong);
+  color: #fff; font: 700 11.5px var(--font-ui); letter-spacing: .06em; backdrop-filter: blur(6px); }
+.sx2 .c1 .heroposter .pbadge svg { color: var(--gold); }
+/* The #1 stat strip sits at z-index:4 over the full-area .hwrap link; as plain
+   text it's a dead click-zone. pointer-events:none lets clicks fall through to the
+   link (the floated box-art keeps its own pointer events and stays clickable). */
+.sx2 .c1 .hgstats { display: flex; gap: clamp(20px, 2vw, 46px); padding: 0 6px; pointer-events: none; }
+/* Every cell gets the SAME line box. "N ago / LAST PLAYED" prints its value
+   smaller (`b.sm`), and an inline's line box is as tall as its own font — so
+   that cell's value sat 12-16px higher than the other two and its label rode
+   up with it (seen on a 3840x2160 screenshot). Giving the cell the big size and
+   `line-height: 1` makes the strut the line box, whatever the value prints at;
+   the display font on the cell (and the UI font back on the label) is the last
+   pixel, because the strut is measured in the cell's own font. */
+.sx2 .c1 .hgstats .s { text-align: center; font-family: var(--font-display);
+  font-size: clamp(22px, 2vw, 40px); line-height: 1; }
+.sx2 .c1 .hgstats .s b { font-family: var(--font-display); font-weight: 700; font-size: clamp(22px, 2vw, 40px); color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }
+.sx2 .c1 .hgstats .s b.sm { font-size: clamp(15px, 1.3vw, 24px); }
+.sx2 .c1 .hgstats .s b small { font-size: .5em; color: var(--gold); font-weight: 700; margin-left: 1px; }
+.sx2 .c1 .hgstats .s span { display: block; font-family: var(--font-ui); color: var(--text-dim); font-size: clamp(10px, .74vw, 12.5px); text-transform: uppercase; letter-spacing: .1em; margin-top: 8px; }
+
+/* ════ C2 MOST PLAYED ════ */
+/* row = poster 333.5 (500 × .667) + 42 + text 340 + 86 + three 206.8 cards
+   (310 × .667) + 2 × 20 = 1462 */
+.sx2 .c2 { --accent: #34a37e; --accent-hover: #54c39a; --accent-soft: rgba(52, 163, 126, .18); --accent-glow: rgba(52, 163, 126, .42);
+  --u: calc(100cqw / 1462); }
+.sx2 .c2 .bg { filter: blur(7px) brightness(.5) saturate(1.08); }
+.sx2 .c2 .shade { position: absolute; inset: 0; z-index: 1; background:
+  radial-gradient(60% 80% at 12% 116%, var(--accent-soft), transparent 60%),
+  linear-gradient(90deg, rgba(15, 16, 21, .82), rgba(15, 16, 21, .42) 50%, rgba(15, 16, 21, .64)),
+  linear-gradient(0deg, var(--bg) 1%, transparent 30%, transparent 84%, rgba(15, 16, 21, .34)); }
+.sx2 .c2 .body { position: relative; z-index: 2; min-height: 0; display: flex; align-items: center; justify-content: center;
+  gap: min(clamp(40px, 4.5vw, 86px), calc(var(--u) * 86)); }
+.sx2 .c2 .feature { display: flex; align-items: center; gap: min(clamp(22px, 2.4vw, 42px), calc(var(--u) * 42)); flex: none; }
+/* `.fposter`, like c3/c6/c9 — it was the library's global `.poster`, so it
+   inherited the wall's hover shade, its .6s shine, its z-index and a
+   `.poster::after { opacity: 0 }` that hid this card's own vignette until hover */
+.sx2 .c2 .fposter { --ph: min(clamp(330px, 50vh, 500px), calc(var(--u) * 500)); height: var(--ph); width: calc(var(--ph) * .667); flex: none; position: relative;
+  border-radius: 16px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow-3); }
+.sx2 .c2 .fposter::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05), inset 0 -60px 60px -34px rgba(0, 0, 0, .5); }
+.sx2 .c2 .medal { position: absolute; top: 13px; left: 13px; z-index: 2; display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 13px 7px 10px; border-radius: 99px; background: rgba(20, 16, 8, .74); border: 1px solid rgba(231, 176, 75, .55);
+  color: var(--gold); font: 700 12.5px var(--font-ui); letter-spacing: .1em; backdrop-filter: blur(6px); }
+.sx2 .c2 .fmeta { flex: none; width: min(clamp(260px, 21vw, 340px), calc(var(--u) * 340)); }
+.sx2 .c2 .flogo { max-width: min(280px, 100%); max-height: 88px; filter: drop-shadow(0 6px 18px #000c); margin-bottom: 4px; }
+.sx2 .c2 .fname { font-family: var(--font-display); font-weight: 700; font-size: min(clamp(30px, 3vw, 46px), calc(var(--u) * 46)); color: #fff; line-height: 1; }
+.sx2 .c2 .fhours { display: flex; align-items: flex-end; gap: 12px; margin-top: 10px; }
+.sx2 .c2 .fhours b { font-family: var(--font-display); font-weight: 700; font-size: min(clamp(56px, 5.6vw, 92px), calc(var(--u) * 92)); line-height: .8; color: #fff; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.sx2 .c2 .fhours .lab { padding-bottom: 9px; color: #c7cad3; font: 600 15px var(--font-ui); }
+.sx2 .c2 .fchips { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+.sx2 .c2 .fnote { margin-top: 15px; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.sx2 .c2 .fnote b { color: #e8e9ec; font-weight: 600; }
+/* three explicit tracks of one card's width (these were `auto`) */
+.sx2 .c2 .grid { flex: none; display: grid; --rh: min(clamp(206px, 30.5vh, 310px), calc(var(--u) * 310));
+  grid-template-columns: repeat(3, calc(var(--rh) * .667)); grid-auto-rows: var(--rh);
+  gap: min(clamp(13px, 1.2vw, 20px), calc(var(--u) * 20)); }
+.sx2 .c2 .pcard { height: var(--rh); width: calc(var(--rh) * .667); position: relative;
+  border-radius: 13px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow-2);
+  text-decoration: none; color: inherit; transition: box-shadow .18s ease, filter .18s ease; }
+.sx2 .c2 .pcard:hover { box-shadow: var(--shadow-3); filter: brightness(1.04); }
+.sx2 .c2 .pcard:hover .pa { transform: scale(1.05); }
+.sx2 .c2 .pscrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(7, 8, 12, .93), transparent 66%); }
+.sx2 .c2 .pnum { position: absolute; top: 9px; left: 9px; z-index: 2; width: 25px; height: 25px; border-radius: 99px;
+  display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 13px;
+  color: #fff; background: rgba(10, 11, 15, .62); border: 1px solid var(--line-strong); backdrop-filter: blur(4px); }
+.sx2 .c2 .pinfo { position: absolute; left: 11px; right: 11px; bottom: 10px; z-index: 2; }
+.sx2 .c2 .pinfo b { font-family: var(--font-display); font-weight: 700; font-size: clamp(13.5px, 1.1vw, 16px); color: #fff; display: block;
+  text-shadow: 0 2px 8px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx2 .c2 .pinfo .h { font-family: var(--font-display); font-weight: 700; font-size: clamp(14px, 1.15vw, 17px); color: var(--gold); margin-top: 2px; }
+.sx2 .c2 .pinfo .h small { color: #cdd2dc; font-weight: 600; font-size: 11px; }
+
+/* ════ C3 WHERE HOURS WENT ════ */
+/* row = poster 320.2 (480 × .667) + 40 + text 340 + 64 + five 185.4 cards
+   (278 × .667) + 4 × 16 = 1756 — wider than the deck's 1700px measure, so
+   this chapter's is 1760 and a 4K window still shows the approved sizes */
+.sx2 .c3 { --accent: #3f8fa3; --accent-hover: #58aabf; --accent-soft: rgba(63, 143, 163, .17); --accent-glow: rgba(63, 143, 163, .42);
+  --maxw: 1760px; --u: calc(100cqw / 1756); }
+.sx2 .c3 .shade { position: absolute; inset: 0; z-index: 1; background:
+  radial-gradient(60% 80% at 10% 116%, var(--accent-soft), transparent 60%),
+  linear-gradient(90deg, rgba(15, 16, 21, .86), rgba(15, 16, 21, .46) 54%, rgba(15, 16, 21, .7)),
+  linear-gradient(0deg, var(--bg) 1%, transparent 32%, transparent 80%, rgba(15, 16, 21, .4)); }
+.sx2 .c3 .body { position: relative; z-index: 2; min-height: 0; display: flex; align-items: center; justify-content: center;
+  gap: min(clamp(34px, 3.4vw, 64px), calc(var(--u) * 64)); }
+.sx2 .c3 .feature { display: flex; align-items: center; gap: min(clamp(22px, 2.2vw, 40px), calc(var(--u) * 40)); flex: none; }
+.sx2 .c3 .fposter { --ph: min(clamp(360px, 50vh, 480px), calc(var(--u) * 480)); height: var(--ph); width: calc(var(--ph) * .667); flex: none; position: relative;
+  border-radius: 18px; overflow: hidden; border: 1.5px solid rgba(231, 176, 75, .6);
+  box-shadow: var(--shadow-3), 0 0 64px -18px rgba(231, 176, 75, .5); }
+.sx2 .c3 .fposter::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -64px 64px -34px rgba(0, 0, 0, .5); }
+.sx2 .c3 .fmedal { position: absolute; top: 14px; left: 14px; z-index: 2; display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 13px 7px 10px; border-radius: 99px; background: rgba(20, 16, 8, .78); border: 1px solid rgba(231, 176, 75, .6);
+  color: var(--gold); font: 700 11.5px var(--font-ui); letter-spacing: .1em; backdrop-filter: blur(6px); }
+.sx2 .c3 .fmeta { flex: none; width: min(clamp(260px, 21vw, 340px), calc(var(--u) * 340)); }
+.sx2 .c3 .feyebrow { display: inline-flex; align-items: center; gap: 8px; font: 700 11.5px var(--font-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+.sx2 .c3 .fname { font-family: var(--font-display); font-weight: 700; font-size: min(clamp(48px, 5.4vw, 80px), calc(var(--u) * 80)); line-height: .86; letter-spacing: -.03em; color: #fff; margin: 10px 0 0; text-shadow: 0 8px 44px rgba(0, 0, 0, .5); }
+.sx2 .c3 .fhours { display: flex; align-items: flex-end; gap: 11px; margin-top: 18px; }
+.sx2 .c3 .fhours b { font-family: var(--font-display); font-weight: 700; font-size: min(clamp(44px, 4.4vw, 66px), calc(var(--u) * 66)); line-height: .82; color: #fff; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.sx2 .c3 .fhours .lab { padding-bottom: 7px; color: #c7cad3; font: 600 14px var(--font-ui); }
+.sx2 .c3 .fchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.sx2 .c3 .fnote { margin-top: 15px; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.sx2 .c3 .fnote b { color: #e8e9ec; font-weight: 600; }
+.sx2 .c3 .others { flex: none; display: flex; align-items: stretch; gap: min(clamp(11px, .9vw, 16px), calc(var(--u) * 16)); }
+.sx2 .c3 .gcard { --ch: min(clamp(228px, 30vh, 278px), calc(var(--u) * 278)); width: calc(var(--ch) * .667); display: flex; flex-direction: column;
+  border-radius: 14px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow-2);
+  background: var(--panel-solid); text-decoration: none; color: inherit; transition: filter .18s ease; }
+.sx2 .c3 .gcard:hover { filter: brightness(1.06); } .sx2 .c3 .gcard:hover .pa { transform: scale(1.05); }
+.sx2 .c3 .gcover { height: var(--ch); position: relative; overflow: hidden; flex: none; }
+/* The caption is allowed to take two lines rather than lose the genre: on a
+   narrow card "Simulator 50%" read "S… 50%" and the card no longer said what it
+   was. `flex: 1` keeps the row's five cards the same height when only some wrap. */
+.sx2 .c3 .cap { flex: 1; padding: 11px 13px 13px; display: flex; flex-direction: column; gap: 5px; background: linear-gradient(180deg, #212229, #191a1f); border-top: 1px solid var(--line); }
+.sx2 .c3 .captop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
+/* the caption shrinks with its card (the row budget), down to a floor that is
+   still type — "Adventure 14%" read "Adventu…" once the cards got the budget */
+.sx2 .c3 .cgenre { font-family: var(--font-display); font-weight: 700; font-size: clamp(11px, calc(var(--u) * 17), clamp(14px, 1.1vw, 17px)); color: #fff; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx2 .c3 .cpct { font-family: var(--font-display); font-weight: 700; font-size: clamp(13px, calc(var(--u) * 23), clamp(18px, 1.5vw, 23px)); color: var(--accent-hover); line-height: 1; flex: none; }
+.sx2 .c3 .chrs { color: var(--text-dim); font-size: 11.5px; line-height: 1.3; }
+.sx2 .c3 .chrs b { color: #d6d9e0; font-weight: 600; }
+
+/* ════ C4 TASTE — the hexagon playstyle radar (the one allowed chart) ════ */
+.sx2 .c4 { --accent: #c0603c; --accent-hover: #dc7b52; --accent-soft: rgba(192, 96, 60, .17); --accent-glow: rgba(192, 96, 60, .42); }
+.sx2 .c4 .shade { position: absolute; inset: 0; z-index: 1; background:
+  radial-gradient(58% 80% at 50% 0%, var(--accent-soft), transparent 58%),
+  linear-gradient(90deg, rgba(15, 16, 21, .84), rgba(15, 16, 21, .42) 50%, rgba(15, 16, 21, .66)),
+  linear-gradient(0deg, var(--bg) 1%, transparent 32%, transparent 82%, rgba(15, 16, 21, .4)); }
+.sx2 .c4 .vlabel { font: 700 11.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); margin-top: 12px; }
+.sx2 .c4 .verdict { font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 4vw, 58px); letter-spacing: -.025em; line-height: 1.0; margin-top: 8px; color: #fff; }
+.sx2 .c4 .verdict em { font-style: normal; background: linear-gradient(92deg, var(--accent-hover), var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sx2 .c4 .body { position: relative; z-index: 2; min-height: 0; display: grid; grid-template-columns: minmax(380px, .82fr) 1fr; gap: clamp(32px, 3.4vw, 68px); align-items: center; }
+.sx2 .c4 .radarpanel { position: relative; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 20px; padding: clamp(16px, 1.6vw, 26px); backdrop-filter: blur(6px); box-shadow: var(--shadow-2); }
+/* The panel heading + its one explanatory line. Declared once for both
+   chapters that have a panel like this (the radar and the year grid) rather
+   than copied — one implementation per concept. */
+.sx2 .c4 .rptitle, .sx2 .c9 .rptitle { font: 700 12px var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: #cfd2db; }
+.sx2 .c4 .rpsub, .sx2 .c9 .rpsub { color: var(--text-dim); font-size: 12.5px; margin-top: 4px; margin-bottom: 6px; }
+/* `overflow: visible`: the axis labels hang outside the 320-wide viewBox
+   ("Strategy" ends ~23 units past it). A tall window letterboxes the radar
+   and hides that, but where the panel is width-bound (1200x800) an <svg>'s
+   default `overflow: hidden` sliced the labels; the panel's padding has room. */
+.sx2 .c4 svg.radar { display: block; width: 100%; height: min(46vh, 420px); overflow: visible; }
+.sx2 .c4 .rring { fill: none; stroke: rgba(255, 255, 255, .12); } .sx2 .c4 .rring.in { stroke: rgba(255, 255, 255, .07); }
+.sx2 .c4 .rspoke { stroke: rgba(255, 255, 255, .08); }
+.sx2 .c4 .rdata { fill: var(--accent-soft); stroke: none; transform-box: fill-box; transform-origin: center; transform: scale(.4); opacity: 0; }
+.sx2 .c4.show .rdata { animation: sx2rin 1s .85s var(--spring) forwards; }
+@keyframes sx2rin { to { transform: scale(1); opacity: 1; } }
+.sx2 .c4 .rdata2 { fill: none; stroke: var(--accent-hover); stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 0 6px var(--accent-glow)); }
+.sx2 .c4.show .rdata2 { animation: sx2trace 1.15s .3s var(--spring) forwards; }
+@keyframes sx2trace { to { stroke-dashoffset: 0; } }
+.sx2 .c4 .rdot { fill: #fff; opacity: 0; } .sx2 .c4.show .rdot { animation: sx2fin .5s 1.2s forwards; }
+.sx2 .c4 .rlabel { fill: #dfe2ea; font: 600 13px var(--font-ui); opacity: 0; } .sx2 .c4.show .rlabel { animation: sx2fin .5s .9s forwards; }
+.sx2 .c4 .rval { fill: var(--accent-hover); font: 700 12px var(--font-display); opacity: 0; } .sx2 .c4.show .rval { animation: sx2fin .5s 1.05s forwards; }
+@keyframes sx2fin { to { opacity: 1; } }
+.sx2 .c4 .shaped { display: flex; flex-direction: column; gap: clamp(11px, 1.3vh, 16px); }
+.sx2 .c4 .shapedlab { font: 700 11.5px var(--font-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--text-faint); }
+.sx2 .c4 .scard { display: flex; align-items: center; gap: clamp(14px, 1.4vw, 20px); background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 16px; padding: clamp(11px, 1vw, 15px); text-decoration: none; color: inherit; transition: background .16s ease, border-color .16s ease; }
+.sx2 .c4 .scard:hover { background: rgba(255, 255, 255, .07); border-color: var(--line-strong); }
+/* height drives width (2:3); the 16vh cap is the short-window budget — three of
+   these stack beside the radar and ran 3px off a 1920x720 slide */
+.sx2 .c4 .scover { --sh: min(clamp(96px, 6.9vw, 123px), 16vh); height: var(--sh); width: calc(var(--sh) * .667); flex: none; border-radius: 10px; background-size: cover; background-position: center; background-color: #171823; border: 1px solid var(--line-strong); }
+.sx2 .c4 .sinfo { flex: 1; min-width: 0; }
+.sx2 .c4 .sdim { display: flex; align-items: baseline; gap: 10px; }
+.sx2 .c4 .sdim b { font-family: var(--font-display); font-weight: 700; font-size: clamp(18px, 1.5vw, 23px); color: #fff; }
+.sx2 .c4 .sdim .v { font-family: var(--font-display); font-weight: 700; font-size: clamp(20px, 1.7vw, 27px); color: var(--accent-hover); margin-left: auto; }
+.sx2 .c4 .sgame { color: #d6d9e0; font-weight: 600; font-size: 13px; margin-top: 6px; }
+
+/* ════ C5 THE GREATS ════ */
+/* row = five 313.5 cards (470 × .667) + 4 × 24 = 1664, shared with C8 */
+.sx2 .c5 { --maxw: 1720px; --accent: #4a7fb8; --accent-hover: #6498ce; --accent-soft: rgba(74, 127, 184, .17); --accent-glow: rgba(74, 127, 184, .42); }
+.sx2 .c5, .sx2 .c8 { --u: calc(100cqw / 1664); }
+.sx2 .c5 .shade { position: absolute; inset: 0; z-index: 1; background:
+  radial-gradient(58% 80% at 86% 0%, var(--accent-soft), transparent 58%),
+  linear-gradient(90deg, rgba(15, 16, 21, .82), rgba(15, 16, 21, .42) 50%, rgba(15, 16, 21, .66)),
+  linear-gradient(0deg, var(--bg) 1%, transparent 30%, transparent 84%, rgba(15, 16, 21, .34)); }
+/* Round 11: C8 ("Closest to finished") reuses this card family verbatim
+   rather than minting a sixth one — every selector below is shared. Only the
+   ring and the progress bar are new, and they live in the C8 block. */
+.sx2 .c5 .greatsbody, .sx2 .c8 .greatsbody { position: relative; z-index: 2; min-height: 0; display: flex; align-items: center; justify-content: center;
+  gap: min(clamp(16px, 1.5vw, 24px), calc(var(--u) * 24)); }
+/* Height drives width (2:3, covers never cropped). A height-only clamp let five
+   cards overflow a narrower content column and clipped the 5th — so the height
+   is also capped by the WIDTH budget (`--u`, the row budget at the top of this
+   file), shrinking the whole row together so the aspect ratio is preserved.
+   This cap used to be `calc(30vw - 120px)`, which assumed a ~130px rail: with
+   the 230px one it ran 81px into the chapter's padding at 1920 and 4px past its
+   edge. Fewer cards already centre via justify-content:center. (C8 shows five
+   for exactly this reason.) */
+.sx2 .c5 .bigcard, .sx2 .c8 .bigcard { --ch: min(clamp(366px, 48vh, 470px), calc(var(--u) * 470)); height: var(--ch); width: calc(var(--ch) * .667); flex: none; position: relative;
+  border-radius: 18px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow-3); text-decoration: none; color: inherit; transition: filter .2s ease; }
+.sx2 .c5 .bigcard:hover, .sx2 .c8 .bigcard:hover { filter: brightness(1.05); }
+.sx2 .c5 .bigcard:hover .pa, .sx2 .c8 .bigcard:hover .pa { transform: scale(1.05); }
+.sx2 .c5 .bigcard .pscrim, .sx2 .c8 .bigcard .pscrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(5, 6, 10, .95), transparent 52%); }
+.sx2 .c5 .bigcard::after, .sx2 .c8 .bigcard::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05); }
+.sx2 .c5 .score { position: absolute; top: 12px; right: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
+  border-radius: 99px; background: rgba(12, 13, 17, .82); border: 1px solid var(--line-strong); color: var(--gold); font-family: var(--font-display); font-weight: 700; font-size: 15px; backdrop-filter: blur(5px); }
+.sx2 .c5 .besttag, .sx2 .c8 .besttag { position: absolute; top: 12px; left: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 9px;
+  border-radius: 99px; background: rgba(20, 16, 8, .8); border: 1px solid rgba(231, 176, 75, .6); color: var(--gold); font: 700 10px var(--font-ui); letter-spacing: .09em; backdrop-filter: blur(5px); }
+/* The word needs ~105px beside a ~60px score, so on a narrow card it goes and
+   the star stays: "BEST-RATED" and "★ 96" were printing over each other below
+   ~1400 wide. Asked of the CHAPTER, because the room depends on the rail too. */
+.sx2 .besttag i { font-style: normal; }
+@container (max-width: 1060px) {
+  .sx2 .c5 .besttag i, .sx2 .c8 .besttag i { display: none; }
+}
+.sx2 .c5 .bigcard.best, .sx2 .c8 .bigcard.best { border: 1.5px solid rgba(231, 176, 75, .6); box-shadow: var(--shadow-3), 0 0 70px -18px rgba(231, 176, 75, .5); }
+.sx2 .c5 .bcap, .sx2 .c8 .bcap { position: absolute; left: 16px; right: 16px; bottom: 15px; z-index: 2; }
+.sx2 .c5 .bcap .t, .sx2 .c8 .bcap .t { font-family: var(--font-display); font-weight: 700; font-size: clamp(17px, 1.45vw, 22px); color: #fff; text-shadow: 0 2px 10px #000; line-height: 1.12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx2 .c5 .bcap .g, .sx2 .c8 .bcap .g { color: #c7cad3; font-size: 12.5px; font-weight: 600; margin-top: 6px; text-shadow: 0 1px 6px #000; }
+
+/* ════ C8 CLOSEST TO FINISHED (round 11, r11-stats-ninth = yes) ════
+   The ninth chapter. Cards are C5's `.bigcard` verbatim (above); everything
+   here is the two things C5 has no equivalent of. Its own accent, like every
+   other chapter, so the deck keeps changing colour as it moves. */
+.sx2 .c8 { --maxw: 1720px; --accent: #b8873a; --accent-hover: #d4a355;
+  --accent-soft: rgba(184, 135, 58, .17); --accent-glow: rgba(184, 135, 58, .42); }
+.sx2 .c8 .shade { position: absolute; inset: 0; z-index: 1; background:
+  radial-gradient(58% 80% at 14% 0%, var(--accent-soft), transparent 58%),
+  linear-gradient(90deg, rgba(15, 16, 21, .82), rgba(15, 16, 21, .42) 50%, rgba(15, 16, 21, .66)),
+  linear-gradient(0deg, var(--bg) 1%, transparent 30%, transparent 84%, rgba(15, 16, 21, .34)); }
+
+/* The progress ring, top-right, where C5 puts its review score. It reads
+   "84%" and NOT "84" — round 11: without the % sign the number on each card's
+   artwork could be read as the number of achievements itself. */
+/* The chapter's own big figure is a percentage too, and "30" over "OF EVERY
+   LIST YOU OWN" says nothing. A ::after rather than markup inside the <b>,
+   because countUp() writes textContent and would wipe a child element. */
+.sx2 .c8 .headstat b::after { content: "%"; font-size: .55em; margin-left: 1px;
+  font-weight: 700; }
+
+.sx2 .c8 .achring { position: absolute; top: 12px; right: 12px; z-index: 2;
+  width: 44px; height: 44px; display: grid; place-items: center; }
+.sx2 .c8 .achring svg { grid-area: 1 / 1; transform: rotate(-90deg); }
+.sx2 .c8 .achring .rtrack { fill: rgba(12, 13, 17, .82); stroke: #ffffff26;
+  stroke-width: 3; }
+.sx2 .c8 .achring .rfill { fill: none; stroke: var(--accent-hover);
+  stroke-width: 3; stroke-linecap: round; }
+/* `position: relative; z-index` is doing real work here, not decoration: the
+   sibling <svg> carries a `transform`, which gives it its own stacking context
+   and paints it ABOVE this text even though the text comes later in the DOM.
+   The label was white the whole time — the ring's 82%-opaque disc was sitting
+   on top of it, dimming "84%" to a dark grey that looked like a colour bug.
+   Same family as motion.css winning ties: the rule you wrote is not the rule that wins. */
+.sx2 .c8 .achring i { grid-area: 1 / 1; position: relative; z-index: 1;
+  font-style: normal; font-family: var(--font-display); font-weight: 700;
+  font-size: 12.5px; font-variant-numeric: tabular-nums; color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+
+/* …and the same figure as a bar along the card's foot, under the caption. */
+.sx2 .c8 .achbar { position: absolute; left: 16px; right: 16px; bottom: 0;
+  z-index: 2; height: 4px; border-radius: 2px; background: #ffffff1f;
+  overflow: hidden; }
+.sx2 .c8 .achbar i { display: block; height: 100%; border-radius: 2px;
+  background: var(--accent-hover); }
+.sx2 .c8 .bcap { bottom: 22px; }
+
+/* ════ C6 RHYTHM ════ */
+/* row = poster 320.2 (480 × .667) + 40 + text 340 + 64 + the 620px column of
+   bars and tiles = 1385 */
+.sx2 .c6 { --accent: #5f9e44; --accent-hover: #79bb5c; --accent-soft: rgba(95, 158, 68, .17); --accent-glow: rgba(95, 158, 68, .42);
+  --u: calc(100cqw / 1385); }
+.sx2 .c6 .shade { position: absolute; inset: 0; z-index: 1; background:
+  radial-gradient(58% 80% at 12% 0%, var(--accent-soft), transparent 58%),
+  linear-gradient(90deg, rgba(15, 16, 21, .84), rgba(15, 16, 21, .46) 54%, rgba(15, 16, 21, .7)),
+  linear-gradient(0deg, var(--bg) 1%, transparent 32%, transparent 82%, rgba(15, 16, 21, .4)); }
+.sx2 .c6 .body { position: relative; z-index: 2; min-height: 0; display: flex; align-items: center; justify-content: center;
+  gap: min(clamp(34px, 3.4vw, 64px), calc(var(--u) * 64)); }
+.sx2 .c6 .feature { display: flex; align-items: center; gap: min(clamp(22px, 2.2vw, 40px), calc(var(--u) * 40)); flex: none; }
+.sx2 .c6 .fposter { --ph: min(clamp(360px, 50vh, 480px), calc(var(--u) * 480)); height: var(--ph); width: calc(var(--ph) * .667); flex: none; position: relative;
+  border-radius: 18px; overflow: hidden; border: 1.5px solid rgba(110, 231, 160, .42); box-shadow: var(--shadow-3), 0 0 64px -18px rgba(110, 231, 160, .4); }
+.sx2 .c6 .fposter::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -64px 64px -34px rgba(0, 0, 0, .5); }
+.sx2 .c6 .fmedal { position: absolute; top: 14px; left: 14px; z-index: 2; display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px 7px 10px;
+  border-radius: 99px; background: rgba(8, 24, 14, .78); border: 1px solid rgba(110, 231, 160, .5); color: var(--green); font: 700 11.5px var(--font-ui); letter-spacing: .1em; backdrop-filter: blur(6px); }
+.sx2 .c6 .fmeta { flex: none; width: min(clamp(260px, 21vw, 340px), calc(var(--u) * 340)); }
+.sx2 .c6 .feyebrow { display: inline-flex; align-items: center; gap: 8px; font: 700 11.5px var(--font-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--green); }
+.sx2 .c6 .fhours { display: flex; align-items: flex-end; gap: 12px; margin-top: 10px; }
+.sx2 .c6 .fhours b { font-family: var(--font-display); font-weight: 700; font-size: min(clamp(58px, 6.4vw, 104px), calc(var(--u) * 104)); line-height: .8; color: #fff; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.sx2 .c6 .fhours .lab { padding-bottom: 10px; color: #c7cad3; font: 600 18px var(--font-ui); }
+.sx2 .c6 .fname { font-family: var(--font-display); font-weight: 700; font-size: 24px; color: #fff; margin-top: 14px; }
+.sx2 .c6 .fnote { margin-top: 10px; color: var(--text-dim); font-size: 13.5px; line-height: 1.55; }
+.sx2 .c6 .fnote b { color: #e8e9ec; font-weight: 600; }
+.sx2 .c6 .rcol { flex: none; display: flex; flex-direction: column; gap: clamp(12px, 1.1vw, 16px); }
+/* the rhythm strip: the whole tracked history, one hoverable bar per bucket */
+.sx2 .c6 .rstrip { position: relative; display: flex; align-items: flex-end; gap: 3px;
+  height: 92px; width: min(clamp(440px, 38vw, 620px), calc(var(--u) * 620)); padding: 0 2px;
+  border-bottom: 1px solid var(--line); }
+.sx2 .c6 .rstrip i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+  opacity: .85; transition: opacity .12s, filter .12s; }
+.sx2 .c6 .rstrip i.empty { background: #ffffff14; }
+.sx2 .c6 .rstrip i:hover { opacity: 1; filter: brightness(1.25); }
+/* The bars carry `data-tip` + `data-tip-side="up"`, so THE tooltip component
+   (see `[data-tip]::after`) draws them. Round 10 deleted a second, bespoke
+   copy of that tooltip that used to live here and beat the component on
+   specificity — one implementation per concept. */
+.sx2 .c6 .tiles { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(13px, 1.2vw, 18px); width: min(clamp(440px, 38vw, 620px), calc(var(--u) * 620)); }
+.sx2 .c6 .tile { background: rgba(255, 255, 255, .04); border: 1px solid var(--line); border-radius: 16px; padding: clamp(16px, 1.5vw, 22px);
+  background-image: radial-gradient(120% 140% at 0 0, var(--accent-soft), transparent 55%); display: flex; flex-direction: column; min-height: clamp(120px, 15vh, 156px); justify-content: center; }
+.sx2 .c6 .tile .ic { color: var(--accent-hover); opacity: .95; margin-bottom: 10px; }
+.sx2 .c6 .tile b { font-family: var(--font-display); font-weight: 700; font-size: min(clamp(28px, 2.8vw, 42px), calc(var(--u) * 42)); color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }
+.sx2 .c6 .tile b small { font-size: .46em; color: #c7cad3; font-weight: 700; margin-left: 3px; }
+.sx2 .c6 .tile span { color: var(--text); font-size: 13.5px; font-weight: 600; margin-top: 9px; }
+.sx2 .c6 .tile small.sub { color: var(--text-faint); font-size: 12px; margin-top: 3px; }
+
+/* ════ C9 A YEAR OF PLAYING (w3-heatmap + w3-session-shape) ════
+   The two approved chart-shaped cards, on ONE slide, framed by real cover
+   art like every other chapter — the deck's rule is that charts lose to
+   artwork, so they get one slide between them and the poster keeps the left
+   half of it.
+
+   This is deliberately not a contribution graph: the old Stats page's
+   52-week GitHub heatmap was thrown out (it still looked like a GitHub
+   profile) and recolouring it was explicitly not enough. Hence the chapter's
+   own violet rather than contribution green, no weekday gutter down the side,
+   and no Less/More legend — the sub-line says what the brightness means, the
+   way the radar panel does.
+
+   Every track here is an explicit length: the day square is one
+   `clamp()` of pixels — the same trick `.c0 .vault` uses for its columns — so
+   53 weeks fit the content area at every window width without a single
+   intrinsic row. */
+.sx2 .c9 { --accent: #6f5ac0; --accent-hover: #9b83e2;
+  --accent-soft: rgba(111, 90, 192, .17); --accent-glow: rgba(111, 90, 192, .42);
+  /* 53 weeks × (square + gap) has to stay inside the content area beside the
+     poster at every window: measured, 1181px is the tightest case this slope
+     survives (the poster steps aside below that — see the media query). */
+  --yc: clamp(7px, .62vw, 14px); --yg: 3px;
+  /* the day ramp: one hue, five steps, ending in light — a black page gets
+     its depth from light, never from a darker dark */
+  --y0: #ffffff0f; --y1: rgba(111, 90, 192, .45); --y2: rgba(129, 106, 214, .66);
+  --y3: rgba(155, 131, 226, .84); --y4: #b7a2f7; }
+.sx2 .c9 .shade { position: absolute; inset: 0; z-index: 1; background:
+  radial-gradient(58% 80% at 88% 0%, var(--accent-soft), transparent 58%),
+  linear-gradient(90deg, rgba(15, 16, 21, .84), rgba(15, 16, 21, .46) 54%, rgba(15, 16, 21, .7)),
+  linear-gradient(0deg, var(--bg) 1%, transparent 32%, transparent 82%, rgba(15, 16, 21, .4)); }
+.sx2 .c9 .body { position: relative; z-index: 2; min-height: 0; display: flex;
+  align-items: center; justify-content: center; gap: clamp(28px, 3vw, 60px); }
+/* The caption sits UNDER the poster here, not in a wide column beside it the
+   way c3/c6 do: the grid is this chapter's subject and it needs the width. */
+.sx2 .c9 .feature { flex: none; --ph: clamp(300px, 42vh, 420px);
+  width: calc(var(--ph) * .667); display: flex; flex-direction: column; gap: 13px; }
+.sx2 .c9 .fposter { position: relative; height: var(--ph); width: 100%;
+  border-radius: 18px; overflow: hidden;
+  border: 1.5px solid rgba(155, 131, 226, .45);
+  box-shadow: var(--shadow-3), 0 0 64px -18px rgba(155, 131, 226, .45); }
+.sx2 .c9 .fposter::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 -64px 64px -34px rgba(0, 0, 0, .5); }
+.sx2 .c9 .fmedal { position: absolute; top: 14px; left: 14px; z-index: 2; display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px 7px 10px;
+  border-radius: 99px; background: rgba(18, 14, 30, .78); border: 1px solid rgba(155, 131, 226, .5); color: var(--accent-hover); font: 700 11.5px var(--font-ui); letter-spacing: .1em; backdrop-filter: blur(6px); }
+.sx2 .c9 .fmeta { min-width: 0; }
+.sx2 .c9 .fhours b { font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 2.3vw, 40px); line-height: 1; color: #fff; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.sx2 .c9 .fname { color: #d6d9e0; font-weight: 600; font-size: 14.5px; margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx2 .c9 .fnote { margin-top: 8px; color: var(--text-dim); font-size: 12.5px; line-height: 1.5; }
+.sx2 .c9 .ycol { flex: none; display: flex; flex-direction: column; gap: clamp(12px, 1.3vh, 18px); }
+.sx2 .c9 .ypanel, .sx2 .c9 .spanel { background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--line); border-radius: 20px;
+  padding: clamp(14px, 1.3vw, 22px); backdrop-filter: blur(6px);
+  box-shadow: var(--shadow-2); }
+/* the year, one square per day: columns are weeks, rows are Mon..Sun */
+.sx2 .c9 .ymonths, .sx2 .c9 .ygrid { display: grid; grid-auto-flow: column;
+  grid-auto-columns: var(--yc); gap: var(--yg); }
+.sx2 .c9 .ymonths { grid-template-rows: 13px; margin-bottom: 5px;
+  font: 600 10.5px var(--font-ui); color: var(--text-faint); letter-spacing: .06em; }
+.sx2 .c9 .ymonths i { font-style: normal; white-space: nowrap; }
+.sx2 .c9 .ygrid { grid-template-rows: repeat(7, var(--yc)); }
+.sx2 .c9 .ygrid i { border-radius: 2px; background: var(--y0); transition: filter .12s ease; }
+.sx2 .c9 .ygrid i.l1 { background: var(--y1); }
+.sx2 .c9 .ygrid i.l2 { background: var(--y2); }
+.sx2 .c9 .ygrid i.l3 { background: var(--y3); }
+.sx2 .c9 .ygrid i.l4 { background: var(--y4); }
+/* A day nobody can speak for: after today, or before orbit was installed.
+   Distinctly fainter than an empty PLAYED day, because "nothing was watching"
+   and "you played nothing" are different claims and the grid must not make the
+   second one on a young install. */
+.sx2 .c9 .ygrid i.off { background: #ffffff05; }
+.sx2 .c9 .ygrid i:hover { filter: brightness(1.6); }
+/* how long a sitting lasts — five bands; `.top` is the one the user lands in most
+   often, which is the sentence the footer prints */
+.sx2 .c9 .sbands { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; }
+.sx2 .c9 .sband { display: flex; align-items: center; gap: 11px; height: 18px; }
+.sx2 .c9 .sl { flex: none; width: clamp(94px, 7.4vw, 122px); color: var(--text-dim); font-size: 12px; }
+.sx2 .c9 .sbar { flex: 1; min-width: 0; height: 8px; border-radius: 5px; background: #ffffff14; overflow: hidden; }
+.sx2 .c9 .sbar i { display: block; height: 100%; border-radius: 5px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-hover)); }
+.sx2 .c9 .sn { flex: none; width: 38px; text-align: right; font-family: var(--font-display); font-weight: 700; font-size: 13px; color: #d6d9e0; font-variant-numeric: tabular-nums; }
+.sx2 .c9 .sband.top .sl { color: #fff; font-weight: 600; }
+.sx2 .c9 .sband.top .sn { color: var(--accent-hover); }
+
+/* ════ C7 FINALE — identity card + ember particles ════ */
+.sx2 .c7 { display: block; padding: 0; overflow: hidden; }
+.sx2 .c7 .artbg { position: absolute; inset: -4%; z-index: 0; background-size: cover; background-position: center 26%; filter: blur(15px) brightness(.46) saturate(1.08); transform: scale(1.08); will-change: transform; opacity: 0; }
+.sx2 .c7.show .artbg { opacity: 1; transition: opacity 1.6s ease; animation: sx2kb 26s 1s ease-in-out infinite alternate; }
+@keyframes sx2kb { to { transform: scale(1.18) translate(-2%, -1.5%); } }
+.sx2 .c7 .stagebg { position: absolute; inset: -22%; z-index: 1; filter: blur(50px); opacity: 0; transform: scale(1.1); will-change: transform, opacity;
+  background: radial-gradient(32% 38% at 26% 32%, rgba(140, 107, 223, .6), transparent 60%), radial-gradient(30% 34% at 76% 26%, rgba(231, 176, 75, .3), transparent 62%), radial-gradient(46% 50% at 60% 84%, rgba(96, 64, 190, .5), transparent 64%); }
+.sx2 .c7.show .stagebg { opacity: .8; transform: none; transition: opacity 1.6s ease, transform 6s ease; animation: sx2drift 22s 1.6s ease-in-out infinite alternate; }
+@keyframes sx2drift { 50% { transform: translate(2%, -2%) scale(1.1); } 100% { transform: translate(-2%, 2%) scale(1.05); } }
+.sx2 .c7 .vig { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(90deg, rgba(13, 14, 18, .92), rgba(13, 14, 18, .5) 40%, transparent 72%), radial-gradient(130% 100% at 36% 50%, transparent 42%, rgba(9, 10, 13, .64) 100%); }
+.sx2 .c7 canvas { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.sx2 .c7 .grid7 { position: relative; z-index: 4; height: 100%; max-width: 1720px; margin-inline: auto; display: grid; grid-template-columns: 1.02fr .98fr; align-items: center; gap: clamp(20px, 2.6vw, 56px); padding: 5vh clamp(40px, 4.4vw, 90px); }
+.sx2 .c7 .left { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-width: 0; }
+.sx2 .c7 .eyb { font: 700 12.5px var(--font-ui); letter-spacing: .32em; text-transform: uppercase; color: var(--accent-hover); opacity: 0; transform: translateY(10px); }
+.sx2 .c7.show .eyb { opacity: 1; transform: none; transition: .9s .15s var(--spring); }
+.sx2 .c7 .kh { font-family: var(--font-display); font-weight: 700; line-height: .98; letter-spacing: -.03em; font-size: clamp(28px, 3.6vw, 52px); color: #fff; margin-top: 14px; }
+.sx2 .c7 .kh .ln { display: block; overflow: hidden; padding: .08em .06em .04em; }
+.sx2 .c7 .kh .ln i { display: inline-block; font-style: normal; transform: translateY(118%); opacity: .15; }
+.sx2 .c7.show .kh .ln i { transform: none; opacity: 1; transition: transform 1.05s var(--spring), opacity 1.05s ease; }
+.sx2 .c7.show .kh .ln:nth-child(1) i { transition-delay: .4s; } .sx2 .c7.show .kh .ln:nth-child(2) i { transition-delay: .54s; }
+.sx2 .c7 .num { font-family: var(--font-display); font-weight: 700; font-size: clamp(76px, min(10.5vw, 20vh), 196px); line-height: .92; letter-spacing: -.05em; margin-top: clamp(6px, 1.4vh, 18px);
+  background: linear-gradient(92deg, #fff 18%, var(--accent-hover) 52%, var(--gold) 86%); -webkit-background-clip: text; background-clip: text; color: transparent; background-size: 240% auto; font-variant-numeric: tabular-nums; opacity: 0; transform: scale(.9) translateY(16px); will-change: transform; }
+.sx2 .c7.show .num { opacity: 1; transform: none; transition: opacity 1s 1.0s var(--spring), transform 1.1s 1.0s var(--spring); }
+.sx2 .c7 .num.shine { animation: sx2shine 5s linear infinite; }
+@keyframes sx2shine { to { background-position: 240% center; } }
+.sx2 .c7 .num.pop { animation: sx2shine 5s linear infinite, sx2pop .75s var(--spring); }
+@keyframes sx2pop { 0% { transform: scale(1); text-shadow: 0 0 0 rgba(157, 127, 240, 0); } 32% { transform: scale(1.1); text-shadow: 0 0 90px rgba(157, 127, 240, .6); } 100% { transform: scale(1); text-shadow: 0 0 46px rgba(157, 127, 240, .16); } }
+.sx2 .c7 .unit7 { font: 700 clamp(12px, 1.3vw, 17px) var(--font-ui); letter-spacing: .36em; text-transform: uppercase; color: #cdd2dc; margin-top: clamp(8px, 1.4vh, 16px); opacity: 0; }
+.sx2 .c7.show .unit7 { opacity: 1; transition: .9s 1.5s ease; }
+.sx2 .c7 .identity { color: #d3d6df; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.55; max-width: 480px; margin-top: clamp(14px, 2vh, 22px); opacity: 0; transform: translateY(12px); }
+.sx2 .c7 .identity b { color: #fff; font-weight: 600; }
+.sx2 .c7.show .identity { opacity: 1; transform: none; transition: 1s 3.1s var(--spring); }
+.sx2 .c7 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(18px, 2.6vh, 30px); opacity: 0; transform: translateY(12px); }
+.sx2 .c7.show .actions { opacity: 1; transform: none; transition: .9s 3.4s var(--spring); }
+.sx2 .c7 .btn { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; padding: 13px 24px; border-radius: 99px; font-weight: 700; font-size: 14.5px; cursor: pointer; border: 1px solid var(--line-strong); background: rgba(255, 255, 255, .06); color: #fff; transition: transform .15s, background .15s; }
+.sx2 .c7 .btn:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .12); }
+.sx2 .c7 .signoff { margin-top: clamp(12px, 1.8vh, 20px); color: var(--text-faint); font-size: 12.5px; letter-spacing: .05em; opacity: 0; }
+.sx2 .c7.show .signoff { opacity: 1; transition: .9s 3.7s ease; }
+/* The fan is a query container: each card's `--h` (stats.js finaleHTML) is
+   `min(<approved clamp>, <share> cqw)`. The outer pair sits at ±118% of its own
+   width and turned 16°, so its far edge is ~1.87 card-widths from centre — at
+   45cqw that is 56% of the fan, i.e. the 6% of the fan's width the approved
+   1920 layout already spends in the gap. Below ~1600 the clamps alone dealt
+   the outer cards past the slide's edge (measured 17px at 1440, 78px at 1024). */
+.sx2 .c7 .fan { position: relative; height: min(76vh, 600px); container-type: inline-size; }
+.sx2 .c7 .fw { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) translate(var(--x), var(--y)) rotate(var(--r)); z-index: var(--z); }
+.sx2 .c7 .fc { height: var(--h); width: calc(var(--h) * .667); border-radius: 16px; overflow: hidden; border: 0; background-size: cover; background-position: center; box-shadow: 0 30px 70px -28px #000, 0 0 0 1px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .08); opacity: 0; transform: translateY(60px) scale(.92); will-change: transform; position: relative; }
+/* The deal-in waits ~2s; the hover brighten must not. A bare
+   `transition-delay` applied to all three properties, so hovering a fanned
+   card did nothing for two seconds — the delay is per property instead. */
+.sx2 .c7.show .fw .fc { opacity: 1; transform: none;
+  transition: transform 1s var(--spring) var(--fd, 0s), opacity .8s ease var(--fd, 0s), filter .25s ease; }
+.sx2 .c7 .fw:nth-child(1) .fc { --fd: 2.0s; } .sx2 .c7 .fw:nth-child(2) .fc { --fd: 2.42s; }
+.sx2 .c7 .fw:nth-child(3) .fc { --fd: 2.12s; } .sx2 .c7 .fw:nth-child(4) .fc { --fd: 2.30s; }
+.sx2 .c7 .fw:nth-child(5) .fc { --fd: 1.95s; }
+.sx2 .c7 .fc.lead { border: 1.5px solid rgba(231, 176, 75, .6); box-shadow: 0 36px 90px -30px #000, 0 0 80px -22px rgba(231, 176, 75, .5); }
+.sx2 .c7 .fc .cl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 36px 14px 12px; background: linear-gradient(0deg, rgba(5, 6, 10, .95), transparent); }
+.sx2 .c7 .fc .ct { font-family: var(--font-display); font-weight: 700; font-size: 16px; color: #fff; text-shadow: 0 2px 8px #000; }
+.sx2 .c7 .fc .cm { font-size: 11.5px; color: #cdd2dc; margin-top: 3px; }
+.sx2 .c7 .fc .crown { position: absolute; top: 12px; left: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 9px; border-radius: 99px; background: rgba(20, 16, 8, .8); border: 1px solid rgba(231, 176, 75, .6); color: var(--gold); font: 700 10.5px var(--font-ui); letter-spacing: .08em; backdrop-filter: blur(5px); }
+
+/* ── chrome (absolute to the content area, not over the sidebar) ── */
+.sx2-progress { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 25; display: flex; gap: 6px; width: min(640px, 60%); pointer-events: none; }
+.sx2-progress span { flex: 1; height: 3px; border-radius: 9px; background: rgba(255, 255, 255, .16); }
+.sx2-progress span.done { background: var(--accent-hover); }
+.sx2-rail { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); z-index: 25; display: flex; flex-direction: column; gap: 11px; }
+.sx2-rail button { width: 9px; height: 9px; border-radius: 99px; background: #3a3b45; border: 0; cursor: pointer; padding: 0; transition: .2s; }
+.sx2-rail button.on { background: var(--accent-hover); box-shadow: 0 0 10px var(--accent); transform: scale(1.3); }
+/* the dots were already clickable but looked decorative — say so on hover,
+   and name the chapter + its number key (round 6) */
+.sx2-rail button:hover { background: var(--accent); transform: scale(1.5); }
+.sx2-rail button::after { content: attr(data-cap); position: absolute; right: 20px;
+  transform: translateY(-30%); white-space: nowrap; padding: 5px 9px;
+  border-radius: 8px; background: #0e0f12; border: 1px solid var(--line-strong);
+  color: var(--text); font: 600 11.5px var(--font-ui); opacity: 0;
+  pointer-events: none; transition: opacity .15s; }
+.sx2-rail button:hover::after { opacity: 1; }
+.sx2-auto { position: absolute; top: 12px; right: 18px; z-index: 26; display: flex; align-items: center; gap: 8px; background: rgba(18, 19, 26, .82); border: 1px solid var(--line); border-radius: 99px; padding: 9px 15px; cursor: pointer; color: #fff; font: 700 12.5px var(--font-ui); backdrop-filter: blur(8px); }
+.sx2-auto .ic { color: var(--accent-hover); display: inline-flex; }
+.sx2-hint { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 25; color: var(--text-faint); font-size: 12.5px; animation: sx2bob 2.4s ease-in-out infinite; transition: opacity .4s ease; }
+@keyframes sx2bob { 50% { transform: translate(-50%, -5px); } }
+
+/* ── reduced motion — driven ONLY by html[data-reduce-motion]: theme.js
+   folds the OS pref in when the user picks "Follow Windows", so a bare
+   prefers-reduced-motion media query here would override an explicit "full
+   motion" choice. Reveal/initial states must end VISIBLE since motion.css
+   only kills transitions/animations. ── */
+html[data-reduce-motion="on"] .sx2 .rv,
+html[data-reduce-motion="on"] .sx2 .c7 .eyb, html[data-reduce-motion="on"] .sx2 .c7 .kh .ln i,
+html[data-reduce-motion="on"] .sx2 .c7 .num, html[data-reduce-motion="on"] .sx2 .c7 .unit7,
+html[data-reduce-motion="on"] .sx2 .c7 .identity, html[data-reduce-motion="on"] .sx2 .c7 .actions,
+html[data-reduce-motion="on"] .sx2 .c7 .signoff, html[data-reduce-motion="on"] .sx2 .c7 .fw .fc,
+html[data-reduce-motion="on"] .sx2 .c4 .rdata, html[data-reduce-motion="on"] .sx2 .c4 .rdata2,
+html[data-reduce-motion="on"] .sx2 .c4 .rdot, html[data-reduce-motion="on"] .sx2 .c4 .rlabel,
+html[data-reduce-motion="on"] .sx2 .c4 .rval, html[data-reduce-motion="on"] .sx2 .c1 .herostack,
+html[data-reduce-motion="on"] .sx2 .bg, html[data-reduce-motion="on"] .sx2 .c7 .artbg, html[data-reduce-motion="on"] .sx2 .c7 .stagebg {
+  opacity: 1 !important; }
+html[data-reduce-motion="on"] .sx2 .rv, html[data-reduce-motion="on"] .sx2 .c4 .rdata,
+html[data-reduce-motion="on"] .sx2 .c4 .rdot, html[data-reduce-motion="on"] .sx2 .c4 .rval,
+html[data-reduce-motion="on"] .sx2 .c4 .rlabel, html[data-reduce-motion="on"] .sx2 .c7 .num,
+html[data-reduce-motion="on"] .sx2 .c7 .eyb, html[data-reduce-motion="on"] .sx2 .c7 .identity,
+html[data-reduce-motion="on"] .sx2 .c7 .actions, html[data-reduce-motion="on"] .sx2 .c7 .kh .ln i,
+html[data-reduce-motion="on"] .sx2 .c7 .unit7, html[data-reduce-motion="on"] .sx2 .c7 .signoff,
+html[data-reduce-motion="on"] .sx2 .c7 .fw .fc, html[data-reduce-motion="on"] .sx2 .c7 .artbg, html[data-reduce-motion="on"] .sx2 .c7 .stagebg {
+  transform: none !important; }
+html[data-reduce-motion="on"] .sx2 .pa { transform: none !important; }
+html[data-reduce-motion="on"] .sx2 .c1 .herostack { transform: translateY(-50%) !important; }
+html[data-reduce-motion="on"] .sx2 .c4 .rdata2 { stroke-dashoffset: 0 !important; }
+html[data-reduce-motion="on"] .sx2 .c0 .vcol, html[data-reduce-motion="on"] .sx2 .c0 .cue .chev { animation: none !important; }
+
+/* ── a short window (the supported minimum is 960x600) ──
+   The art's clamps have pixel FLOORS (a 206px card, a 366px poster), and below
+   ~680px tall those floors outrun the body's own row: nothing is clipped, the
+   body simply rides up into the header and down onto the footer, which no
+   overflow check can see (measured at 600 tall: c6 54px, c9 31px, c2 9px, and
+   c4's covers 42px off the slide). Each chapter gives up what it can spare. */
+@media (max-height: 680px) {
+  .sx2 .c2 .grid { --rh: min(30.5vh, calc(var(--u) * 310)); }
+  .sx2 .c4 svg.radar { height: calc(46vh - 70px); }
+  .sx2 .c4 .shapedlab { display: none; }
+  .sx2 .c4 .shaped { gap: 8px; }
+  .sx2 .c4 .scard { padding: 7px 12px; }
+  .sx2 .c4 .scover { --sh: 66px; }
+  .sx2 .c5 .bigcard, .sx2 .c8 .bigcard { --ch: min(50vh, calc(var(--u) * 470)); }
+  /* the bars and the four tiles are the chapter; the icons are not */
+  .sx2 .c6 .rstrip { height: 56px; }
+  .sx2 .c6 .tile { min-height: 0; padding: 9px 14px; }
+  .sx2 .c6 .tile .ic { display: none; }
+  .sx2 .c6 .tile span { margin-top: 4px; }
+  .sx2 .c6 .tile small.sub { margin-top: 1px; }
+  .sx2 .c9 { --yc: clamp(6px, .62vw, 9px); }
+  .sx2 .c9 .feature { --ph: 236px; }
+  .sx2 .c9 .fnote { display: none; }
+  .sx2 .c9 .sbands { gap: 3px; margin-top: 6px; }
+  .sx2 .c9 .sband { height: 16px; }
+  .sx2 .c9 .ypanel, .sx2 .c9 .spanel { padding: 10px 16px; }
+}
+
+/* ── graceful degrade on a narrower content area ── */
+@media (max-width: 1180px) {
+  .sx2 .c1 .herostack { display: none; }
+  .sx2 .c1 .hwrap { max-width: 1520px; padding-right: clamp(44px, 5.5vw, 132px); }  /* nothing to make room for */
+  .sx2 .c1 .hchip.hshare { display: inline-flex; }   /* the share's only home now */
+  /* (c2's grid used to drop to two columns here — three rows of cards, taller
+     than the slide, laid over its own footer. The row budget keeps three.) */
+  .sx2 .c4 .body { grid-template-columns: 1fr; }
+  /* 53 fixed-width weeks + a poster + a caption column do not fit a narrow
+     content area, and the grid is the chapter. The poster steps aside the way
+     c1's box-art does at the same width, and the squares get smaller. */
+  .sx2 .c9 .feature { display: none; }
+  .sx2 .c9 { --yc: 6px; --yg: 2px; }
+}
+/* Below 1180 the radar and its "games that shaped it" column STACK, and a
+   stacked chapter is taller than a short viewport: measured 76px of overflow
+   at 1024x768, clipped silently because the chapter has no scrollbar to warn
+   with. orbit is resizable and used at every size, so this is a
+   defect, not a size that "doesn't count". The cards lie down in a row and
+   shrink instead — the same move c9 makes with its squares at the same width. */
+@media (max-width: 1180px) and (max-height: 900px) {
+  .sx2 .c4 .shaped { flex-direction: row; flex-wrap: wrap;
+    gap: 10px; justify-content: center; }
+  .sx2 .c4 .shapedlab { flex: 0 0 100%; text-align: center; }
+  .sx2 .c4 .scard { flex: 0 1 auto; }
+  .sx2 .c4 .scover { --sh: 69px; }
+}
+/* Shorter still: the covers alone carry it. The axis/score line beside each
+   one is the first thing to go, because the row underneath already names the
+   strongest axis — the information is not lost, only the second copy of it. */
+@media (max-width: 1180px) and (max-height: 820px) {
+  .sx2 .c4 .shapedlab, .sx2 .c4 .sinfo { display: none; }
+  .sx2 .c4 .scover { --sh: 66px; }
+  /* …and the radar gives back what the covers' row needs under it: at the
+     960x600 minimum window the stacked radar alone filled the body and the
+     covers were cut off by the slide's bottom edge (37px) */
+  .sx2 .c4 svg.radar { height: calc(46vh - 134px); }
+  .sx2 .c4 .shaped { gap: 8px; }
+  /* and the stack's own breathing room, which is generous for a tall window
+     and is the last 21px on a short one */
+  .sx2 .c4 .body { gap: 14px; }
+  .sx2 .c4 .radarpanel { padding: 12px; }
+}
+
+@media (max-width: 920px) {
+  .sx2 .c2 .body, .sx2 .c3 .body, .sx2 .c6 .body { flex-direction: column; gap: 22px; }
+  .sx2 .c3 .others { flex-wrap: wrap; justify-content: center; }
+  .sx2 .c7 .grid7 { grid-template-columns: 1fr; }
+  .sx2 .c7 .fan { display: none; }
+}

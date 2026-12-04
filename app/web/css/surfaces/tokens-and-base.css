@@ -1,0 +1,296 @@
+/* orbit — dark, cinematic game-library theme.
+   Layout rule learned the hard way: WebView2 mis-sizes intrinsic grid rows
+   for JS-inserted content, so every grid track is explicit pixels and
+   aspect-ratio is banned (docs/web-ui.md, CSS section). */
+
+/* Bundled, offline. Inter = UI/body, Space Grotesk = display/headings. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400;
+  font-display: swap; src: url("/fonts/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 500;
+  font-display: swap; src: url("/fonts/Inter-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600;
+  font-display: swap; src: url("/fonts/Inter-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 500;
+  font-display: swap; src: url("/fonts/SpaceGrotesk-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 700;
+  font-display: swap; src: url("/fonts/SpaceGrotesk-Bold.woff2") format("woff2"); }
+
+:root {
+  --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif;
+  --bg: #131417;
+  --bg-panel: #17181c;
+  --bg-inset: #0e0f12;
+  --panel: rgba(22, 23, 28, .58);
+  --panel-solid: #1f2126;
+  --line: rgba(255, 255, 255, .08);
+  --line-strong: rgba(255, 255, 255, .16);
+  /* surface scale used by the W1–3 UI (chips, panels, menus); theme presets
+     override these so those elements recolour with the rest of the app. */
+  --surface-1: #1b1d24;
+  --surface-2: rgba(255, 255, 255, .055);
+  --surface-3: rgba(255, 255, 255, .10);
+  --text: #ececed;
+  --text-dim: #9a9da6;
+  --text-faint: #6d7079;
+  --accent: #8c6bdf;
+  /* the theme's OWN accent, never overridden inline: what the Default dot in
+     Settings shows (it was a hard-coded #8c6bdf on every theme — S13) */
+  --accent-default: #8c6bdf;
+  --accent-hover: #9d7ff0;
+  --accent-glow: rgba(140, 107, 223, .45);
+  --accent-soft: rgba(140, 107, 223, .16);
+  --warn: #e0a23c;
+  --sidebar-w: 230px;
+  /* the one left/right inset every page's content shares — headers, toolbars,
+     shelves, walls and lists all start here, so nothing is a few pixels off
+     from its own heading (round 7). Home/Store/Backlog/Discover were already
+     28px; the library toolbar was 24, its filter bar 18, and its poster wall
+     was CENTRED, so four neighbouring blocks had four different left edges. */
+  --page-pad: 28px;
+  --poster-w: 180px;
+  --poster-h: 270px;
+  /* Card hover/focus "lift" budget — how far a card's TOP edge may rise when
+     hovered (desktop) or focused (couch). Card rows are horizontal scrollers
+     (overflow-x:auto), which forces overflow-y to compute to auto and CLIP — so
+     a lifted card is sliced under the section header unless the scroller RESERVES
+     this much top room. Single source of truth: the scrollers reserve it
+     (padding-top:var(--card-lift)) AND every card transform must stay within it.
+     The contract is enforced by tests/test_card_hover_clearance.py — if you add a
+     new card type or change a hover transform, that test keeps the two in sync. */
+  --card-lift: 12px;       /* desktop home strips (.home-strip + variants) */
+  --fs-card-lift: 26px;    /* couch shelves (.fs-row) — the MEDIUM stop; `.fs2`
+                              below re-derives it from the card size */
+  /* Room a shelf reserves for the LIGHT that leaves a card's edges — the hover
+     halo (`0 18px 50px -12px var(--accent-glow)`) and the running-game bloom.
+     --card-lift covers the card BOX moving; this covers what it paints outside
+     itself. A shelf is a horizontal scroller, so overflow-y computes to auto
+     and clips: round 8 measured the same halo reaching 54px under a library
+     poster and dying at 9px under a Home shelf card — cut flat, with no
+     falloff at all. The equal negative margin keeps the shelf exactly where it
+     was, the same trick --card-lift already uses on top. 18px offset + half of
+     the 50px blur = 43px, so 44 covers it. */
+  --shelf-bleed: 44px;
+  /* The Backlog wall's own lift budget. Its tiles are sized by JS (58–180px
+     wide, 1.5× tall), so the worst case is a pile of 8 or fewer at 180×270:
+     5px of translate + 7% of 270/2 = 14.5px. `--card-lift`'s 12px is the
+     desktop strips' number and raising it would move every Home shelf for a
+     wall that isn't one. Nothing CLIPS on this wall — the sticky filter block
+     paints over it opaquely at z-index 5 — so an unreserved lift reads as a
+     crop rather than a slice, which is how it survived the redesign. */
+  --bl-tile-lift: 15px;
+  /* THE hover halo — one value, every card shape (round 9, r9g-hover →
+     "Medium"). Six families had six slightly different geometries and the
+     series-wall cell had none at all; they now all read this. It was judged
+     at real size with the game's TITLE underneath: anything wider than this
+     washes over the title and shifts its colour, which is the complaint that
+     started round 9. 84% of --accent-glow lands on the chosen .38 alpha
+     while still tracking whatever accent colour the user sets. */
+  --card-glow: 0 12px 30px -12px
+    color-mix(in srgb, var(--accent-glow) 84%, transparent);
+  /* …and the SAME glow, unlit. Every card that hovers to --card-glow wears this
+     as the SECOND layer of its resting shadow, right where the glow sits on
+     hover, so the transition only fades its colour in. Without it the browser
+     morphed --shadow-1 into the glow: the -12px spread swallowed the blur for
+     the first half of the 0.18 s, so the hairline lit first and the glow came
+     after it — "the first border line gets drawn first and then the second
+     thicker line" (stop 82, round 25). Second, not last: the themes
+     give --shadow-1 one layer or two, and a layer count can't line up across
+     both. Guarded by test_every_card_glow_fades_in_place. */
+  --card-glow-rest: 0 12px 30px -12px transparent;
+  /* depth & atmosphere */
+  --shadow-1: 0 1px 2px #0006, 0 2px 8px #0004;
+  --shadow-2: 0 6px 24px #0008, 0 2px 6px #0006;
+  --shadow-3: 0 24px 64px #000b, 0 8px 24px #0009;
+  /* the same elevation for a bar anchored to the BOTTOM edge, which has to cast
+     upward — a downward shadow falls off the window. The oled and light presets
+     override it with the other three. */
+  --shadow-up: 0 -8px 28px #0007;
+  --hairline: linear-gradient(180deg, #ffffff26, #ffffff05 42%, #ffffff02);
+  --bg-grad:
+    radial-gradient(125% 80% at 82% -12%, #1c1e29 0%, transparent 58%),
+    radial-gradient(110% 75% at -5% 2%, #1a1b24 0%, transparent 52%),
+    linear-gradient(180deg, #15161c 0%, #101117 100%);
+  --art-wash: transparent;   /* set per-game by the colour engine */
+
+  /* ---- THE stacking ladder (Z1) — every PAGE-LEVEL layer, bottom to top ----
+     z-index INSIDE one card, panel or hero (0–8: a chip on a cover, the sticky
+     #topbar's 4, a filter popover's 50) is local and stays a literal. These are
+     the layers that cover the page itself, and they were five unrelated numbers
+     in five files: the Backlog/Library bulk bar (120) and the now-playing dock
+     (45) sat ABOVE the dialog scrim (31) — bright and clickable over an open
+     "Delete these games?" — because nothing said a scrim outranks the page's
+     own floating chrome. Now it is one table. The rule it states:
+
+       page chrome  <  scrims (they block the page)  <  what is opened FROM a
+       scrim (a menu, a <select> list, a tip)  <  notices  <  progress & boot
+
+     Couch mode (`.fs2` 500) and its offer bar (9000) live in their own world
+     above all of this; the start-up screen (#boot, 9999) covers even them. The
+     notification panel is a body-level 60 — above the dock, under every scrim.
+     Guarded by tests/test_js_hygiene.py (the order) and
+     tests/test_ui_css_audit.py (what is actually on top, in a real engine). */
+  --z-taskbar: 20;     /* the bottom task strip */
+  --z-edge-tab: 25;    /* wall-only's way-back tab */
+  --z-dock: 45;        /* the now-playing dock */
+  --z-panel: 60;       /* the notification bell's panel (a <body> child) */
+  --z-bar: 120;        /* bulk-select bar + undo bar: BELOW every scrim */
+  --z-lightbox: 140;   /* the screenshot lightbox */
+  --z-modal: 150;      /* every dialog and its scrim — the layer that blocks the page */
+  --z-palette: 200;    /* the command palette */
+  --z-popup: 210;      /* the context menu and orbit's <select> list */
+  --z-tip: 220;        /* the hover card — tips live INSIDE dialogs, so above them */
+  --z-toast: 800;      /* notices: deliberately above a dialog, they take no focus */
+  --z-progress: 1000;  /* the navigation progress bar */
+
+  /* ---- the bottom edge, stacked (Z5) --------------------------------------
+     The dock, the bars and the toasts all sit on the bottom edge, and used to
+     share it: dock 18px, bar 22px, both centred on the WINDOW (`left: 50%`),
+     so a bar painted over a dock completely. Now the bar rides above the dock
+     and the toasts above both — by the heights below, which are the TALLEST
+     each one gets (the dock with a cover: 54px + 2 × 10px padding + the
+     border; a single row of bar buttons). tests/test_ui_css_audit.py measures
+     the real dock and bar against these, so a taller one fails loudly. */
+  --float-edge: 18px;
+  --float-gap: 12px;
+  --np-dock-h: 76px;
+  --bulk-bar-h: 52px;
+}
+/* The library's bulk bar is 8 buttons (~810px) and wraps to a second row when
+   the content area is narrower than that — a snapped half of a 1920 screen is
+   960 wide. Two rows is 90px (2 × 30 + the 8px gap + 20px padding + border). */
+@media (max-width: 1300px) { :root { --bulk-bar-h: 90px; } }
+
+/* What is on the bottom edge right now. `:has()` because the three are created
+   by three different modules on <body> and nothing else can see all of them. */
+body { --float-dock: 0px; --float-bar: 0px; }
+/* `:not(.fs-active)`: couch mode (`.fs2`, z 500) covers the dock, so the dock is
+   in the DOM but not on screen — a toast must not be lifted over a pill nobody
+   can see. (The router drops `fs-active` on every route change.) */
+body:not(.fs-active):has(#np-dock) { --float-dock: calc(var(--np-dock-h) + var(--float-gap)); }
+body:not(.fs-active):has(.bulk-bar) { --float-bar: calc(var(--bulk-bar-h) + var(--float-gap)); }
+
+/* The couch lift budget scales with the CARD (F2). A focused couch card rises
+   `translateY(-4px)` and grows `scale(1.09)`, so its top edge climbs
+   `4 + 0.045 × height` — 21.3px at Medium (384), 24.9px at Large (465) — and
+   it draws a 3px outline that scales with it (3.3px). A flat 26px was sized for
+   Medium and left Large ~1px for that outline: measured on couch Home at
+   1920×1080, the first shelf's focus ring was a hairline at the top (0.7px of
+   room; Medium has 4.4). `--fs-ch` is the card height fullscreen.js writes on
+   `.fs2` from the card-size setting, so the budget is derived where it is
+   written. ANCHORED AT MEDIUM — 26px exactly — because every shelf and wall
+   that reads this token reserves it as padding, and Medium is what was signed
+   off: Small and Medium lay out as they always did and Large gets Medium's
+   room, no less. (The 30% halo beyond the outline is trimmed by ~2px at the top
+   of a shelf at EVERY size, as it always was — only the solid outline is the
+   contract; tests/test_card_hover_clearance.py checks it per stop.) */
+.fs2 { --fs-card-lift: calc(26px + max(0px, var(--fs-ch, 384px) - 384px) * .045); }
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, .view-title, .home-hero-content h1, .game-head h1, .coll-hero-content h1,
+.stats .stat b, #brand h1, .modal h2 {
+  font-family: var(--font-display);
+  letter-spacing: -.01em;
+}
+
+/* `[data-tip]` needs a positioned ancestor for its bubble, but this rule
+   lives HERE, above every component, on purpose. It has the same specificity
+   as any `.thing { position: absolute }`, so wherever it sits later in the
+   file it WINS the tie — which is how v3.14.1 dropped the store badge and the
+   controller badge out of the bottom of every cover in the app the moment
+   they were converted from `title=`. Declared first, a component's own
+   positioning wins, and everything else still gets its `relative`.
+   (An absolutely-positioned element is already a containing block for its own
+   ::after, so the bubble still anchors correctly.) */
+[data-tip] { position: relative; }
+
+button, select, input { font: inherit; }
+button { cursor: pointer; }
+/* Every native control the app still uses — tick boxes, radios, the select
+   drop-down, scrollbars, the search box's clear cross — was being painted by
+   Windows in LIGHT mode, because nothing ever declared a colour scheme. On a
+   black app that is 33 white squares down one panel. `accent-color` (round 7)
+   only ever fixed the CHECKED state, which is why this survived so long. */
+html { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
+/* Tick boxes are the accent colour EVERYWHERE. Six places set this one at a
+   time and the seventh ("Official stores only" in Settings → General) missed
+   its scoped rule and painted a raw white Windows checkbox in the middle of a
+   dark page (round 7). */
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+
+/* `hidden` MEANS hidden — the one line that ends this bug family.
+   `el.hidden = true` sets an attribute the UA stylesheet honours at the very
+   bottom of the cascade, so ANY component rule that sets `display` beats it
+   and the "hidden" element keeps painting. That has now shipped six times:
+   the command palette wouldn't close, the couch quick menu "sat in the face",
+   `#sync-all` showed with nothing connected, and round 13 found three more at
+   once — the library's filter POPOVER painting an empty 288px bordered box
+   under the Filter button on the main screen, the active-filters bar, and the
+   game page's journal ribbon.
+   Five of the six fixes were a per-component `[hidden] { display: none }`
+   written after the fact. This is the rule those were each re-deriving, and
+   `!important` is deliberate: without it the next `.a.b { display: flex }`
+   wins on specificity, and motion.css loads after this file and wins ties
+   anyway. An element that must paint while carrying `hidden`
+   does not exist; use a class.
+   Guarded app-wide by `test_hidden_really_hides_on_every_route`. */
+[hidden] { display: none !important; }
+
+:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+/* dark thin scrollbars instead of the stock Windows ones.
+   --scroll-thumb is a THEME token: the thumb used to be a hardcoded white wash,
+   which disappears on the light theme's near-white page and is far too faint
+   for the high-contrast one (round 7). Each preset overrides it. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, #ffffff2e);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 46%, var(--scroll-thumb, #ffffff2e));
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+
+/* Card shelves are one component with one scroll treatment: no bar, a fade at
+   the overflowing edge, and the hover arrows (js/strip-nav.js) to page them.
+   Round 7 found three treatments in the app — Home/couch/"More like this" hid
+   the bar while Backlog's four rows and the game page's filmstrip showed a fat
+   10px one, two of them 600px apart on the SAME page. */
+.home-strip, .fs-row, #similar-strip, .gallery-film {
+  scrollbar-width: none;
+}
+.home-strip::-webkit-scrollbar,
+.fs-row::-webkit-scrollbar, #similar-strip::-webkit-scrollbar,
+.gallery-film::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* film grain over the whole frame — kills banding, adds a cinematic feel */
+#grain {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  opacity: .035;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}

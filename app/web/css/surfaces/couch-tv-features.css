@@ -1,0 +1,232 @@
+/* ===== Round 19: the four TV features ===================================
+   A the Achievements screen · B favourite with the pad · C wishlist/store ·
+   D the resume landing. Every new surface reuses `.fs-card` (so the focus
+   ring, the lift budget and the whole-card fit are the ones already tuned)
+   and `.fs-shelf`/`.fs-row` (so the both-ends edge fade comes with them).
+   Every track below is an explicit pixel value (CSS section of
+   docs/web-ui.md). */
+
+/* --- B: the heart the pad toggles. Top-RIGHT is the only free lane on a
+   couch card: top-left is "Not installed", bottom-right the controller badge,
+   the bottom edge the caption. Same lane the desktop poster uses. */
+.fs-fav-badge { position: absolute; top: 8px; right: 8px; z-index: 4;
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: #000000b3; color: #ff6b88; }
+/* D: the one game couch mode opens on says so, with the date. */
+.fs-hero-resume { display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600; color: #cfd4e0;
+  background: #ffffff14; padding: 4px 11px; border-radius: 999px; }
+.fs-hero-resume svg { color: var(--accent-hover, #9d7ff0); }
+
+/* --- A: the Achievements screen ------------------------------------------ */
+.fs-achview { display: flex; flex-direction: column; }
+/* `scroll-padding`, not just the wall's `padding-top`. The wall's reserve pays
+   for the card focused when the screen OPENS; the pad then scrolls this box
+   with `scrollIntoView({block:'nearest'})`, and moving focus up parks a card
+   flush against this edge, where the reserve is behind you. Measured on a
+   real library at 1920×1080 without it: 21.6px of a focused card clipped —
+   the entire `scale(1.09) translateY(-4.36px)` — on every upward move. `.fs-wall`
+   has had this since round 19; this box was written without it. */
+.fs-ach-scroll { flex: 1; overflow-y: auto; padding: 20px 0 40px; scrollbar-width: none;
+  scroll-padding: var(--fs-card-lift) 0 calc(var(--fs-card-lift) + 24px); }
+.fs-ach-scroll::-webkit-scrollbar { display: none; }
+/* 14px, not the shelves' 6px, and the wall below keeps its full reserve with
+   no negative margin: in couch mode the top-left card is focused the moment
+   the screen opens, so its lift is the RESTING state of this page, not a
+   passing hover. Measured at 1920×1080: 26px resting and 4.4px focused before
+   this, 40px and 18.4px after. Round 16 fixed the desktop twin at 16/7 and the
+   heading was still reported clipped. */
+.fs-ach-sec h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px;
+  margin: 0 0 14px; padding: 0 56px; font-size: 13px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .05em; color: #aeb4c0; }
+.fs-ach-sec h3 span { text-transform: none; letter-spacing: 0; color: #8b8f99;
+  font-weight: 500; }
+/* The wall: the same card the rest of couch mode uses, in a fixed track with
+   the slack in the gaps (never a stretching column over a fixed row — that is
+   the WebView2 grid rule seen from the other side). The track IS the card: both read
+   `--fs-cw`/`--fs-ch`, which fullscreen.js writes from the card-size setting
+   (Small 208×312 · Medium 256×384 · Large 310×465). They were a literal
+   256px/384px here when that setting shipped (v3.46.0), so at Large the 310×465
+   cards overflowed their own tracks and the next row sat 47px up over the
+   bottom of the one above (F1). The fallbacks are the Medium stop, as on
+   `.fs-wall` and `.fs-card` themselves. */
+.fs-ach-wall { display: grid;
+  grid-template-columns: repeat(auto-fill, var(--fs-cw, 256px));
+  grid-auto-rows: var(--fs-ch, 384px); gap: 34px; justify-content: space-between;
+  padding: var(--fs-card-lift) 56px 20px; }
+/* On this screen the progress IS the content, so it lives on the cover rather
+   than on hover. ONE darkening layer (the shade) — the caption adds no second
+   gradient of its own. */
+.fs-ach-shade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(transparent 40%, #000000e6 92%); }
+.fs-ach-crown { position: absolute; top: 8px; left: 8px; z-index: 4;
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: #000000b3; color: #f2c14e; }
+.fs-ach-cap { position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 3;
+  display: flex; flex-direction: column; gap: 7px; }
+.fs-ach-ttl { font-size: 15px; font-weight: 700; color: #fff; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 2px 8px #000; }
+.fs-ach-bar { height: 6px; border-radius: 3px; background: #ffffff2b; overflow: hidden; }
+.fs-ach-bar i { display: block; height: 100%; background: var(--accent, #8c6bdf); }
+.fs-ach-num { font-size: 13px; font-weight: 600; color: #cfd4e0; }
+.fs-ach-card.focus .fs-ach-num { color: #fff; }
+/* orbit's own nine — library-wide, so their own row, never inside a game's
+   list. A wide tile, because the name alone says nothing. */
+.fs-orbit-tile { position: relative; flex: 0 0 auto; width: 372px; height: 112px;
+  display: flex; align-items: center; gap: 14px; padding: 0 18px; border-radius: 16px;
+  background: var(--surface-2); outline: 3px solid transparent; cursor: default;
+  transition: transform .14s ease, outline-color .14s; }
+.fs-orbit-tile.locked { opacity: .55; }
+.fs-orbit-ic { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%;
+  display: grid; place-items: center; background: #ffffff14; color: var(--accent-hover, #9d7ff0); }
+.fs-orbit-tile.locked .fs-orbit-ic { color: #8b8f99; }
+.fs-orbit-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fs-orbit-txt b { font-size: 16px; color: #fff; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.fs-orbit-txt span { font-size: 13px; color: #c2c7d2; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fs-orbit-txt i { font-size: 12px; font-style: normal; color: #8b8f99; }
+.fs-orbit-tile.focus { transform: scale(1.04); outline-color: var(--fs-ring, #8c6bdf);
+  background: #ffffff1f; }
+
+/* One game's list, opened with A from the wall. Fixed track, fixed row. */
+.fs-achgame { display: flex; flex-direction: column; height: 100%; }
+.fs-achg-head { display: flex; align-items: center; gap: 20px; padding: 22px 56px 10px; }
+.fs-achg-head h2 { margin: 0; font-size: 30px; }
+.fs-achg-logo { max-width: 300px; max-height: 74px; width: auto; height: auto;
+  object-fit: contain; object-position: left center; }
+.fs-achg-head p { margin: 0; font-size: 16px; color: #aeb4c0; }
+.fs-achg-grid { flex: 1; overflow-y: auto; scrollbar-width: none;
+  display: grid; grid-template-columns: repeat(auto-fill, 420px);
+  grid-auto-rows: 104px; gap: 14px; justify-content: space-between;
+  align-content: start; padding: 8px 56px 40px; }
+.fs-achg-grid::-webkit-scrollbar { display: none; }
+.fs-achg-item { display: flex; align-items: center; gap: 14px; padding: 0 16px;
+  border-radius: 14px; background: var(--surface-2); outline: 3px solid transparent;
+  transition: outline-color .12s, background .12s; }
+.fs-achg-item.locked { opacity: .58; }
+.fs-achg-ic { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 10px;
+  object-fit: cover; background: #ffffff14; }
+.fs-achg-ic.noart { display: grid; place-items: center; color: #aeb4c0; }
+.fs-achg-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.fs-achg-txt b { font-size: 16px; color: #fff; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.fs-achg-txt span { font-size: 13px; color: #c2c7d2; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fs-achg-when { flex: 0 0 auto; font-size: 12px; color: #8b8f99; }
+.fs-achg-item.focus { outline-color: var(--fs-ring, #8c6bdf); background: #ffffff1f; }
+
+/* --- C: the Store screen -------------------------------------------------- */
+.fs-storeview { display: flex; flex-direction: column; }
+/* Home reserves half a screen below the last shelf so every row can anchor
+   under its hero; this screen has no hero, so it doesn't. */
+.fs-store-shelves { padding: 20px 0 40px; }
+.fs-wl-shade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(transparent 38%, #000000e6 92%); }
+/* Four things on one cover. The two badges take the two free corners; the
+   price and its note share ONE FLEX ROW, so they cannot land on each other
+   however long either gets — the collision this card family has had twice
+   stops being possible rather than being measured away. */
+.fs-wl-cut { position: absolute; top: 8px; left: 8px; z-index: 4;
+  font-size: 13px; font-weight: 800; padding: 4px 9px; border-radius: 8px;
+  background: #4caf50; color: #06210c; }
+.fs-wl-cut.fs-wl-free { background: #f2c14e; color: #2a1f05; letter-spacing: .04em; }
+.fs-wl-flag { position: absolute; top: 8px; right: 8px; z-index: 4;
+  font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+  background: #000000b3; color: #e7e9f0; }
+.fs-wl-flag.someday { color: #aeb4c0; }
+.fs-wl-cap { position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 3;
+  display: flex; flex-direction: column; gap: 6px; }
+.fs-wl-ttl { font-size: 15px; font-weight: 700; color: #fff; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 2px 8px #000; }
+.fs-wl-meta { display: flex; align-items: baseline; gap: 10px; }
+/* A number is NEVER the thing that gets ellipsised — half a price is a wrong
+   price that looks like a right one. The price never shrinks; the note does. */
+.fs-wl-price { flex: 0 0 auto; font-size: 16px; font-weight: 800; color: #fff;
+  white-space: nowrap; }
+.fs-wl-price.on-sale { color: #7ee39b; }
+.fs-wl-note { flex: 0 1 auto; min-width: 0; font-size: 12px; color: #c2c7d2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* "What should I play?" — the pick-for-me modal (whattoplay.js). Reuses the
+   shared .overlay/.modal shell; explicit pixel cover track (no aspect-ratio). */
+.wtp-modal { width: 760px; max-width: calc(100 * var(--zvw, 1vw) - 64px); gap: 16px; }
+.wtp-head { display: flex; align-items: center; justify-content: space-between; }
+.wtp-head h2 { display: flex; align-items: center; gap: 9px; }
+.wtp-head h2 .icon { color: var(--accent); }
+.wtp-controls { display: flex; flex-direction: column; gap: 10px; }
+.wtp-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.wtp-chip {
+  padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: .82rem;
+  border: 1px solid var(--line-strong); background: var(--bg-inset); color: var(--text-dim);
+}
+.wtp-chip:hover { color: #fff; border-color: #ffffff40; }
+.wtp-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-hover); }
+.wtp-toggles { display: flex; gap: 18px; flex-wrap: wrap; }
+.wtp-toggle { display: flex; align-items: center; gap: 7px; font-size: .82rem; color: var(--text-dim); cursor: pointer; }
+.wtp-pick { min-height: 300px; }
+/* Round 9 (r9d-pick): the answer is ONE game shown big, in its own artwork.
+   A list was the wrong shape — it hands you another decision. Every track is
+   an explicit pixel value; the cover column disappears rather
+   than flexing. */
+.wtp-hero {
+  position: relative; display: grid;
+  grid-template-columns: 1fr 132px; gap: 18px;
+  min-height: 300px; padding: 22px; border-radius: 14px; overflow: hidden;
+  background: var(--bg-inset);
+}
+.wtp-hero.noart { background: var(--surface-2); }
+.wtp-hero-art {
+  position: absolute; inset: 0; background-size: cover;
+  background-position: center 32%; filter: saturate(1.05);
+}
+/* One scrim, dark to clear, so the words keep their contrast over any art.
+   It is the only light-touching layer on this element. */
+.wtp-hero-scrim {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(100deg, #060810f2 0%, #060810d9 42%, #06081059 78%,
+                    #06081026 100%),
+    linear-gradient(0deg, #060810cc 0%, transparent 46%);
+}
+.wtp-hero-body {
+  position: relative; z-index: 1; display: flex; flex-direction: column;
+  gap: 9px; min-width: 0; align-self: center;
+}
+.wtp-eyebrow {
+  margin: 0; font-size: .74rem; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--accent-hover);
+}
+.wtp-hero-body h3 {
+  margin: 0; font-size: 1.7rem; line-height: 1.12; color: #fff;
+  text-wrap: balance;
+}
+.wtp-why { margin: 0; font-size: .92rem; line-height: 1.45; color: #e7e9f2; }
+.wtp-facts { margin: 0; font-size: .8rem; color: #b9bfd0; }
+/* three actions on ONE line: Play, another, not tonight. They wrapped at
+   the shipped button sizes, so this row sets its own — the row is the
+   constraint, not the buttons' defaults. */
+.wtp-cta { display: flex; gap: 10px; margin-top: 6px; align-items: center;
+  flex-wrap: wrap; }
+.wtp-cta .play-big { padding: 10px 20px; font-size: .95rem; }
+.wtp-cta .ghost { padding: 10px 16px; font-size: .9rem; white-space: nowrap; }
+/* the ghosts sit on artwork, so they need their own floor to stay legible */
+.wtp-cta .ghost { background: #ffffff14; border-color: #ffffff33; color: #fff; }
+.wtp-cta .ghost:hover { background: #ffffff26; border-color: #ffffff59; }
+.wtp-hero-cover {
+  position: relative; z-index: 1; width: 132px; height: 198px;
+  border-radius: 10px; overflow: hidden; align-self: center;
+  box-shadow: var(--shadow-2);
+}
+.wtp-hero-cover img { width: 132px; height: 198px; object-fit: cover; display: block; }
+.wtp-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; min-height: 300px; color: var(--text-dim); text-align: center;
+}
+.wtp-empty p { font-size: 1rem; color: var(--text); }
+.wtp-empty span { font-size: .82rem; }
+/* narrow window: the cover goes before the words do */
+@media (max-width: 700px) {
+  .wtp-hero { grid-template-columns: 1fr; }
+  .wtp-hero-cover { display: none; }
+}

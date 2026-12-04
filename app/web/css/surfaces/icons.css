@@ -1,0 +1,86 @@
+/* ---------- icons ---------- */
+.icon { display: inline-block; vertical-align: -0.18em; flex: none; }
+
+/* uniform icon-only action button (back, edit, refresh, fix-match, toggles) */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #ffffff0d;
+  color: var(--text);
+  cursor: pointer;
+  transition: background .12s, border-color .12s, color .12s;
+}
+.icon-btn:hover { background: #ffffff1c; border-color: #ffffff40; color: #fff; }
+.icon-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-hover); }
+.icon-btn:disabled { opacity: .45; cursor: default; }
+
+/* text+icon buttons line their glyph up with the label */
+.play-big, #scan, #save, #wl-add, .conn-sync, .conn-connect, .conn-login,
+.conn-finish-btn, #sync-all, .conn-disconnect, .see-all, #fetch-all,
+.welcome-card .row > button:not(.ghost) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+/* P13: these settings/connection buttons had no background -> UA white. Theme
+   them: neutral surface for secondary actions, accent for the primary ones. */
+/* #wl-add is NOT in this list or the hover list below: it is a primary button
+   (shell.css, with #scan/#save/.play-big) and wishlist.css has always said so.
+   It was in BOTH — this later list won the tie and turned it into a neutral
+   surface button that still wore the primary's glow and lift, with a
+   `background`-only transition, so its glow and lift snapped on. Neither
+   treatment, and the hybrid is what showed on screen (F5). */
+.conn-sync, .conn-connect, .conn-finish-btn, #bk-export, #fld-add, #sb-setup {
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 9px; padding: 8px 14px; font-weight: 600; cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+.conn-sync:hover, .conn-connect:hover, .conn-finish-btn:hover,
+#bk-export:hover, #fld-add:hover, #sb-setup:hover {
+  background: #ffffff14; border-color: var(--accent-soft);
+}
+.conn-login, #sync-all, #wl-save {
+  background: var(--accent, #8c6bdf); color: #fff; border: 0;
+  border-radius: 9px; padding: 8px 16px; font-weight: 600; cursor: pointer;
+}
+.conn-login:hover, #sync-all:hover, #wl-save:hover { filter: brightness(1.08); }
+/* R1: Restore (replace library) — a themed danger button (was UA white) */
+#bk-import { background: #3a1d22; color: #ff9a9a; border: 1px solid #ff8a8a55;
+  border-radius: 9px; padding: 8px 16px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; transition: background .12s, border-color .12s; }
+#bk-import:hover { background: #4c242b; border-color: #ff8a8a; }
+.nav-item .icon { margin-right: 2px; opacity: .9; }
+
+/* real launcher logos + collection cover thumbs in the sidebar */
+.brand-mark-svg {
+  flex: none;
+  vertical-align: -0.18em;
+  filter: drop-shadow(0 1px 2px #0006);
+}
+.nav-item .brand-mark-svg { margin-right: 2px; }
+.nav-thumb {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--panel-solid);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 3px #0007;
+}
+.nav-thumb img { display: block; width: 22px; height: 22px; object-fit: cover; }
+.nav-item.active .nav-thumb { box-shadow: 0 0 0 1px var(--accent), 0 1px 4px var(--accent-glow); }
+
+/* provider brand mark in the connections list */
+.conn-mark {
+  width: 30px; height: 30px;
+  border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 700; font-size: .82rem;
+}

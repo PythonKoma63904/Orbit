@@ -1,0 +1,75 @@
+/* ---- library toolbar, round 9 (r9d-toolbar) -----------------------------
+   Eleven identical unlabelled 40px squares over two rows became four labelled
+   controls in one. A labelled pill for the things you reach for; the icon-only
+   square is now reserved for the ⋯ overflow. Nothing was removed — grid/list,
+   S/M/L and titles live in the View popover because they are one question, and
+   Select multiple / Surprise me / Scan launchers live in ⋯ because you press
+   them rarely. Scan launchers in particular was a full accent-purple primary,
+   which made housekeeping the loudest thing on a screen about games. */
+.tb-pill { display: inline-flex; align-items: center; gap: 8px; height: 40px;
+  padding: 0 15px; border-radius: 10px; border: 1px solid var(--line-strong);
+  background: var(--surface-2); color: var(--text); font: 500 14px var(--font-ui);
+  cursor: pointer; transition: background .12s, border-color .12s; }
+.tb-pill:hover { background: var(--surface-3); }
+.tb-pill.on { border-color: var(--accent); color: var(--accent-hover); }
+.tb-pill .tb-n { background: var(--accent); color: #fff; border-radius: 99px;
+  font: 700 11px var(--font-ui); padding: 1px 7px; }
+.tb-pop-wrap { position: relative; display: inline-flex; }
+.tb-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30;
+  min-width: 230px; padding: 10px; border-radius: 12px;
+  border: 1px solid var(--line-strong); background: var(--panel-solid);
+  box-shadow: var(--shadow-3); display: grid; gap: 4px; }
+.tb-pop-row { display: flex; align-items: center; gap: 10px; padding: 6px 6px;
+  border-radius: 8px; }
+.tb-pop-lbl { font-size: .88rem; color: var(--text-dim); margin-right: auto; }
+.tb-menu button { display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--text); font: 500 14px var(--font-ui); cursor: pointer;
+  text-align: left; }
+.tb-menu button:hover { background: var(--surface-2); }
+/* Small windows (r9d-narrow): keep the search, drop the pills' words, and let
+   the tabs wrap last — the first row of covers has to stay visible. */
+@media (max-width: 1240px) {
+  #topbar .tb-lbl { display: none; }
+  #topbar .tb-pill { padding: 0 11px; }
+  #topbar .sort-wrap { font-size: 0; }        /* keep the select, drop "Sort by" */
+  #topbar .sort-wrap select { font-size: 14px; }
+}
+/* Wrap DELIBERATELY. Left to itself the row broke wherever it ran out of
+   space and put View / Pick for me / ⋯ on the second line while the tab group
+   sat on the first — the actions below the filter, which is backwards. The
+   tab group is last in order, so it is the thing that drops when the row is
+   full, and it drops alone. (The approved mockup moves these into the Filter
+   panel entirely — that lands with the filter rework.) */
+#topbar #sections { order: 10; }
+#topbar #meta-progress { order: 11; }
+/* the title and the cover are the route to the game's page (r9d-pick's action
+   row is three buttons — a fourth wrapped it onto two lines) */
+.wtp-hero-body h3 { cursor: pointer; }
+.wtp-hero-body h3:hover, .wtp-hero-body h3:focus-visible { color: var(--accent-hover); }
+.wtp-hero-cover { cursor: pointer; }
+
+/* ---- the All page's banner (check-74) ----------------------------------
+   "Make it also show the Hero Banner on the All Page." One game's key art
+   behind the toolbar, at a fixed height, washed to black at the
+   bottom so the title and search sit on their own colour rather than on
+   whatever the artwork happens to be. Absent entirely when there is no art —
+   an empty band is worse than no band. */
+.lib-hero { position: absolute; top: 0; left: 0; right: 0; height: 208px;
+  z-index: 0; pointer-events: none; overflow: hidden; }
+.lib-hero-art { width: 100%; height: 100%; object-fit: cover;
+  object-position: 50% 32%; display: block; }
+.lib-hero-shade { position: absolute; inset: 0; background:
+  linear-gradient(0deg, var(--bg) 4%, #000000b0 44%, #00000060 100%); }
+/* the toolbar and title must sit ON the art, not under it */
+.lib-hero ~ #topbar {
+  position: relative; z-index: 1; }
+/* ...and so must the filter bar below it. The banner is 208px tall and washed
+   to solid --bg at its foot, which is exactly where the chips sit: a static bar
+   painted UNDER it, so with a filter on, the chips, "Showing N of M · clear
+   filters" and "Clear all" were invisible and only each chip's × showed through
+   (found twice, 2026-12-03: verifying the Clear-all Undo, and recording the
+   README media). Positioned with z-index AUTO it paints after the banner in tree
+   order yet stays under the toolbar's z-index 1, so the Filter panel keeps
+   dropping over it — z-index 1 here would tie the toolbar and cover its panel. */
+.lib-hero ~ #filter-bar { position: relative; }

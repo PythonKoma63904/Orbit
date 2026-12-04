@@ -1,0 +1,480 @@
+/* ---------- poster grid ---------- */
+
+#grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--poster-w));
+  grid-auto-rows: var(--poster-h); /* explicit: never intrinsic */
+  /* START, not center (round 7). Centring fixed tracks meant the wall's left
+     edge landed anywhere between 18px and 71px right of the "All games" title
+     pinned above it, and slid ~50px sideways every time a resize added or
+     dropped a column. The list view was already left-aligned, so flipping the
+     view mode moved the content another 66px. One edge, --page-pad, for the
+     toolbar, the filter bar, the wall and the list. */
+  justify-content: start;
+  align-content: start;
+  gap: 18px;
+  padding: 26px var(--page-pad) 40px;
+}
+/* poster size setting: literal px per class — runtime-set custom properties
+   paint stale in this engine (same family as the WebView2 grid bug) */
+#grid.size-s {
+  --poster-w: 140px;
+  --poster-h: 210px;
+  grid-template-columns: repeat(auto-fill, 140px);
+  grid-auto-rows: 210px;
+}
+#grid.size-l {
+  --poster-w: 220px;
+  --poster-h: 330px;
+  grid-template-columns: repeat(auto-fill, 220px);
+  grid-auto-rows: 330px;
+}
+/* titles-under-posters: rows grow by 34px — literal px per variant */
+#grid.titled { grid-auto-rows: 304px; }
+#grid.titled.size-s { grid-auto-rows: 244px; }
+#grid.titled.size-l { grid-auto-rows: 364px; }
+
+.cell { display: flex; flex-direction: column; gap: 7px; }
+.poster-title {
+  display: none;
+  font-size: .82rem;
+  color: var(--text-dim);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+}
+#grid.titled .poster-title { display: block; }
+
+/* The caption as LOGO ART (idea-logo-titles, display.logo_titles).
+
+   THE LANE HAS ITS OWN HEIGHT, and the reason is measured rather than
+   designed. The first cut reused the title's lane — `#grid.titled` adds 34px
+   to the row, `.cell` spends 7px on its gap, so the caption's box is 27px —
+   because that moved nothing on the approved wall. Then a screenshot of a
+   real library showed half the covers wearing an unreadable speck: Lantern
+   Drift, Pocket Comet, Baldur's Gate, Clockwork Captain. Measuring a few
+   hundred real logos says why —
+   a key-art lockup is not reliably wide:
+
+     ratio        <1.5   1.5-2.5   2.5-4    4-6    >=6
+     share        12.9%    36.2%   28.7%  12.5%   9.7%
+
+   Half of them are under 2.5:1, and at a 26px cap 41% render under 60px wide.
+   At 44px that is 10%, and the median drawn width goes 66px -> 112px. So logo
+   mode buys 18px of row, ONLY when it is switched on: `.titled.logos` is a
+   variant of `.titled`, the text-caption rows above are untouched, and the
+   approved wall is exactly as it was until logos are switched on.
+   (44 is a taste number, not a law — it is the one dial to turn if they
+   should be bigger or the wall tighter.)
+
+   A logo is artwork with a fixed shape (round 17): both `width` and `height`
+   auto with `object-fit: contain`, or the browser stretches the picture to
+   whatever box it is handed — the IRONGLASS lockup is 8.41:1 and Home once
+   painted it at 3.47:1. Left-aligned so a row of them shares the covers' own
+   left edge rather than drifting about; the titles are left-aligned too. */
+/* a literal px row per variant, never a computed one */
+#grid.titled.logos { grid-auto-rows: 322px; }        /* 270 + 7 + 44 + 1 */
+#grid.titled.logos.size-s { grid-auto-rows: 262px; } /* 210 + 7 + 44 + 1 */
+#grid.titled.logos.size-l { grid-auto-rows: 382px; } /* 330 + 7 + 44 + 1 */
+.poster-logo {
+  display: none;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 44px;
+  /* `.cell` is a flex COLUMN, so its children stretch across it by default —
+     and a stretched <img> plus `object-fit: contain` is a letterboxed picture
+     inside an oversized box. Nothing looks wrong, but the element stops
+     describing the artwork: a 2:1 lockup measured 180x26 (6.92:1) while the
+     picture inside it was 52x26. `align-self: start` makes the box the
+     artwork's box again, which is the other half of round 17's rule — a logo
+     is artwork with a fixed shape, and so is the thing you put it in.
+     Found by the probe in tests/test_ui_cover_marks.py, which could not tell
+     the two apart until this line existed. */
+  align-self: start;
+  object-fit: contain;
+  object-position: left center;
+  /* a white lockup on a dark wall needs no glow of its own — this is the same
+     drop-shadow the Backlog hero's logo uses, one effect, not a lit halo */
+  filter: drop-shadow(0 2px 8px #000a);
+}
+#grid.titled .poster-logo { display: block; }
+
+.poster {
+  position: relative;
+  width: var(--poster-w);
+  height: var(--poster-h);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel-solid);
+  box-shadow: 0 0 0 1px var(--line), var(--card-glow-rest), var(--shadow-1);
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.poster:hover {
+  transform: translateY(-4px) scale(1.04);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--card-glow);
+  z-index: 2;
+}
+/* ---- Tag colours on the artwork (idea-tag-rings) ------------------------
+   The one place a permanent mark could go without asking for a free zone.
+   Every badge lane on a poster is spoken for (the four lanes are
+   full, and a fifth badge has nowhere to go at 140px), so this is not a badge:
+   it RECOLOURS the hairline the card already wears. `.poster` rests at
+   `0 0 0 1px var(--line)` + `--shadow-1`, and a tagged one swaps that first
+   layer for its tag's colour at 2px. No new element, no new lane, nothing to
+   collide with at ANY cover size — 140, 180 or 220 — because the mark is the
+   card's own edge.
+   Still ONE token per effect: the ring is the border layer and
+   `--shadow-1` / `--card-glow` is the depth layer, exactly as before. This
+   adds no second lit effect, it changes the colour of the first.
+   Untagged covers are untouched, which is the restraint that makes a
+   permanent mark defensible on a wall of artwork: it only ever appears where
+   the user has said something about the game themselves.
+   `.poster.running` is declared later in the cascade (now-playing.css) AND
+   paints from a keyframe, so a game being played keeps its green breathe over
+   any tag colour — deliberately: "running now" outranks "tagged Co-op". */
+.poster.tagged { box-shadow: 0 0 0 2px var(--tag-ring), var(--card-glow-rest), var(--shadow-1); }
+.poster.tagged:hover { box-shadow: 0 0 0 2px var(--tag-ring), var(--card-glow); }
+
+/* bottom shade fades in under the hover controls */
+.poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, .74));
+  opacity: 0;
+  transition: opacity .15s;
+  pointer-events: none;
+}
+.poster:hover::after { opacity: 1; }
+
+/* Not-installed covers stay grey so the wall still tells you what you have —
+   but the moment you point at one it comes back to full colour, so the art is
+   never lost, only resting (round 9, r9l-greyed: keep it grey, but on hover
+   it should get its normal colours back).
+   ONE dimmer, on the ART (round 13). There used to be two:
+   this filter AND `.poster.missing { opacity: .6 }` on the whole card. Three
+   things went wrong with that, all measured on a real library, where **most
+   games are not installed**:
+     · hover cleared the filter but not the opacity, so pointing at a cover
+       never actually returned the normal colours — it returned ungreyed
+       colours at 60%, which is not what was asked for,
+     · `opacity` composites the whole card, so it also faded every badge ON
+       the cover (store, achievement count, heart, needs-review, controller)
+       to ~60% of the strength each was tuned at, AND the hover halo with them
+       — which is why the halo measured 7.4 here and 11.8 on an installed
+       card, and why the guard for that spill had been describing one sixth of
+       the wall,
+     · two declarations for one effect is exactly the drift the
+       one-token-per-effect rule exists to stop.
+   The game's TITLE is a sibling in `.cell`, not a child of `.poster`, so it
+   was never affected — checked, because the screenshot looked like it was.
+   `brightness(.45)` reproduces the old resting look on the artwork
+   (.72 × .6 ≈ .43 over black) with one declaration that hover can clear. */
+.poster.missing .poster-art { filter: grayscale(.7) brightness(.45); }
+/* (its `filter` transition lives with the art-zoom one in motion.css — a
+   `transition` written here replaced the zoom's and made most of the wall snap) */
+.poster.missing:hover .poster-art { filter: none; }
+/* .poster.running: the breathing glow lives with #np-dock (design round 3) */
+
+.poster-art {
+  display: block;
+  width: var(--poster-w);
+  height: var(--poster-h);
+  object-fit: cover;
+}
+.poster-art.placeholder {
+  display: flex;
+  align-items: flex-end;
+  padding: 16px 14px;
+  background:
+    radial-gradient(120% 90% at 85% -10%, var(--accent-soft), transparent 60%),
+    linear-gradient(160deg, #272a35, #15161b);
+}
+.poster-art.placeholder span {
+  font-weight: 600;
+  font-size: .95rem;
+  line-height: 1.35;
+  text-shadow: 0 1px 3px #000a;
+}
+/* "Where this game came from" badge: a small launcher logo in a glassy disc,
+   top-left of any card. Whisper-quiet by default, readable on hover/focus. */
+.src-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #0b0d12a8;
+  border: 1px solid #ffffff20;
+  backdrop-filter: blur(4px);
+  opacity: .34;
+  transform: scale(.92);
+  transition: opacity .18s ease, transform .18s ease;
+  pointer-events: auto;       /* so the title tooltip works */
+}
+.src-badge svg { width: 13px; height: 13px; display: block; }
+.poster:hover .src-badge,
+.mini-poster:hover .src-badge,
+.wide-card:hover .src-badge,
+.src-badge:hover { opacity: .92; transform: scale(1); }
+
+/* how-long-to-beat time chip — bottom-left of a library poster (the one free
+   corner: src=top-left, fav=top-right, controller=bottom-right). Quiet, brightens
+   on hover like the other badges. */
+.hltb-chip { position: absolute; left: 7px; bottom: 7px; z-index: 3;
+  padding: 2px 7px; border-radius: 6px; font-size: .68rem; font-weight: 700;
+  letter-spacing: .02em; background: #0b0d12a8; border: 1px solid #ffffff20;
+  color: #cfd2d9; backdrop-filter: blur(4px); opacity: 0;
+  transition: opacity .18s ease; pointer-events: none; }
+/* Hover-only (round 9, r9l-hours). It used to sit at 34% on every cover
+   and then JUMP upward on hover to clear the Play pill — both problems were
+   reported: a badge touching the card edge, and the "~xxx" stats being pushed
+   up, which looked weird. Parking it in the hover lane and fading it in means
+   it never moves at all, and the resting wall is pure artwork. */
+.hltb-chip { bottom: 54px; }
+.poster:hover .hltb-chip { opacity: .92; }
+.mini-poster:hover .hltb-chip { opacity: 0; }   /* the hover caption takes the bottom */
+
+/* Controller-support badge: a quiet gamepad (or crossed keyboard for keyboard-
+   only) bottom-right of a card. Shape-distinct per state so it reads without
+   relying on colour. Whisper-quiet, brightens on hover/focus like .src-badge. */
+.ctrl-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #0b0d12a8;
+  border: 1px solid #ffffff20;
+  backdrop-filter: blur(4px);
+  opacity: .34;
+  transform: scale(.92);
+  transition: opacity .18s ease, transform .18s ease;
+  pointer-events: auto;
+}
+.ctrl-badge svg { width: 13px; height: 13px; display: block; }
+.poster:hover .ctrl-badge,
+.mini-poster:hover .ctrl-badge,
+.wide-card:hover .ctrl-badge,
+.ctrl-badge:hover { opacity: .92; transform: scale(1); }
+.ctrl-full svg { color: #5bdc8b; }
+.ctrl-partial svg { color: #f2c14e; }
+.ctrl-none { background: #3a0d0dc0; border-color: #ff5b5b40; }
+.ctrl-none svg { color: #ff7a7a; }
+.ctrl-unknown svg { color: #8b909c; }
+.ctrl-half, .ctrl-unk {
+  position: absolute;
+  right: -4px;
+  top: -5px;
+  width: 13px;
+  height: 13px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #15110a;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.ctrl-half { background: #f2c14e; }
+.ctrl-unk { background: #8b909c; }
+
+/* Achievement count (round 10) — the FOURTH and last cover lane,
+   and the only badge here that is there at REST rather than on hover: it is
+   the one thing of the four surfaces that puts something permanent on the
+   artwork, and it was asked for anyway.
+   It shares the TOP-LEFT lane with the store badge because that is the only
+   lane with room at every poster size — the heart owns the top-right (38px),
+   the controller badge the bottom-right, and the bottom-left is the hover lane
+   the time-to-beat chip moved into in round 9. `left: 34px` clears the 22px
+   store badge; the widest it can ever read is "100/100", and at the SMALL
+   cover size (140px) that string has 60px between the badge and the heart —
+   which is why the type and the padding are a notch under the time-to-beat
+   chip's. Measured at all three sizes by
+   `test_the_achievement_count_clears_its_neighbours_at_every_cover_size`;
+   the first attempt (.66rem / 6px padding) overhung the heart by 0.5px, i.e.
+   under the overlap net's 2px threshold and invisible to it. */
+.ach-chip {
+  position: absolute;
+  top: 7px;
+  left: 33px;
+  z-index: 3;
+  padding: 2px 5px;
+  border-radius: 6px;
+  font-size: .63rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+  background: #0b0d12a8;
+  border: 1px solid #ffffff20;
+  color: #cfd2d9;
+  backdrop-filter: blur(4px);
+  opacity: .5;
+  transition: opacity .18s ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.poster:hover .ach-chip { opacity: .95; }
+/* finished: a lighter ink, no second glow — one token per effect (rule 4) */
+.ach-chip.done { color: #e9e1ff; border-color: #ffffff38; }
+
+/* (The multi-store chips that sat above the hover Play button — `.provider-chips` /
+   `.provider-chip` — are gone: round 16 took the second store off the cover
+   entirely and nothing builds either class any more. The fact lives on the
+   game's own page.) */
+
+.warn-chip { position: static; }
+.poster .warn-chip {
+  position: absolute;
+  /* UNDER the favourite heart, not behind it: both sat at top:8/right:8 with
+     the heart on top, so "match needs review" was invisible in the grid.
+     8 (the heart's top) + 32 (its height, round 16) + 6 clearance = 46 → 40. */
+  top: 40px;
+  right: 8px;
+  z-index: 2;
+  box-shadow: 0 2px 8px #0008;
+}
+
+.poster-play {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 2;
+  transform: translateX(-50%) translateY(4px);
+  padding: 8px 24px;
+  /* Dark glass with a hairline, not a saturated purple slab (round 15,
+     `r14-card-chrome` = A). The request: not a big purple button. It is
+     hover-only and it sits ON the artwork, so it has to be the quietest thing
+     that is still unmistakably a button — the art is the content, the control
+     is the frame. Install gets the same treatment: same shape, same lane, and
+     two different fills on one pill family is how a card ends up shouting. */
+  border: 1px solid #ffffff2e;
+  border-radius: 999px;
+  background: #000000b8;
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 14px #0009;
+  opacity: 0;
+  transition: opacity .15s, transform .15s, background .12s;
+}
+.poster:hover .poster-play { opacity: 1; transform: translateX(-50%) translateY(0); }
+.poster-play:hover { background: #000000d8; border-color: var(--accent-hover); }
+/* On an owned-but-not-installed poster the Play button is meaningless, but the
+   Install button (which also carries .poster-play for shared styling) must stay —
+   so hide only the non-install Play. It then hover-reveals like Play (no separate
+   opacity rule needed; the old `.poster.missing .poster-install{opacity:1}` was a
+   dead no-op behind this display:none and is removed). */
+.poster.missing .poster-play:not(.poster-install) { display: none; }
+
+/* When the grid has no cards (empty wishlist / filtered-to-nothing library) it
+   must NOT keep its flex:1 — otherwise it eats the whole column and strands the
+   "#empty" message at the very bottom of the viewport. Collapse it and let #empty
+   take the space and centre. */
+#grid:empty { flex: none; }
+
+#empty {
+  padding: 60px 40px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 1.05rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+/* the no-results line quotes the search, and a pasted URL is one long word */
+#empty .empty-why { max-width: 100%; overflow-wrap: anywhere; }
+/* Back to top — closes a wall more than two screens long (library.js
+   `decideToTop` decides; `[hidden]` hides). Centred under a wall that spans
+   --page-pad to --page-pad, and its bottom margin rides the bottom-edge stack
+   so the now-playing dock or a bar never parks on it. No lift on hover. */
+.to-top {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 calc(32px + var(--float-dock) + var(--float-bar));
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--text-dim);
+}
+.to-top:hover { color: var(--text); }
+#empty::before {
+  content: "";
+  width: 66px;
+  height: 66px;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 78% 0%, var(--accent-soft), transparent 58%),
+    linear-gradient(160deg, #23252e, #16171d);
+  box-shadow: var(--shadow-2), inset 0 1px 0 #ffffff14;
+}
+
+/* ---------- "Clean covers" — nothing permanent on the artwork -----------
+   ONE rule on the root, not one switch per badge. The standing taste rule is
+   that anything permanent sitting on a cover needs a reason to be there at
+   rest (the achievement count had one, and after seeing it the request was to
+   remove it) — this is the switch for when the answer is "no reason good enough".
+
+   Root-scoped so every card surface obeys it from a single place: the library
+   wall, Home's shelves, the mini posters, the wide cards. A new card type gets
+   the behaviour free.
+
+   HOVER controls are deliberately NOT hidden. Play, the favourite heart and the
+   select tick are how you use a card; they appear because you pointed at it and
+   they are gone the moment you don't. "Clean" is about what sits on the art
+   when you are just looking at your library.
+   Guarded by tests/test_clean_covers.py — a new *-badge/*-chip class rendered
+   onto a cover must either be listed here or exempted with its reason. */
+html[data-clean-covers="on"] .src-badge,
+html[data-clean-covers="on"] .hltb-chip,
+html[data-clean-covers="on"] .ctrl-badge,
+html[data-clean-covers="on"] .warn-chip,
+html[data-clean-covers="on"] .free-badge,
+html[data-clean-covers="on"] .deal-badge,
+html[data-clean-covers="on"] .owned-chip { display: none !important; }
+
+/* The favourite heart is the awkward one, and the screenshot caught it when
+   the counts did not: `.poster-fav` RESTS at opacity .82, so it is a permanent
+   mark on every cover, not a hover control — "nothing on the artwork" was
+   leaving 294 hearts on the artwork and making its own label a lie.
+   It is not hidden outright, because unlike a badge it is how you favourite a
+   game from the wall. Under clean covers it becomes hover-only: nothing at
+   rest, everything when you point at a card. A filled heart is information too,
+   so `.on` follows the same rule rather than being an exception. */
+html[data-clean-covers="on"] .poster-fav,
+html[data-clean-covers="on"] .poster-fav.on { opacity: 0; }
+html[data-clean-covers="on"] .poster:hover .poster-fav,
+html[data-clean-covers="on"] .poster-fav:focus-visible { opacity: 1; }
+
+/* The tag ring is the third shape this switch has had to cover, after a badge
+   (`display: none`) and a control (`opacity: 0`, back on hover). It is neither:
+   it is a colour ON the card's own edge, so "take it off the artwork" means
+   putting the default hairline back rather than hiding an element — hiding
+   `box-shadow` would take the card's depth with it.
+   `.tagged` is 0,2,0 and these are 0,3,1, so they win without !important, and
+   the hover pair is spelled out because `.poster.tagged:hover` (0,3,0) beats a
+   single unqualified override. */
+html[data-clean-covers="on"] .poster.tagged {
+  box-shadow: 0 0 0 1px var(--line), var(--card-glow-rest), var(--shadow-1);
+}
+html[data-clean-covers="on"] .poster.tagged:hover {
+  box-shadow: 0 0 0 1px var(--line-strong), var(--card-glow);
+}

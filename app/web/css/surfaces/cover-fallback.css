@@ -1,0 +1,68 @@
+/* A drawn cover for a game with no artwork (js/cover-fallback.js, round 7).
+   CENTRED, not bottom-left: the old corner title sat under the wishlist tier
+   chip and got cut in half. The gradient is inline (one hue per title) so the
+   wall doesn't come out five identical grey rectangles. */
+.poster-art.placeholder.cover-fallback, .mini-poster .ph.cover-fallback,
+.wl-card .placeholder.cover-fallback, .bl-fallback.cover-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  /* clear of the chip zones: source badge top-left, actions top-right,
+     price/tier bottom-left, demo bottom-right */
+  padding: 42px 12px;
+  text-align: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+.cover-fallback .cf-kicker,
+.cover-fallback .cf-note {
+  font-size: 9.5px;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: #ffffff;
+  line-height: 1;
+  opacity: .5;
+}
+/* the title has to win: the kicker and the "no cover yet" line are both wider
+   than a short name, so they'd read as the headline at equal weight */
+.cover-fallback .cf-note { opacity: .32; font-size: 9px; }
+.cover-fallback .cf-kicker:empty { display: none; }
+.cover-fallback .cf-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.2;
+  color: #fff;
+  text-shadow: 0 2px 12px #0009;
+  /* a long name wraps to at most four lines, then ellipsises */
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* the small (140px) shelf card gets proportionally smaller type */
+.mini-poster .ph.cover-fallback { padding: 34px 10px; }
+.mini-poster .ph.cover-fallback .cf-title { font-size: 13.5px; -webkit-line-clamp: 3; }
+#grid.size-s .cover-fallback { padding: 32px 10px; }
+#grid.size-s .cover-fallback .cf-title { font-size: 13px; -webkit-line-clamp: 3; }
+#grid.size-l .cover-fallback .cf-title { font-size: 17px; }
+/* The Backlog wall runs one tile from 180px down to 40px on the same screen,
+   so a fixed size per surface cannot work here: the type comes off the same
+   px the grid track was handed. The 42px padding above is a full-size cover's
+   chip clearance, which on a 58px tile leaves no room for the name at all. */
+.bl-fallback.cover-fallback { padding: 8px 5px; gap: 3px; }
+.bl-fallback .cf-title {
+  font-size: clamp(7px, calc(var(--bl-tile-w, 76px) * .13), 17px);
+  -webkit-line-clamp: 3;
+}
+/* "no cover yet" is a caption for one card. Repeated across a wall of 234 at
+   9px it is noise, and on a 40px tile it is a grey smudge. */
+.bl-fallback .cf-note { display: none; }
+
+/* a notice's leading icon when it has no artwork (round 9: the notices used
+   Windows emoji, which the app has banned everywhere else) */
+.app-toast-ic { display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; flex: none; border-radius: 9px;
+  background: var(--surface-2); color: var(--accent-hover); }

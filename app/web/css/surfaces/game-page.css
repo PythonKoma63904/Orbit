@@ -1,0 +1,400 @@
+/* ---------- game page ---------- */
+
+.game-page { min-height: 100%; position: relative; }
+
+.hero {
+  position: fixed;
+  top: 0;
+  left: var(--sidebar-w);
+  right: 0;
+  height: 100vh;
+  background-size: cover;
+  background-position: center top;
+  /* R1: decorative fixed layers must not eat the wheel over the side margins —
+     otherwise Chromium routes the scroll to the (overflow:hidden) root. */
+  pointer-events: none;
+}
+.hero-fallback {
+  background:
+    radial-gradient(110% 80% at 75% -10%, #3b3357, transparent 65%),
+    linear-gradient(160deg, #262936, var(--bg));
+}
+.hero-shade {
+  position: fixed;
+  top: 0;
+  left: var(--sidebar-w);
+  right: 0;
+  height: 100vh;
+  pointer-events: none;
+  background:
+    /* colour bleed from the game's own art, top + behind the title */
+    radial-gradient(85% 55% at 50% 4%, var(--art-wash), transparent 56%),
+    /* readable top band → art shows mid → strong fade to solid for panels */
+    linear-gradient(180deg,
+      rgba(13, 14, 18, .66) 0%,
+      rgba(13, 14, 18, .34) 18%,
+      rgba(13, 14, 18, .42) 42%,
+      rgba(13, 14, 18, .78) 63%,
+      rgba(13, 14, 18, .94) 79%,
+      var(--bg) 95%),
+    linear-gradient(90deg, rgba(13, 14, 18, .35), transparent 38%);
+}
+
+.game-content {
+  position: relative;
+  z-index: 1;
+  padding: 18px 34px 48px;
+  /* NO max-width (F7). It was capped at 1180px, then 1500px "to
+     use the screen" — which in a 4K window parked the page in the middle with
+     2,300px of dead margin. Only PROSE keeps a measure (`.summary` is 72ch);
+     the page, the gallery and the panels use the window they are given. */
+  margin: 0 auto;
+  width: 100%;
+  /* This is the container the two-column breakpoint below asks. The old
+     breakpoint was `@media (max-width: 1000px)` — the WINDOW — but the rail
+     takes 230–420px of it, so at a 1024px window the gallery column was 408px
+     (208px with the rail dragged out) under a 432px-tall stage (V2-16).
+     `inline-size` only: it contains the width, never the height, and nothing
+     inside is `position: fixed` (the lightbox and the modals are siblings). */
+  container: game / inline-size;
+}
+/* P8: controller chip — visual state at a glance (incl. keyboard-only = none) */
+.ctrl-chip { display: inline-flex; align-items: center; gap: 5px; }
+.ctrl-chip svg { width: 14px; height: 14px; }
+.ctrl-chip.ctrl-full { color: #4ec77f; }
+.ctrl-chip.ctrl-partial { color: #e0a23f; }
+.ctrl-chip.ctrl-none { color: #e0653f; }
+.ctrl-chip.ctrl-unknown { color: var(--text-dim); }
+
+.game-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6vh;
+}
+.game-top-actions { display: flex; gap: 10px; }
+
+/* labelled back pill (replaces the bare floating arrow that was reported) */
+.back-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px 8px 12px;
+  border-radius: 999px;
+  border: 1px solid #ffffff2e;
+  background: rgba(0, 0, 0, .42);
+  backdrop-filter: blur(8px);
+  color: #e9eaf0;          /* fixed: sits on dark glass over art in every theme */
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, transform .15s;
+}
+.back-pill:hover { background: rgba(0, 0, 0, .66); transform: translateX(-2px); }
+/* the ⋯ menu button floats on the hero with the same dark glass treatment */
+.game-top .icon-btn {
+  background: rgba(0, 0, 0, .42);
+  border: 1px solid #ffffff2e;
+  backdrop-filter: blur(8px);
+  color: #e9eaf0;          /* fixed: dark glass over art in every theme */
+  opacity: 1;
+}
+.game-top .icon-btn:hover { background: rgba(0, 0, 0, .66); }
+
+.play-big {
+  padding: 12px 44px;
+  font-size: 1.06rem;
+  font-weight: 700;
+  border-radius: 9px;
+  box-shadow: 0 6px 24px var(--accent-glow);
+}
+
+.game-head { text-align: center; margin-bottom: 5vh; position: relative; }
+.game-cta { margin-top: 22px; }
+/* the source badge sits inline, centred, just above the title here */
+.game-head .src-badge {
+  /* `relative`, NOT `static` (round 17). The library's badge is absolutely
+     positioned on a cover; here it sits inline above the title, and `static`
+     was how that was undone. But `[data-tip]` needs a positioned host — a
+     `::after` on a static element cannot be lifted, so the badge carried
+     `z-index: 3` that did nothing and its "From Steam" tooltip painted UNDER
+     the Steam chip and the rating stars beside it — a screenshot showed the
+     word cut to "From".
+     The utility-position rule from the other side: that rule says a utility
+     setting `position` must sit above the components; this is a COMPONENT
+     setting `position` and quietly disabling the utility. `relative` with no
+     offsets lays out identically to `static`. */
+  position: relative;
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto 12px;
+  opacity: .85;
+  transform: none;
+}
+.game-head .src-badge svg { width: 17px; height: 17px; }
+.game-head h1 {
+  font-size: 2.9rem;
+  font-weight: 700;
+  letter-spacing: .5px;
+  color: #fff;             /* always on the hero art — theme-independent */
+  text-shadow: 0 2px 16px #000d;
+  margin-bottom: 16px;
+}
+.game-logo {
+  max-width: 440px;
+  max-height: 185px;
+  filter: drop-shadow(0 6px 18px #000d);
+  margin-bottom: 16px;
+}
+.game-sub {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* everything in the game-page hero header sits on dark glass over art, so its
+   text is FIXED light in every theme (the light preset's near-black --text
+   made these unreadable — the art behind them never turns light). */
+.game-sub .chip { background: #00000070; backdrop-filter: blur(6px); color: #cbd5e1; }
+.stars { color: #f3c545; letter-spacing: 2px; text-shadow: 0 1px 6px #000; }
+.game-sub select {
+  padding: 4px 10px;
+  border: 1px solid #ffffff2e;
+  border-radius: 999px;
+  background: #00000070;
+  backdrop-filter: blur(6px);
+  color: #e9eaf0;
+  font-size: .85rem;
+  cursor: pointer;
+}
+/* The option list is drawn by WINDOWS, and this rule was forcing it white on a
+   black app — it was reported as a bad-looking, Windows-XP-style dropdown
+   (round 14, on Sort by AND on both game-page selects).
+   `html { color-scheme: dark }` has been declared since round 10, so
+   the platform draws a dark list on its own the moment nobody overrides it.
+   The native-surfaces rule's other half: if it looks like Windows drew it,
+   Windows did — and here we were handing Windows the paint. */
+.game-sub select option { color: var(--text); background: var(--panel-solid); }
+.game-head .completion-seg button {
+  color: #cbd5e1; background: #ffffff12; border-color: #ffffff2e;
+}
+.game-head .completion-seg button:hover { color: #fff; }
+.game-head .tag-add { color: #cbd5e1; background: #ffffff12; border-color: #ffffff40; }
+
+.my-rating { display: inline-flex; gap: 1px; }
+.my-star {
+  border: 0;
+  background: transparent;
+  padding: 0 1px;
+  color: #ffffff38;
+  font-size: 1.05rem;
+  cursor: pointer;
+  text-shadow: 0 1px 4px #000;
+  transition: color .12s, transform .12s;
+}
+.my-star:hover { transform: scale(1.2); }
+.my-star.set { color: var(--accent-hover); }
+
+.edit-menu { position: relative; }
+.edit-menu #edit-btn { opacity: .4; }
+.edit-menu #edit-btn:hover { opacity: 1; }
+#edit-dropdown {
+  position: absolute;
+  right: 0;
+  top: 44px;
+  min-width: 218px;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-solid);
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  padding: 6px;
+  box-shadow: var(--shadow-2);   /* a dropdown (F4) — made of light on oled */
+  z-index: 6;
+}
+#edit-dropdown button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: .92rem;
+}
+#edit-dropdown button:hover { background: #ffffff12; }
+#edit-dropdown .icon { opacity: .8; flex: 0 0 auto; }
+#edit-dropdown .danger { color: #ff8a8a; }
+.menu-sep { height: 1px; background: var(--line); margin: 5px 6px; }
+
+/* ===== game page main: media gallery (left) + quick-facts rail (right) ===== */
+.game-main {
+  /* The gallery column's width, for the stage's height below: the content box
+     less the 300px rail and the 18px gap. */
+  --gal-w: calc(100cqw - 318px);
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 18px;
+  margin-bottom: 16px;
+  align-items: start;
+}
+/* One column when the GALLERY would be narrower than ~560px — i.e. when the
+   page's own content box is under 880px (560 + the rail + the gap). Asked of
+   the page, not the window, so it follows the rail the user drags (180–420px)
+   and tiled/snapped windows: 1100px with the rail at 230 is a
+   802px box, 1280px with the rail at 420 is 792px, and both were two columns
+   with a ~480px stage. The stage and the rail keep their proportions; only
+   where the rail sits changes. */
+@container game (width < 880px) {
+  .game-main { --gal-w: 100cqw; grid-template-columns: 1fr; }
+}
+
+/* feedback round: everything except the rail lives in the LEFT column, so
+   the page has no dead space under the gallery while the rail runs long */
+.game-left { min-width: 0; display: flex; flex-direction: column; }
+.game-left .panel { margin-left: 0; margin-right: 0; }
+/* the similar shelf reads smaller + never scrolls vertically */
+/* compact fixed-size cards; the card AND its art match the 122px column,
+   or the wider default .poster width bleeds over the next card
+   (feedback: the strip rendered as clipped slices) */
+.sim-strip { grid-auto-columns: 122px; grid-template-rows: 176px;
+  overflow-y: hidden; }
+.sim-strip .poster { width: 122px; height: 176px; }
+.sim-strip .poster-art { width: 122px; height: 176px; }
+
+.game-gallery { min-width: 0; }
+.gallery-feature {
+  position: relative;
+  width: 100%;
+  height: 432px;                 /* explicit height */
+  /* …and it GROWS with the page past the width it was designed at. Uncapped, a
+     432px stage under a 3,224px gallery is a 7.5 : 1 slit; 1114px × 432px
+     (2.58 : 1) is the proportion the page has always had at its old 1500px
+     cap, so beyond that width the stage keeps that proportion instead of
+     stretching. At or under 1114px of gallery nothing changes — the `max()`
+     returns the 432px above. A px LENGTH either way (container units resolve
+     before layout; nothing is sized from content). Older engines that lack
+     container units drop this line and keep 432px. */
+  height: max(432px, calc(var(--gal-w) * .387));
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0c0e13;
+  box-shadow: 0 0 0 1px var(--line), var(--shadow-2);
+}
+.feature-img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+/* the trailer lands OVER the poster, invisible until it plays (trailer.js) */
+.feature-video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+  display: block; object-fit: contain; background: #000; }
+/* asked to play, not playing yet: the button breathes instead of a dead frame */
+.feature-poster.loading .feature-playbtn { pointer-events: none;
+  animation: nr-pulse 1.2s ease-in-out infinite; }
+/* nothing could play: one honest way out on the poster, legible on ANY
+   thumbnail (a pale one swallowed the plain ghost button) */
+.feature-none, .feature-poster > .ghost { padding: 10px 16px; border-radius: 10px;
+  background: #000c; border: 1px solid #ffffff38; color: #fff; font-size: .9rem; }
+.feature-poster > .ghost:hover { background: #000e; border-color: #ffffff66; }
+.feature-poster {
+  position: relative;
+  width: 100%; height: 100%;
+  background-size: cover; background-position: center;
+  display: grid; place-items: center; cursor: pointer;
+}
+.feature-poster::after { content: ""; position: absolute; inset: 0; background: #0007; }
+.feature-playbtn {
+  position: relative; z-index: 1;
+  width: 76px; height: 76px; border-radius: 50%;
+  border: 0; color: #fff; background: var(--accent);
+  box-shadow: 0 8px 30px var(--accent-glow);
+  display: grid; place-items: center; cursor: pointer;
+  transition: transform .15s;
+}
+.feature-poster:hover .feature-playbtn { transform: scale(1.08); }
+.gallery-film {
+  display: grid; grid-auto-flow: column;
+  grid-auto-columns: 116px; grid-template-rows: 66px;  /* explicit */
+  gap: 9px; overflow-x: auto; margin-top: 9px; padding-bottom: 8px;
+}
+.film-thumb {
+  position: relative; padding: 0;
+  border: 2px solid transparent; border-radius: 7px; overflow: hidden;
+  cursor: pointer; background: #0c0e13; opacity: .6;
+  transition: opacity .15s, border-color .15s;
+}
+.film-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.film-thumb:hover { opacity: 1; }
+.film-thumb.active { opacity: 1; border-color: var(--accent); }
+.film-play {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: #fff; background: #0006;
+}
+.gallery-empty {
+  height: 432px; display: grid; place-content: center; justify-items: center;
+  gap: 8px; text-align: center; color: var(--text-faint);
+  border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
+}
+.gallery-empty .icon { color: var(--text-dim); }
+.gallery-empty p { color: var(--text-dim); }
+
+/* right rail */
+.game-rail { display: flex; flex-direction: column; gap: 14px; }
+.rail-card {
+  background: var(--panel);
+  backdrop-filter: blur(16px) saturate(1.1);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-2);
+}
+.rail-card h3 {
+  font-size: .72rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 1.4px; color: var(--text-dim); margin-bottom: 12px;
+}
+.rail-stat { margin-bottom: 12px; }
+.rail-stat:last-child { margin-bottom: 0; }
+.rail-stat b { display: block; font-size: 1.3rem; font-weight: 600; }
+.rail-stat.big b { font-size: 1.7rem; }
+.rail-stat.sm b { font-size: 1rem; }
+.rail-stat span {
+  color: var(--text-faint); font-size: .72rem;
+  text-transform: uppercase; letter-spacing: 1.1px;
+}
+.rail-empty { color: var(--text-dim); font-size: .95rem; margin-bottom: 10px; }
+.rail-why { color: var(--text-faint); font-size: .82rem; line-height: 1.45; margin-bottom: 12px; }
+.facts { display: flex; flex-direction: column; gap: 9px; }
+.fact-row { display: flex; justify-content: space-between; gap: 12px; font-size: .88rem; }
+.fact-row span { color: var(--text-faint); flex: 0 0 auto; }
+.fact-row b { font-weight: 500; text-align: right; }
+
+/* live Steam extras card (players / reviews / metacritic) */
+.live-stat { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.live-stat .icon { color: var(--accent); flex: 0 0 auto; }
+.live-stat b { font-size: 1.3rem; font-weight: 600; }
+.live-stat span { color: var(--text-faint); font-size: .78rem; }
+.live-stat .metascore {
+  background: #6c3; color: #04250a; border-radius: 6px;
+  padding: 1px 9px; font-size: 1.05rem; font-weight: 700;
+}
+.live-review { margin-bottom: 4px; }
+.live-review-head { font-size: .9rem; margin-bottom: 6px; }
+.live-review-head b { color: #6ee7a0; }
+.review-bar { height: 6px; border-radius: 4px; background: #ffffff14; overflow: hidden; }
+.review-bar span { display: block; height: 100%; background: linear-gradient(90deg, #5ad17f, #6ee7a0); }
+.review-count { color: var(--text-faint); font-size: .75rem; }
+
+/* R1: every stacked game-page section gets the same breathing room (was only
+   some — achievements / notes / save backups looked glued together). */
+.about-panel, .dlc-section, .ach-section, .notes-panel, .save-bk-panel,
+.journal-panel, .cap-section, .activity-panel { margin-bottom: 18px; }
+.about-panel .summary { margin: 0; }
+.dlc-strip { grid-template-rows: 210px; }  /* reuse .home-strip scroller */
+/* Steam DLC art is a 460x215 header: a tile of its own shape, not a poster
+   crop of its middle third. Explicit px tracks. */
+.dlc-strip.wide { grid-template-rows: 140px; grid-auto-columns: 300px; }
+.mini-poster.dlc-card.wide,
+.mini-poster.dlc-card.wide img,
+.mini-poster.dlc-card.wide .ph { width: 300px; height: 140px; }

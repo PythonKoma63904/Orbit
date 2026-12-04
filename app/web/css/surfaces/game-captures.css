@@ -1,0 +1,34 @@
+/* wave 5: game-page depth */
+.sim-card { cursor: pointer; }
+.sim-card .sim-name { position: absolute; left: 8px; right: 8px; bottom: 8px;
+  z-index: 2; font-size: .8rem; font-weight: 600; color: #fff;
+  text-shadow: 0 1px 6px #000; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.cap-cell { position: relative; }
+.cap-cell video { width: 100%; height: 100%; object-fit: cover;
+  border-radius: 10px; background: #000; }
+/* quiet dark chip — accent tint made it unreadable on busy art (S2) */
+.cap-setart { position: absolute; left: 8px; bottom: 8px; z-index: 3;
+  border: 1px solid #ffffff2e; border-radius: 99px; padding: 5px 12px;
+  cursor: pointer; font-size: 11px; font-weight: 700;
+  background: #000c; color: #fff; backdrop-filter: blur(3px);
+  opacity: 0; transition: opacity .15s; }
+.cap-cell:hover .cap-setart, .cap-cell:focus-within .cap-setart { opacity: 1; }
+/* when it was taken — top-right, out of the Actions chip's way */
+.cap-when { position: absolute; right: 8px; top: 8px; z-index: 3;
+  padding: 3px 8px; border-radius: 7px; background: #0b0d12b8;
+  border: 1px solid #ffffff1f; color: #cfd2d9; backdrop-filter: blur(3px);
+  font: 700 10.5px var(--font-ui); pointer-events: none; }
+.pcgw-blurb { font-size: .85rem; color: var(--text-dim); margin: 0 0 10px; }
+.pcgw-chips { display: flex; flex-direction: column; gap: 8px; }
+.upd-item { border: 1px solid var(--line); border-radius: 10px;
+  margin-bottom: 8px; overflow: hidden; }
+.upd-item .upd-head { display: flex; width: 100%; align-items: baseline;
+  gap: 12px; padding: 11px 14px; background: var(--surface-2); border: 0;
+  color: var(--text); cursor: pointer; text-align: left; font: inherit; }
+.upd-item .upd-head b { flex: 1; font-size: .92rem; }
+.upd-item .upd-head time { font-size: .76rem; color: var(--text-faint);
+  flex: none; }
+.upd-item .upd-body { padding: 10px 14px 12px; }
+.upd-item .upd-body p { margin: 0 0 10px; font-size: .88rem;
+  color: var(--text-dim); line-height: 1.55; }

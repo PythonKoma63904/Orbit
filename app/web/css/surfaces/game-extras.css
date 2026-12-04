@@ -1,0 +1,67 @@
+/* --- Wave 2 / 2b: launch options + play actions --- */
+/* `.wp-btn` ("Set as wallpaper", wallpaper.css) wears the same secondary look */
+.play-action, .wp-btn { height: 46px; padding: 0 16px; border-radius: 12px; cursor: pointer;
+  font-size: 14px; color: var(--text, #fff); background: var(--surface-2, #ffffff14);
+  border: 1px solid var(--line-strong); transition: background .12s; }
+.play-action:hover, .wp-btn:hover { background: var(--surface-3, #ffffff26); }
+/* launch-options editors: one card per action/sidekick (S15 — the old
+   single cramped row with a tiny folder icon-button was unusable) */
+.lo-card { display: grid; gap: 8px; margin-bottom: 10px; padding: 12px;
+  background: var(--bg-inset); border: 1px solid var(--line);
+  border-radius: 10px; }
+.lo-line { display: flex; gap: 8px; align-items: center; }
+.lo-line input { flex: 1; min-width: 0; box-sizing: border-box; }
+.lo-line .ghost { flex: none; }
+
+/* --- Wave 2 / 2c: how long to beat --- */
+.hltb-row { display: flex; justify-content: space-between; padding: 4px 0;
+  font-size: 13px; color: var(--text-dim, #cbd5e1); }
+.hltb-row b { color: var(--accent-hover, #fff); }
+
+/* --- Wave 3 / 3b: save-game backups --- */
+.sb-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.sb-list li { display: flex; justify-content: space-between; align-items: center;
+  gap: 10px; padding: 7px 10px; border-radius: 8px; font-size: 13px;
+  background: var(--surface-2, #ffffff0d); margin-bottom: 6px; }
+.sb-list .sb-restore { font-size: 12px; padding: 4px 10px; border-radius: 7px;
+  cursor: pointer; color: var(--text, #fff); background: var(--surface-3, #ffffff1a);
+  border: 1px solid var(--line-strong); }
+.save-bk-panel code { font-size: 12px; color: var(--accent-hover, #cbd5e1);
+  word-break: break-all; }
+
+/* --- Wave 3 / 3c: first-run welcome wizard --- */
+.welcome { min-height: 100vh; display: flex; align-items: center;
+  justify-content: center; padding: 40px; background: var(--bg-grad, #0d0e14); }
+.welcome-card { width: 100%; max-width: 520px; padding: 36px 40px;
+  border-radius: 18px; background: var(--surface-1, #16181f);
+  box-shadow: var(--shadow-3, 0 30px 90px #000c);
+  border: 1px solid var(--line); }
+.welcome-card .ob-brand { font-family: var(--font-display, inherit); font-size: 34px;
+  font-weight: 700; color: var(--accent, #8b5cf6); margin-bottom: 12px; }
+.welcome-card h1 { font-size: 26px; margin: 0 0 10px; }
+.welcome-card p { color: var(--text-dim, #cbd5e1); line-height: 1.55; }
+.welcome-card label { display: block; margin: 12px 0 4px; font-size: 13px; }
+.welcome-card label input { width: 100%; box-sizing: border-box; }
+.welcome-card .row { margin-top: 22px; gap: 10px; }
+.welcome-card .ob-link { color: var(--accent-hover, #a78bfa); cursor: pointer;
+  text-decoration: underline; }
+
+/* ---------- "Use it" — where a chosen background applies -----------------
+   (knobs-artwork): a picture wanted on the Home card is not necessarily
+   the one wanted behind the game's own title. The segment is
+   shown for BACKGROUNDS only; a cover is the same picture wherever it appears,
+   so asking there would be a question with one answer.
+   Explicit px on the segment, and it wraps rather than scrolling — the modal
+   is narrow and three labels in English are wider than three icons. */
+.art-where { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 14px; }
+.art-where .aw-lbl { font-size: .82rem; color: var(--text-faint);
+  letter-spacing: .04em; text-transform: uppercase; }
+.art-where .aw-seg { display: flex; gap: 3px; padding: 3px;
+  background: var(--bg-inset); border: 1px solid var(--line);
+  border-radius: 9px; flex-wrap: wrap; }
+.art-where .aw-opt { font: inherit; font-size: .84rem; cursor: pointer;
+  color: var(--text-dim); background: none; border: 0; border-radius: 6px;
+  padding: 5px 11px; white-space: nowrap; transition: background .14s, color .14s; }
+.art-where .aw-opt:hover { color: var(--text); background: var(--surface-2); }
+.art-where .aw-opt.active { background: var(--accent); color: #fff; }

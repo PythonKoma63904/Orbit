@@ -1,0 +1,154 @@
+/* ---------- lightbox & modal ---------- */
+
+#lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-lightbox);   /* the ladder: tokens-and-base.css */
+  background: #000000d9;
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+}
+#lightbox img {
+  max-width: calc(92 * var(--zvw, 1vw));
+  max-height: calc(92 * var(--zvh, 1vh));
+  border-radius: 8px;
+  box-shadow: var(--shadow-3);   /* made of light on oled, soft on light (rule 5) */
+}
+
+#match-modal, .overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);   /* above the page's own floating chrome — Z1 */
+  background: #000000b8;
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal {
+  width: 480px;
+  max-height: calc(80 * var(--zvh, 1vh));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--panel-solid);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 22px;
+  box-shadow: var(--shadow-3);
+}
+.modal h2 { font-size: 1.05rem; }
+.modal input {
+  padding: 9px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg-inset);
+  color: var(--text);
+}
+.modal input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: .88rem;
+}
+.modal .row { display: flex; gap: 12px; align-items: center; }
+/* The "first button in a modal row is the primary" shortcut, for the hand-built
+   modals (Add game, Edit art…). It must NOT reach .dlg-row: dialogs.js states
+   the kind explicitly, and this selector (0-3-1) silently outranked
+   `.dlg-row button.danger` (0-2-1) — so every "Delete for ever" confirm in the
+   app painted the friendly accent purple instead of red (round 7). */
+.modal .row:not(.dlg-row) button:first-child {
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 18px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.modal .row:not(.dlg-row) button:first-child:hover { background: var(--accent-hover); }
+.row-inline { display: flex; gap: 8px; }
+.row-inline input { flex: 1; }
+.modal textarea {
+  padding: 9px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg-inset);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.modal textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* art chooser: explicit pixel tiles */
+.modal.art-modal { width: 660px; }
+.art-grid {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  padding: 4px;
+  overflow-y: auto;
+  max-height: calc(60 * var(--zvh, 1vh));
+}
+.art-grid.kind-cover {
+  grid-template-columns: repeat(auto-fill, 110px);
+  grid-auto-rows: 165px;
+}
+.art-grid.kind-background {
+  grid-template-columns: repeat(auto-fill, 196px);
+  grid-auto-rows: 110px;
+}
+.art-grid button {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--panel-solid);
+  cursor: pointer;
+}
+.art-grid button:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.art-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#edit-dropdown .danger { color: #e2655f; }
+#edit-dropdown .danger:hover { background: #e2655f22; }
+#match-results {
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#match-results li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 7px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+#match-results li:hover { background: #ffffff12; }
+#match-results img, #match-results .noart {
+  width: 45px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 5px;
+  background: #ffffff10;
+  flex-shrink: 0;
+}
+#match-results i { color: var(--text-dim); font-style: normal; margin-left: 6px; }

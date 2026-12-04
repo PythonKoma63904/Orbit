@@ -1,0 +1,49 @@
+/* ---- game journal ("where was I?") ------------------------------------- */
+.journal-panel .jr-hint { font-size: .8rem; font-weight: 400;
+  color: var(--text-faint); margin-left: 10px; }
+.jr-composer { background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 11px; padding: 12px; margin-bottom: 14px; }
+.jr-chips { display: flex; gap: 8px; margin-bottom: 8px; }
+.jr-chip { font-size: 12px; padding: 4px 12px; border-radius: 99px; cursor: pointer;
+  background: transparent; color: var(--text-dim); border: 1px solid var(--line-strong);
+  transition: background .12s, color .12s, border-color .12s; }
+.jr-chip:hover { color: var(--text); }
+.jr-chip.on { background: var(--accent-soft); color: var(--accent-hover);
+  border-color: var(--accent); }
+.jr-composer textarea { width: 100%; box-sizing: border-box;
+  background: var(--surface-1); border: 1px solid var(--line);
+  border-radius: 9px; padding: 9px 11px; color: var(--text);
+  font: 14px Inter, system-ui, sans-serif;
+  resize: vertical; outline: none; min-height: 64px; display: block; }
+.jr-composer #jr-save { margin-top: 6px; font-size: 13px; padding: 7px 14px;
+  border-radius: 9px; cursor: pointer; }
+.jr-entries { display: flex; flex-direction: column; gap: 12px; }
+.jr-entry { border-left: 2px solid var(--accent); padding: 2px 0 2px 14px; }
+.jr-when { font-size: 11.5px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--accent-hover);
+  display: flex; align-items: center; gap: 8px; }
+/* the delete ✕ is PINNED to the right edge so it never moves with the
+   label's width — spam-deleting several notes needs zero mouse travel */
+.jr-when .jr-del { margin-left: auto; }
+.jr-del { border: 0; background: none; color: var(--text-faint); cursor: pointer;
+  padding: 2px; border-radius: 5px; opacity: 0; transition: opacity .12s; }
+.jr-entry:hover .jr-del { opacity: 1; }
+.jr-del:hover { color: #ff8a8a; }
+.jr-body { color: var(--text); font-size: 14px; margin-top: 3px;
+  white-space: pre-wrap; word-break: break-word; }
+/* the "where you left off" resurfacing line under the Play button — on the
+   hero art in every theme, so fixed light like its neighbours */
+.jr-ribbon { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px;
+  max-width: 640px; padding: 8px 16px; border-radius: 999px; font-size: .85rem;
+  background: #00000070; border: 1px solid #ffffff2e; backdrop-filter: blur(6px);
+  color: #dfe3ea; text-align: left; }
+.jr-ribbon b { color: var(--accent-hover); }
+
+/* ---- your-captures gallery (explicit px tracks) -------------------------- */
+.cap-grid { display: grid; grid-template-columns: repeat(auto-fill, 232px);
+  grid-auto-rows: 130px; gap: 10px; justify-content: start; }
+.cap-grid img { width: 232px; height: 130px; object-fit: cover;
+  border-radius: 8px; cursor: zoom-in; box-shadow: 0 0 0 1px var(--line);
+  transition: box-shadow .12s, filter .12s; }
+.cap-grid img:hover { box-shadow: 0 0 0 1px var(--line-strong); filter: brightness(1.1); }
+.cap-section #cap-more { margin-top: 12px; }

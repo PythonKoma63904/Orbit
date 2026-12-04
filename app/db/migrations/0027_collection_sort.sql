@@ -1,0 +1,20 @@
+-- 0027: each hand-made collection remembers its own order
+-- (`idea-per-collection-sort`, approved 2026-08-18).
+--
+-- One nullable TEXT column, no default and no NOT NULL: SQLite's
+-- `ALTER TABLE … ADD COLUMN` of a nullable column only rewrites the schema
+-- header, so this is instant on a real library and every existing row keeps
+-- reading as "no choice made yet" rather than being silently re-ordered.
+--
+-- NULL is a real value here and means exactly that: the collection has never
+-- been sorted by hand, so the page uses its default (title) — which is the
+-- order `games_in_user_collection` already returns. A default of 'title' in
+-- the column would look identical today and lie the moment the default moves.
+--
+-- The strings this column may hold are `collections_repo.COLLECTION_SORTS`,
+-- validated at the route; the same list is offered by
+-- `app/web/js/collection-derive.js` and the two are pinned together by
+-- tests/test_collection_sort.py. An unknown value that reaches the column
+-- anyway (a hand-edited database) falls back to the default rather than
+-- throwing — `sortCollectionGames` treats it the way `sortPile` does.
+ALTER TABLE user_collections ADD COLUMN sort TEXT;

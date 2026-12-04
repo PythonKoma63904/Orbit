@@ -1,0 +1,73 @@
+/* ---- fit whole cards (round 9, r8t-row-fade) ----------------------------
+   strip-nav.js measures each shelf and publishes --fit-w / --fit-h: the card
+   size that makes a whole number of cards fill the shelf exactly. Cards
+   stretch to their track so nothing is ever sliced at either end. Explicit px
+   throughout (no aspect-ratio) — the height is computed from the
+   width in JS and handed over as a pixel value. */
+.home-strip.fitted { grid-auto-columns: var(--fit-w); grid-template-rows: var(--fit-h);
+  /* A FULL shelf keeps its cards at the size the user chose and spends the
+     leftover width on the gaps instead — a stretching track would override
+     the user's chosen cover size. Dividing the
+     slack into the cards made `.wide-card` 395px at 1920 and 485px at 1280
+     against a 320px design, i.e. the narrower the window the bigger the card
+     (round 23). Falls back to the designed gap when JS hasn't published one. */
+  column-gap: var(--fit-gap, 14px); }
+.home-strip.fitted > * { width: 100%; height: 100%; }
+.home-strip.fitted > * > img,
+.home-strip.fitted > * > .ph { width: 100%; height: 100%; }
+.sim-strip.fitted .poster,
+.sim-strip.fitted .poster-art { width: 100%; height: 100%; }
+/* the deal card pins its art to a literal 300x140; stretch it with the track */
+.home-strip.fitted .deal-art { width: 100%; }
+.home-strip.fitted .deal-shade { width: 100%; }
+
+/* The wall absorbs its own slack (round 9, r8t-wall-left "centered").
+   Fixed tracks + `justify-content: start` left 37px on the left and 100px on
+   the right: the whole remainder dumped at one end.
+
+   The slack goes into the GAPS, not the tracks. Stretching the tracks was
+   tried first and is wrong twice over — it pushed covers to 206px when the
+   setting asked for 180 (the S/M/L setting is the user's choice, not ours to
+   override), and the row height is a fixed px token, so the art came out
+   squashed. Widening the gaps keeps the cover size the user picked, keeps the left edge pinned to
+   --page-pad where round 7 put it, and still ends the last column flush. */
+#grid { justify-content: space-between; }
+
+/* The rail hides its scrollbar (no second bar inside a dialog), so it needs
+   another way to say "there is more below" — the same edge fade the card
+   shelves use. Purely decorative; it sits over the last few pixels only. */
+.cl-two { position: relative; }
+.cl-two::after { content: ""; position: absolute; left: 0; bottom: 0;
+  width: 200px; /* the rail's column: changelog-window.css `.cl-two` */ height: 46px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--bg-inset)); }
+
+/* Quiet install button (round 9, r9l-install). Every not-installed cover
+   carried the same big accent-purple circle, so a wall of them read as a field
+   of purple dots rather than artwork — "40+ repeated purple dots". Same place,
+   same size, glass instead of paint; it still lights up accent on hover so the
+   thing you're pointing at is unmistakable. */
+.poster-install {
+  background: #0b0d12c4;
+  border: 1px solid #ffffff2e;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 20px #0009;
+}
+.poster-install:hover { background: var(--accent); border-color: transparent; }
+
+/* Bigger couch trailer (round 9, r9l-trailer). It filled about half the
+   screen with the game's details painted over the middle of the picture. */
+.fs-dp-hero { min-height: 72vh; }
+.fs-dp-shade { background:
+    linear-gradient(90deg, #000d 0%, #0009 42%, #0004 72%, transparent 100%),
+    linear-gradient(0deg, #000e 0%, #000a 16%, transparent 46%); }
+
+/* the search box's tip hangs off this wrapper, not the <input> — ::after does
+   not render on a replaced element, so a data-tip on the field shows nothing
+   (round 9, caught by the red check of the tooltip guard) */
+.search-wrap { display: contents; }
+/* min-width matters: with `flex: 1` and no floor, a busier toolbar shrinks the
+   field to its min-content and the search box collapses to a circle (round 9,
+   caught the moment the bar was rebuilt). */
+.search-wrap[data-tip] { display: block; position: relative;
+  flex: 1 1 260px; min-width: 200px; max-width: 460px; }
+.search-wrap > #search { width: 100%; }

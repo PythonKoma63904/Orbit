@@ -1,0 +1,172 @@
+/* ---------- unified settings (left sub-nav tabs) ---------- */
+.settings.settings-page { max-width: 940px; }
+.settings-layout { display: flex; gap: 24px; align-items: flex-start; }
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 188px;
+  flex: none;
+  position: sticky;
+  top: 18px;
+}
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--text-dim);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.settings-tab:hover { background: #ffffff0d; color: var(--text); }
+.settings-tab.active {
+  background: var(--accent-soft);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.settings-panel { flex: 1; min-width: 0; }
+.settings-panel .panel:first-child { margin-top: 0; }
+
+/* live fetch queue (Settings → Fetch queue) */
+.fq-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.fq-chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--panel-solid); color: var(--text-dim);
+  font-weight: 600; font-size: .85rem; cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
+.fq-chip:hover { color: var(--text); border-color: var(--line-strong); }
+.fq-chip.on { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+.fq-chip-n { font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #ffffff14; color: inherit; min-width: 20px; text-align: center; }
+.fq-chip.on .fq-chip-n { background: #ffffff26; }
+.fq-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; max-height: 520px; overflow-y: auto; padding-right: 2px; }
+/* flex:0 0 auto is REQUIRED — without it the rows are flex items in a column with
+   a max-height and shrink to slivers (overflow:hidden then clips them to empty
+   grey lines). They must keep their natural height and let the list scroll. */
+.fq-row { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-solid);
+  overflow: hidden; transition: border-color .15s, background .15s; }
+.fq-row:hover { border-color: var(--line-strong); }
+.fq-row.fq-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft), 0 6px 22px -12px var(--accent-glow);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, var(--panel-solid)), var(--panel-solid) 60%); }
+.fq-row.fq-error { background: linear-gradient(90deg, #ff5d7d12, var(--panel-solid) 55%); }
+.fq-head { width: 100%; display: flex; align-items: center; gap: 13px; padding: 10px 14px; background: none; border: 0; color: var(--text); cursor: pointer; text-align: left; }
+.fq-head:hover { background: #ffffff06; }
+.fq-thumb { width: 34px; height: 51px; border-radius: 6px; object-fit: cover; background: var(--surface-2); flex: none; box-shadow: 0 0 0 1px var(--line); }
+.fq-thumb.fq-ph { background: linear-gradient(135deg, #2a2d3a, #1b1d27); }
+.fq-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.fq-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: .94rem; }
+.fq-sub { font-size: .78rem; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fq-sub.fq-err { color: #ff9fb0; }
+.fq-badge { font-size: .72rem; font-weight: 700; padding: 4px 11px; border-radius: 99px; letter-spacing: .02em; white-space: nowrap; flex: none; }
+.fq-b-active { background: var(--accent-soft); color: var(--accent-hover); }
+.fq-b-queued { background: #ffffff12; color: var(--text-dim); }
+.fq-b-done { background: #4caf5022; color: #8bd46a; }
+.fq-b-error { background: #ff5d7d22; color: #ff8da3; }
+/* indeterminate progress bar on the active row (reduce-motion safe via the global switch) */
+.fq-bar { height: 3px; background: var(--accent-soft); overflow: hidden; }
+.fq-bar i { display: block; height: 100%; width: 34%; border-radius: 3px; background: var(--accent-hover); animation: fq-indet 1.15s ease-in-out infinite; }
+@keyframes fq-indet { 0% { margin-left: -34%; } 100% { margin-left: 100%; } }
+.fq-detail { padding: 2px 14px 12px 61px; font-size: .82rem; color: var(--text-dim); display: flex; flex-direction: column; gap: 6px; line-height: 1.7; }
+.fq-detail b { color: var(--text); font-weight: 700; }
+.fq-detail em { font-style: normal; color: var(--accent-hover); }
+.fq-detail code { font-family: ui-monospace, "Cascadia Code", monospace; font-size: .76rem;
+  background: #ffffff10; padding: 1px 6px; border-radius: 4px; color: var(--text); }
+.fq-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 42px 20px; text-align: center; color: var(--text-dim); }
+.fq-empty svg { color: var(--text-faint); }
+.fq-empty p { margin: 0; }
+/* "Couldn't match" (benched) section — reuses .fq-row/.fq-thumb, adds a row layout
+   (the queue rows get theirs from the inner .fq-head button) plus inline actions. */
+.fqb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.fqb-head h2 { white-space: nowrap; }
+.fqb-row { display: flex; align-items: center; gap: 13px; padding: 10px 14px; }
+.fqb-actions { display: flex; align-items: center; gap: 14px; flex: none; }
+.fqb-actions .ghost { padding: 6px 14px; }
+/* the primary way out of the "couldn't match" list (r7-match-list) */
+.fqb-fix { padding: 6px 14px; border-radius: 8px; background: var(--accent);
+  color: #fff; font-weight: 600; font-size: 13px; text-decoration: none;
+  white-space: nowrap; }
+.fqb-fix:hover { background: var(--accent-hover); }
+.ext-link, .int-link { color: #cf9fff; text-decoration: none; border-bottom: 1px solid #cf9fff55; }
+.ext-link:hover, .int-link:hover { border-bottom-color: #cf9fff; color: #ddbcff; }
+.conn-bar { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.conn-bar .hint { flex: 1; margin: 0; }
+
+/* auto-sync outcome line (import count, or the honest error) */
+.conn-flash {
+  margin: 0 0 14px;
+  padding: 9px 13px;
+  border-radius: 9px;
+  font-size: 13px;
+  background: #1b2a22;
+  color: #7fe0a6;
+  border: 1px solid #2a5840;
+}
+.conn-flash.warn {
+  background: #3a2a18;
+  color: #f0b56a;
+  border-color: #6a4a22;
+}
+
+/* a value Settings refused — said under the field, never as "Saved" */
+.settings-panel input[aria-invalid="true"] { border-color: var(--warn); }
+.settings-panel .field-error { margin: 4px 0 8px; font-size: 13px; color: var(--warn); }
+
+/* accent colour picker (Appearance tab) */
+.accent-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.accent-dot {
+  width: 28px; height: 28px; padding: 0;
+  border-radius: 999px; border: 2px solid transparent; cursor: pointer;
+  transition: transform .1s;
+}
+.accent-dot:hover { transform: scale(1.12); }
+.accent-dot.active { border-color: #fff; box-shadow: 0 0 0 2px var(--bg); }
+.accent-custom {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  padding: 6px 12px 6px 8px; border-radius: 9px; font: inherit;
+  border: 1px solid var(--line-strong); background: var(--surface-2);
+  color: var(--text);
+}
+.accent-custom:hover { background: var(--surface-3); }
+.accent-custom .ac-chip { width: 18px; height: 18px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff33; }
+/* orbit's own colour picker (dialogs.js appColor) — no native OS dialog */
+.dlg-color { display: grid; gap: 12px; }
+.dc-preview { height: 54px; border-radius: 10px; display: grid;
+  place-items: center; font: 600 13px var(--font-ui); color: #0b0b0e;
+  text-shadow: 0 1px 0 #ffffff55; box-shadow: inset 0 0 0 1px #00000033; }
+.dc-row { display: grid; grid-template-columns: 92px 1fr; align-items: center;
+  gap: 12px; font-size: .86rem; color: var(--text-dim); }
+.dc-row input[type=range] { width: 100%; accent-color: var(--accent); }
+.dc-row .dc-hue { background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff,
+  #00f, #f0f, #f00); border-radius: 99px; height: 10px; -webkit-appearance: none;
+  appearance: none; }
+.dc-row .dc-hue::-webkit-slider-thumb { -webkit-appearance: none; width: 16px;
+  height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 4px #0009, inset 0 0 0 1px #00000033; cursor: pointer; }
+.dc-hex { text-transform: lowercase; font-variant-numeric: tabular-nums; }
+
+/* add-game title autocomplete */
+.ag-suggest {
+  list-style: none;
+  margin: -8px 0 6px;
+  padding: 4px;
+  max-height: 230px;
+  overflow-y: auto;
+  background: var(--bg-inset);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ag-suggest li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ag-suggest li:hover { background: var(--accent-soft); }
+.ag-suggest img, .ag-suggest .noart {
+  width: 32px; height: 44px; flex: none;
+  object-fit: cover; border-radius: 4px; background: #ffffff12;
+}
+.ag-suggest i { margin-left: auto; color: var(--text-dim); font-style: normal; font-size: .82rem; }

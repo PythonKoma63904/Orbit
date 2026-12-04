@@ -1,0 +1,38 @@
+/* ---------- wishlist ---------- */
+
+.view-title { font-size: 1.25rem; }
+.spacer { flex: 1; }
+/* #wl-add is a primary button: the treatment is shell.css's (#scan, #save,
+   .play-big, #wl-add) and icons.css no longer overrides it (F5) */
+
+.owned-chip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  background: #1e3b22d9;
+  border-color: #4caf5066;
+  color: #9fdca4;
+}
+.wl-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.wl-card:hover .wl-actions { opacity: 1; }
+.wl-actions button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #ffffff2e;
+  border-radius: 7px;
+  background: #000000a8;
+  color: var(--text);
+  cursor: pointer;
+}
+.wl-actions button:hover { background: #000000d8; }
+.wl-actions .wl-remove:hover { color: #e2655f; }

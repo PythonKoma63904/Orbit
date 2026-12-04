@@ -1,0 +1,1 @@
+ALTER TABLE games ADD COLUMN user_rating INTEGER;

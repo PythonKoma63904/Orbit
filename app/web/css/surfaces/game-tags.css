@@ -1,0 +1,33 @@
+/* --- Wave 1 / 1a: tags --- */
+.game-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  margin-top: 10px; }
+/* in the game hero every other row (rating chips, Play, the status pills) is
+   centred — this one wasn't, so the lone "+ tag" chip sat stranded at the far
+   left of the artwork (round 7) */
+.game-head .game-tags { justify-content: center; }
+.tag-chip { display: inline-flex; align-items: center; gap: 4px;
+  height: 24px; padding: 0 8px; border-radius: 12px; font-size: 12px;
+  color: #fff; background: color-mix(in srgb, var(--tag) 80%, #000 0%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tag) 60%, transparent); }
+.tag-chip .tag-x { border: 0; background: none; color: #fff; cursor: pointer;
+  font-size: 14px; line-height: 1; opacity: .8; }
+.tag-chip .tag-x:hover { opacity: 1; }
+.tag-add-wrap { position: relative; }
+.tag-add { height: 24px; padding: 0 10px; border-radius: 12px; cursor: pointer;
+  font-size: 12px; color: var(--text-dim, #cbd5e1);
+  background: var(--surface-2, #ffffff14);
+  border: 1px dashed var(--line-strong); }
+.tag-pop { position: absolute; top: 28px; left: 0; z-index: 40; width: 240px;
+  padding: 8px; border-radius: 10px; background: var(--surface-1, #1b1d28);
+  box-shadow: var(--shadow-2, 0 12px 40px #000a); }
+.tag-pop .tag-input { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+.tag-options { list-style: none; margin: 0; padding: 0; max-height: 220px;
+  overflow: auto; }
+.tag-options .tag-opt { display: flex; align-items: center; gap: 6px;
+  width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; cursor: pointer;
+  background: none; color: var(--text, #e5e7eb); text-align: left; font-size: 13px; }
+.tag-options .tag-opt[style*="--tag"]::before { content: ""; width: 10px;
+  height: 10px; border-radius: 50%; background: var(--tag); flex: 0 0 auto; }
+.tag-options .tag-opt:hover { background: var(--surface-2, #ffffff14); }
+.nav-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  margin-right: 8px; flex: 0 0 auto; }

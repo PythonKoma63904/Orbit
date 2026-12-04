@@ -1,0 +1,59 @@
+/* "below your €X" chip on a Home price-drop card */
+.deal-below { position: absolute; top: 10px; right: 10px; z-index: 2;
+  font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+  background: var(--accent); color: #fff; box-shadow: 0 2px 8px #0007; }
+
+/* wishlist card: current cheapest price + the alert bell */
+.wl-price { position: absolute; left: 8px; bottom: 8px; z-index: 3;
+  font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 8px;
+  background: #000c; color: #cdd2dc;
+  /* one line, capped: "−40% €7.19 · GamesPlanet US" used to wrap and slide
+     under the ▶ Demo pill that shares this row (full text in the tooltip).
+     Round 7: that 90px was reserved on EVERY card, so a card with nothing
+     beside it clipped its own price — "−15% €41.99" read "−15% €41…", a wrong
+     number, on several priced cards. Only reserve the room when
+     something is actually sharing the row. */
+  max-width: calc(100% - 16px); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+/* `--wl-side-reserve` is set by wishlist.js from the pill's MEASURED width
+   (the grid rule's habit applied to a chip: compute in JS, hand CSS a px). The
+   90px literal that used to be here left the price 90px when it needed 93 and
+   ellipsised the number itself. The fallback keeps a card sane if the demo
+   fetch is slow. */
+.wl-card:has(.wl-demo) .wl-price {
+  max-width: calc(100% - var(--wl-side-reserve, 90px)); }
+.wl-price.on-sale { color: #8bd46a; }
+.wl-bell.on { color: var(--accent-hover); }
+
+/* wishlist card overlay zones (feedback round: NOTHING overlaps):
+   source badge top-left · owned chip under it · actions top-right ·
+   price bottom-left (raised) · tier chip bottom-left · demo/GP bottom-right */
+/* the hover "Open" CTA moves to the card's centre on wishlist cards — its
+   default bottom-centre spot sat ON the price/tier chips (S6) */
+.wl-card .poster-play { bottom: auto; top: 50%;
+  transform: translate(-50%, -50%) translateY(4px); }
+.wl-card:hover .poster-play { transform: translate(-50%, -50%); }
+.wl-tier { position: absolute; left: 8px; bottom: 8px; z-index: 3;
+  border: 0; border-radius: 99px; padding: 4px 11px; cursor: pointer;
+  font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  background: var(--accent); color: #fff; box-shadow: 0 2px 8px #0007;
+  transition: filter .15s; }
+.wl-tier:hover { filter: brightness(1.15); }
+.wl-tier.someday { background: #000c; color: var(--text-dim); }
+.wl-card .owned-chip { top: 38px; left: 8px; }
+.wl-card .wl-price { bottom: 36px; }
+.wl-card .wl-gp { bottom: 64px; }
+.wl-card .wl-demo { bottom: 36px; }
+
+/* Game page: quiet best-price chip on DLC cards (S11) */
+.dlc-price { position: absolute; top: 8px; left: 8px; z-index: 2;
+  font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+  background: #000c; color: #cdd2dc; }
+.dlc-price.cut { color: #7ee2a0; }
+
+/* DLC-deals tab: which owned game a deal belongs to. Sits clear of the
+   -NN% badge (top-left) AND the + wishlist button (top-right, 30px + gap). */
+.dlc-own { position: absolute; top: 12px; right: 46px; z-index: 2;
+  font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+  background: #000c; color: #cdd2dc; max-width: 52%; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }

@@ -1,0 +1,111 @@
+/* --- Wave 1 / 1b: filter panel + chips --- */
+.filter-wrap { position: relative; display: inline-flex; }
+/* The panel is a column: its header and its search box are PINNED and only the
+   option list scrolls. When the whole panel was one scroller (round 9 first
+   cut) the search box you had just typed into scrolled out of sight. */
+/* `hidden` hides the panel and everything in it through the ONE global rule in
+   tokens-and-base.css. This file used to spell `[hidden]` out for
+   the panel and for its children — and for a long time only for the children,
+   so the closed panel painted an empty 288px box under the Filter button on the
+   main screen (round 13). Don't write it again; guarded app-wide by
+   `test_hidden_really_hides_on_every_route`. */
+.filter-panel { position: absolute; top: 40px; right: 0; z-index: 50; width: 288px;
+  max-height: 60vh; display: flex; flex-direction: column; overflow: hidden;
+  padding: 12px 14px; border-radius: 12px;
+  background: var(--surface-1, #1b1d28); box-shadow: var(--shadow-2, 0 16px 50px #000b);
+  border: 1px solid var(--line-strong); }
+/* When the toolbar wraps, this panel would hang back behind the sidebar; the
+   correction is measured at open time in library.js (`keepPanelOnScreen`),
+   because the wrap point is emergent and no media query can name it reliably.
+   Guarded by `test_the_filter_panel_never_hides_under_the_sidebar`. */
+/* Round 9 (F113): a header, a search box for the panel's own options, and a
+   count beside every option. */
+.filt-head { display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin: -2px 0 8px; font-size: 13px; }
+.filt-find { display: flex; align-items: center; gap: 6px; margin-bottom: 12px;
+  padding: 0 8px; height: 30px; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--line); }
+.filt-find svg { flex: 0 0 auto; color: var(--text-dim); }
+.filt-find input { flex: 1 1 auto; min-width: 0; border: 0; background: none;
+  color: var(--text); font: 13px var(--font-ui); outline: none; }
+.filt-find:focus-within { border-color: var(--accent); }
+.filt-none { margin: 4px 0 10px; font-size: 12px; color: var(--text-dim); }
+/* the scrolling half — the option list, bled to the panel's edge so its
+   scrollbar doesn't eat into the labels */
+.filt-body { flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  margin-inline: -14px; padding-inline: 14px; }
+.filt-cnt { margin-left: auto; font: 500 11px var(--font-ui);
+  color: var(--text-dim); font-variant-numeric: tabular-nums; }
+/* An option that would leave the wall empty stays visible and countable —
+   dimmed, not hidden, so the panel keeps describing the whole library. */
+.filt-opt.zero { opacity: .45; }
+.filt-opt .filt-name { overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.filt-group { margin-bottom: 12px; }
+/* genre/style can have many terms — give it its own scroll so other facets stay reachable */
+.filt-genres { max-height: 200px; overflow-y: auto; padding-right: 4px; }
+.filt-group h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--text-dim, #9aa3b2); }
+.filt-opt { display: flex; align-items: center; gap: 8px; padding: 3px 0;
+  font-size: 13px; color: var(--text, #e5e7eb); cursor: pointer; }
+.filt-opt input { accent-color: var(--accent, #8b5cf6); }
+.filt-actions { display: flex; gap: 8px; justify-content: space-between;
+  padding-top: 8px; border-top: 1px solid var(--line); }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 8px var(--page-pad); }
+.filter-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px;
+  padding: 0 6px 0 10px; border-radius: 13px; font-size: 12px;
+  color: var(--text, #e5e7eb); background: var(--accent-soft, #8b5cf62e);
+  box-shadow: inset 0 0 0 1px var(--accent-glow, #8b5cf666); }
+.filter-chip .chip-x { border: 0; background: none; color: inherit; cursor: pointer;
+  font-size: 15px; line-height: 1; opacity: .8; }
+.filter-chip .chip-x:hover { opacity: 1; }
+.chip-clear { font-size: 12px; color: var(--text-dim, #9aa3b2);
+  background: none; border: 0; cursor: pointer; text-decoration: underline; }
+/* "Showing 42 of 250 · clear filters" — pushed to the right of the chips */
+.filter-count { margin-left: auto; font-size: 12px; color: var(--text-dim);
+  display: inline-flex; align-items: center; gap: 4px; }
+.filter-count b { color: var(--text); font-weight: 700; }
+
+/* --- Wave 1 / 1c: completion / backlog --- */
+.completion-seg { display: inline-flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.completion-seg button { font-size: 12px; padding: 5px 11px; border-radius: 8px;
+  cursor: pointer; color: var(--text-dim, #cbd5e1);
+  background: var(--surface-2, #ffffff10);
+  border: 1px solid var(--line-strong); transition: background .12s, color .12s; }
+.completion-seg button:hover { color: var(--text, #fff); }
+.completion-seg button.on { background: var(--accent, #8b5cf6); color: #fff;
+  border-color: transparent; }
+
+/* --- Wave 1 / 1d: favorites --- */
+.fav-btn { display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 46px; border-radius: 12px; cursor: pointer;
+  background: var(--surface-2, #ffffff12); color: var(--text-dim, #cbd5e1);
+  border: 1px solid var(--line-strong); transition: color .12s, background .12s; }
+.fav-btn:hover { color: #ff7a93; }
+.fav-btn.on { color: #ff5d7d; border-color: #ff5d7d55; background: #ff5d7d1a; }
+/* Always visible + a big, stable hit target so the tilting card can't steal the
+   click (was a tiny hover-only button -> fidgety). */
+/* 32, not 38 — the heart icon was reported too big (round-15 check). It shares
+   the top-right corner with the needs-review chip below it, so the chip's `top`
+   moves with it. */
+.poster-fav { position: absolute; top: 8px; right: 8px; z-index: 6;
+  width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  background: #000000a6; opacity: .82; backdrop-filter: blur(3px);
+  transition: color .12s, background .12s, transform .12s, opacity .12s; }
+.poster:hover .poster-fav { opacity: 1; }
+.poster-fav:hover { color: #ff7a93; background: #000c; transform: scale(1.12); }
+.poster-fav.on { opacity: 1; color: #ff5d7d; }
+
+/* --- Wave 1 / 1e: notes + manual collections --- */
+.game-notes { width: 100%; box-sizing: border-box; min-height: 110px;
+  resize: vertical; padding: 12px 14px; border-radius: 10px; font: inherit;
+  line-height: 1.5; color: var(--text, #e5e7eb);
+  background: var(--surface-2, #ffffff0d); border: 1px solid var(--line-strong); }
+.coll-pick { list-style: none; margin: 0 0 12px; padding: 0; max-height: 260px;
+  overflow: auto; }
+.coll-pick li { padding: 3px 0; }
+.coll-pick label { display: flex; align-items: center; gap: 8px; font-size: 14px;
+  cursor: pointer; }
+.coll-pick input { accent-color: var(--accent, #8b5cf6); }

@@ -1,0 +1,1 @@
+ALTER TABLE games ADD COLUMN franchises TEXT NOT NULL DEFAULT '[]';

@@ -1,0 +1,85 @@
+/* --- Wave 4 / 4a: theme presets (override :root tokens; midnight = default) --- */
+html[data-theme="oled"] {
+  --bg: #000; --bg-panel: #050506; --bg-inset: #000; --panel-solid: #0b0b0e;
+  --surface-1: #0c0c10;
+  --bg-grad: linear-gradient(180deg, #000 0%, #000 100%);
+  /* A shadow you can actually SEE on black (round 8, r8-oled-depth → C).
+     The default tokens are pure black, so on a pure-black page they change
+     nothing at all — measured 0 of 255 in all four directions around every
+     card, menu and modal in the app. Black can't cast a shadow on black, so
+     these cast a cool grey-blue pool instead: the same shape and offsets, lit
+     rather than dark. Only this theme needs it — `contrast` is also pure black
+     but separates with its hard 45%/75% white lines by design, and softening
+     that would work against it.
+     Round 9 (r9g-shadow → "Quiet"): the first cut was far too strong, and
+     because it is LIGHT rather than dark it added to the hover halo instead of
+     sitting under it — a hovered cover painted this pool AND the purple glow at
+     once, which is what tinted the title text underneath. Quiet enough now that
+     the two can coexist; the hover rule also no longer stacks --shadow-3.
+     "You'd only notice it if you looked for it." */
+  --shadow-1: 0 6px 18px -12px rgba(150, 150, 190, .34);
+  --shadow-2: 0 9px 26px -14px rgba(150, 150, 190, .36);
+  --shadow-3: 0 14px 40px -18px rgba(150, 150, 190, .38);
+  --shadow-up: 0 -9px 26px -14px rgba(150, 150, 190, .36);
+}
+html[data-theme="nebula"] {
+  --bg: #0f0a1e; --bg-panel: #150f28; --bg-inset: #0a0716; --panel-solid: #1b1433;
+  --surface-1: #1c1536;
+  --accent: #b07bff; --accent-default: #b07bff; --accent-hover: #c79bff;
+  --accent-glow: rgba(176, 123, 255, .5); --accent-soft: rgba(176, 123, 255, .18);
+  --bg-grad:
+    radial-gradient(125% 80% at 82% -12%, #2a1a4d 0%, transparent 58%),
+    radial-gradient(110% 75% at -5% 2%, #1f1340 0%, transparent 52%),
+    linear-gradient(180deg, #120c24 0%, #0c0818 100%);
+}
+html[data-theme="light"] {
+  --scroll-thumb: rgba(0, 0, 0, .26);
+  /* round 9: the light theme was called a "flashbang". The page is a shade
+     calmer now; panels and cards stay white so they still lift off it. */
+  --bg: #e9ebf0; --bg-panel: #fbfbfd; --bg-inset: #dfe2e8;
+  --panel: rgba(255, 255, 255, .72); --panel-solid: #fff;
+  --line: rgba(0, 0, 0, .10); --line-strong: rgba(0, 0, 0, .18);
+  --surface-1: #fff; --surface-2: rgba(0, 0, 0, .045); --surface-3: rgba(0, 0, 0, .09);
+  --text: #1a1c22; --text-dim: #5a5e68; --text-faint: #8b8f99;
+  --topbar-bg: rgba(255, 255, 255, .8);
+  --shadow-1: 0 1px 2px #0000001a, 0 2px 8px #00000010;
+  --shadow-2: 0 6px 24px #00000018, 0 2px 6px #00000012;
+  --shadow-3: 0 24px 64px #00000022, 0 8px 24px #00000016;
+  --shadow-up: 0 -6px 24px #00000018, 0 -2px 6px #00000012;
+  --hairline: linear-gradient(180deg, #00000014, #00000005 42%, #00000002);
+  --bg-grad:
+    radial-gradient(125% 80% at 82% -12%, #e4e7ee 0%, transparent 58%),
+    radial-gradient(110% 75% at -5% 2%, #e7e4f4 0%, transparent 52%),
+    linear-gradient(180deg, #edeef3 0%, #e2e5eb 100%);
+}
+/* Light-mode fixes for surfaces that are ART in every theme. The Home hero's
+   bottom fade blends into the (now white) page, which washed out the white
+   headline — keep the blend but re-anchor the text zone with a stronger dark
+   left scrim. Couch mode is a 10-foot cinema shell: its shelves/overlays all
+   assume a dark canvas, so its background never follows a light theme. */
+html[data-theme="light"] .home-hero-shade {
+  background:
+    radial-gradient(72% 85% at 12% 118%, var(--art-wash), transparent 60%),
+    linear-gradient(90deg, rgba(15, 16, 21, .94) 0%, rgba(15, 16, 21, .72) 46%, transparent 78%),
+    linear-gradient(0deg, var(--bg) 1%, transparent 30%),
+    linear-gradient(180deg, rgba(15, 16, 21, .5) 0%, transparent 20%);
+}
+/* The segmented control's chosen button is white text on a pale accent wash —
+   about 1.3:1 on the light preset (the Library's All Owned / Installed, the
+   Wallpaper room's filters). Dark text there, as every other light surface. */
+html[data-theme="light"] .segmented button.active { color: var(--text); }
+html[data-theme="light"] .fs2 { background: #101116; }
+/* Backlog's "Tonight's pick" is the one art hero whose copy still wore the
+   theme's near-black --text over its FIXED dark scrim — the game's name was
+   unreadable on the light preset (round 7). Every other hero already pins its
+   text light; this one now matches. */
+html[data-theme="contrast"] {
+  --scroll-thumb: rgba(255, 255, 255, .72);
+  --bg: #000; --bg-panel: #000; --bg-inset: #000; --panel-solid: #000;
+  --line: rgba(255, 255, 255, .45); --line-strong: rgba(255, 255, 255, .75);
+  --surface-1: #000; --surface-2: rgba(255, 255, 255, .14); --surface-3: rgba(255, 255, 255, .26);
+  --text: #fff; --text-dim: #e8e8e8; --text-faint: #c4c4c4;
+  --accent: #ffd400; --accent-default: #ffd400; --accent-hover: #ffe34d;
+  --accent-glow: rgba(255, 212, 0, .5); --accent-soft: rgba(255, 212, 0, .2);
+  --bg-grad: #000;
+}

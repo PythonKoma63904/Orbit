@@ -1,0 +1,92 @@
+/* --- Wave 1 / 1f: command palette + bulk-select bar + context menu --- */
+.cmdk-overlay { position: fixed; inset: 0; z-index: var(--z-palette); display: flex;
+  justify-content: center; align-items: flex-start; padding-top: 12vh;
+  background: #0008; backdrop-filter: blur(2px); }
+.cmdk-box { width: min(560px, 92vw); background: var(--surface-1, #1b1d28);
+  border: 1px solid var(--line-strong); border-radius: 14px;
+  box-shadow: var(--shadow-3); overflow: hidden; }
+.cmdk-input { width: 100%; box-sizing: border-box; border: 0; outline: 0;
+  padding: 16px 18px; font-size: 16px; color: var(--text, #fff);
+  background: transparent; border-bottom: 1px solid var(--line); }
+.cmdk-list { list-style: none; margin: 0; padding: 6px; max-height: 50vh; overflow: auto; }
+.cmdk-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+  border-radius: 9px; cursor: pointer; color: var(--text, #e5e7eb); }
+.cmdk-row.sel { background: var(--accent-soft, #8b5cf62e); }
+.cmdk-thumb { width: 24px; height: 32px; object-fit: cover; border-radius: 4px; flex: 0 0 auto; }
+.cmdk-ph { width: 24px; display: inline-flex; justify-content: center;
+  color: var(--text-dim, #9aa3b2); flex: 0 0 auto; }
+.cmdk-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-hint { font-size: 12px; color: var(--text-dim, #9aa3b2); flex: 0 0 auto; }
+
+/* bulk multi-select */
+.poster-check { position: absolute; top: 8px; left: 8px; z-index: 4; width: 22px;
+  height: 22px; border-radius: 6px; border: 2px solid #fff; background: #0006;
+  display: none; align-items: center; justify-content: center; color: #fff; }
+.selecting .poster-check { display: flex; }
+.selecting .poster-play, .selecting .poster-fav { display: none; }
+.poster.picked .poster-check { background: var(--accent, #8b5cf6); border-color: transparent; }
+/* The bulk bar and the undo bar are one box (`.bulk-bar.undo-bar`), and they sit
+   on the bottom edge with the dock and the toasts — see the ladder and the
+   bottom-edge stack in tokens-and-base.css.
+   CENTRED ON THE CONTENT AREA, not the window: `left: var(--sidebar-w); right: 0;
+   margin-inline: auto` over `width: max-content`. The old `left: 50%` +
+   `translateX(-50%)` was the shrink-to-fit trap — a box left at the centre may
+   only be as wide as the half of the window beside it, so the real library bar
+   (8 buttons, ~810px) was squeezed into 720px at 1440 and "3 selected",
+   "Favorite" and "Set status…" wrapped INSIDE their own buttons. It also
+   centred on the window, so with the rail open the bar sat 115px right of the
+   page it belongs to. `bottom` adds `--float-dock` so it rides above the
+   now-playing dock instead of covering it. `z-index` is the ladder's `--z-bar`:
+   above the page, BELOW every scrim (Z1 — it used to be 120 against the
+   dialogs' 31, which left it bright and clickable over an open confirm). */
+.bulk-bar { position: fixed; left: var(--sidebar-w); right: 0; margin-inline: auto;
+  width: max-content; max-width: calc(100% - var(--sidebar-w) - 2 * var(--float-edge));
+  bottom: calc(var(--float-edge) + var(--float-dock));
+  z-index: var(--z-bar); display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 8px; align-items: center; padding: 10px 14px;
+  border-radius: 14px; background: var(--surface-1, #1b1d28);
+  border: 1px solid var(--line-strong); box-shadow: var(--shadow-2); }
+.bulk-bar .bulk-count { font-weight: 600; margin-right: 4px; }
+.bulk-bar button { font-size: 13px; padding: 6px 12px; border-radius: 9px; cursor: pointer;
+  color: var(--text, #e5e7eb); background: var(--surface-2, #ffffff12);
+  border: 1px solid var(--line-strong); }
+.bulk-bar button.danger { color: #ff8098; }
+/* With nothing ticked, the Backlog's amnesty bar shows its verdict buttons
+   disabled (v3.38.0). Say so — an unresponsive button that looks live reads as
+   a broken app, and `.danger` above would otherwise paint a dead one red. */
+.bulk-bar button:disabled { opacity: .42; cursor: default; }
+/* the undo bar takes the same spot a moment after the bulk bar leaves */
+.undo-bar { background: #12141bf2; }
+.undo-bar .bulk-count { color: var(--text-dim); font-weight: 500; }
+.undo-bar button { display: inline-flex; align-items: center; gap: 6px;
+  font-weight: 600; color: #d9ccff; border-color: #8c6bdf66; }
+.undo-bar button:hover { background: #8c6bdf22; }
+
+/* Settings → Your library: the not-a-game review + the list manager */
+.junk-list, .lists-group { display: flex; flex-direction: column; gap: 8px; }
+.junk-row, .lists-row { display: flex; align-items: center; gap: 12px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface-2); }
+.junk-row img, .junk-noart { width: 30px; height: 45px; border-radius: 5px;
+  object-fit: cover; background: var(--panel-solid); flex: none; }
+.junk-row .junk-t { flex: 1; min-width: 0; line-height: 1.3; }
+.junk-row .junk-t span { display: block; font-size: .78rem; color: var(--text-dim); }
+.lists-group { margin-bottom: 16px; }
+.lists-group h3 { font-size: .9rem; color: var(--text-dim); font-weight: 600;
+  margin-bottom: 2px; }
+.lists-row b { flex: 1; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.lists-row .danger, .junk-row .danger { color: #ff8098; }
+
+/* right-click context menu */
+.ctx-menu { position: fixed; z-index: var(--z-popup); min-width: 190px; padding: 6px;
+  border-radius: 10px; background: var(--surface-1, #1b1d28);
+  border: 1px solid var(--line-strong); box-shadow: var(--shadow-3); }
+.ctx-menu button { display: flex; align-items: center; gap: 9px; width: 100%;
+  padding: 8px 10px; border: 0; border-radius: 7px; cursor: pointer; text-align: left;
+  font-size: 13.5px; color: var(--text, #e5e7eb); background: none; }
+.ctx-menu button:hover { background: var(--surface-2, #ffffff14); }
+.ctx-menu button.danger { color: #ff8098; }
+.ctx-menu .ctx-sep { height: 1px; margin: 5px 2px; background: var(--line); }
+.ctx-menu .ctx-sub { font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-dim, #9aa3b2); padding: 6px 10px 2px; }

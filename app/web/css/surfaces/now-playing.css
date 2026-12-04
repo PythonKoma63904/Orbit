@@ -1,0 +1,86 @@
+/* Now playing — the floating dock (design round 3, approved): a compact
+   mini-player centered above the bottom edge; the strip only carries real
+   background tasks now. */
+/* Centred on the CONTENT area (`left: var(--sidebar-w); right: 0; margin-inline:
+   auto` over `width: max-content`), which is what the layout notes have
+   always claimed: the old `left: 50%` centred on
+   the window and, as a side effect, capped the dock at half of it. It is the
+   bottom-most thing on the bottom edge; the bulk/undo bar rides above it and
+   the toasts above both (the stack is in tokens-and-base.css, `--np-dock-h` is
+   its tallest height). The ladder rung is `--z-dock`: above the page, below
+   every scrim — clicking "End session" under an open dialog was possible. */
+#np-dock { position: fixed; left: var(--sidebar-w); right: 0; margin-inline: auto;
+  width: max-content; max-width: calc(100% - var(--sidebar-w) - 2 * var(--float-edge));
+  bottom: var(--float-edge); z-index: var(--z-dock);
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 16px 10px 10px; cursor: pointer;
+  background: #12141be8; border: 1px solid var(--line-strong);
+  border-radius: 16px; backdrop-filter: blur(10px);
+  /* depth is the token (one effect per job); the green is the "playing" signal */
+  box-shadow: var(--shadow-2), 0 0 24px rgba(76, 220, 120, .18); }
+/* Dark glass in EVERY theme — the background above is a fixed `#12141be8` — so
+   the text on it cannot follow a theme's text tokens. On `light` those are
+   near-black (`--text: #1a1c22`), and the game's name read dark-on-dark: found
+   while shooting the shadow changes on the light theme (2026-10-28), unreadable
+   since the dock shipped. Re-declare the three tokens the dock reads, on the
+   dock, for that theme only; every other theme already has light text. */
+html[data-theme="light"] #np-dock {
+  --text: #ececed; --text-dim: #9a9da6; --line-strong: rgba(255, 255, 255, .16); }
+#np-dock .np-cover { width: 38px; height: 54px; object-fit: cover;
+  border-radius: 8px; }
+#np-dock .np-t { line-height: 1.25; }
+#np-dock .np-t b { display: flex; align-items: center; gap: 8px;
+  font-size: 14px; color: var(--text); }
+#np-dock .np-t span { font-size: 12px; color: var(--text-dim); }
+.np-dot { width: 8px; height: 8px; border-radius: 50%; background: #43c478;
+  box-shadow: 0 0 10px #43c478; flex: none;
+  animation: nr-pulse 1.4s ease-in-out infinite; }
+@keyframes nr-pulse { 50% { opacity: .35; transform: scale(.8); } }
+#np-dock .np-end { border: 1px solid #7ee2a044; background: transparent;
+  color: #7ee2a0; border-radius: 9px; padding: 8px 14px;
+  font: 600 12.5px Inter, system-ui; cursor: pointer; }
+#np-dock .np-end:hover { background: #43c47822; }
+#np-dock .np-x { border: 1px solid var(--line-strong); background: transparent;
+  color: var(--text-dim); border-radius: 9px; width: 32px; height: 32px;
+  font: 600 13px Inter, system-ui; cursor: pointer; }
+#np-dock .np-x:hover { color: var(--text); }
+
+/* the running-game glow (round 4: keep the border, but the corners
+   read too square — so the card gets a rounder radius and the bloom uses a
+   big blur with almost no spread, which keeps the halo round instead of a
+   boxy rounded-rect). The bright ring still breathes; the bloom breathes. */
+/* Round 9 (r9g-playing → "Soft"). The round-8 version used a 60px bloom with
+   4px of spread; once the shelf stopped clipping it, that filled the whole
+   shelf band and read as a green RECTANGLE rather than a halo round the cover
+   (what was wanted: a clean dimming glow all round, not a block of a quadrant).
+   The rim carries the signal; the halo only has to say "there's light behind
+   this". No spread at all, so it stays round instead of tracing the box. */
+.poster.running, .wide-card.running, .mini-poster.running {
+  outline: none;
+  border-radius: 18px;
+  box-shadow: 0 0 0 2px rgba(90, 235, 140, .90),
+    0 0 22px 0 rgba(76, 220, 120, .45),
+    0 0 40px -8px rgba(76, 220, 120, .22);
+  animation: run-breathe 2.8s ease-in-out infinite;
+}
+@keyframes run-breathe {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(90, 235, 140, .90),
+    0 0 22px 0 rgba(76, 220, 120, .45), 0 0 40px -8px rgba(76, 220, 120, .22); }
+  50% { box-shadow: 0 0 0 2px rgba(90, 235, 140, .76),
+    0 0 28px 0 rgba(76, 220, 120, .58), 0 0 52px -6px rgba(76, 220, 120, .30); }
+}
+/* Home-shelf covers used to carry a shrunk version of this (`run-breathe-sm`,
+   a 10px halo instead of 60px) because the shelf reserved only
+   var(--card-lift) of overflow room and sliced the big bloom off. The shelf
+   reserves --shelf-bleed now, so nothing is sliced and the special case is
+   gone: one running game, one look, wherever its cover appears
+   (round 8, r8-running-glow → B). */
+
+/* a quiet PLAYING chip on running wide cards — STATIC now (round 4);
+   steps aside on hover so it never overlaps the hover action icons */
+.wide-card.running::after { content: "PLAYING"; position: absolute;
+  top: 12px; right: 12px; z-index: 3; padding: 5px 11px; border-radius: 99px;
+  background: #071409e6; border: 1px solid #2f7a4b; color: #7ee2a0;
+  font: 700 11px Inter, system-ui; letter-spacing: .06em; }
+.wide-card.running:hover::after { opacity: 0; }
+.lo-card .lo-close { font-size: .82rem; color: var(--text-dim); gap: 6px; }

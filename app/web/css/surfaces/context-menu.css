@@ -1,0 +1,14 @@
+/* context-menu flyout (round 9): six statuses inline made the menu tall enough
+   to fill half the window, so "Set status" is a submenu now. */
+.ctx-fly { position: relative; }
+.ctx-fly-btn { width: 100%; }
+.ctx-fly-btn .icon:last-child { margin-left: auto; opacity: .6; }
+.ctx-flyout { position: absolute; left: 100%; top: -6px; margin-left: 2px;
+  display: none; }
+.ctx-fly:hover > .ctx-flyout, .ctx-fly:focus-within > .ctx-flyout { display: block; }
+/* a flyout near the right edge folds back over its parent instead of off-screen */
+.ctx-menu.near-right .ctx-flyout { left: auto; right: 100%;
+  margin-left: 0; margin-right: 2px; }
+/* …and one near the bottom opens upward, ending level with its own row
+   (context-menu.js measures it when the menu opens) */
+.ctx-fly.near-bottom > .ctx-flyout { top: auto; bottom: -6px; }

@@ -1,0 +1,53 @@
+/* ---------- library list view ---------- */
+
+#grid.as-list { display: block; padding: 14px var(--page-pad) 40px; overflow-x: auto; }
+
+#list { width: 100%; border-collapse: collapse; }
+#list th {
+  text-align: left;
+  padding: 8px 12px;
+  font-size: .72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-faint);
+  border-bottom: 1px solid var(--line-strong);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+#list th.sorted-asc::after { content: " ↑"; color: var(--accent-hover); }
+#list th.sorted-desc::after { content: " ↓"; color: var(--accent-hover); }
+#list td { padding: 7px 12px; border-bottom: 1px solid #ffffff0a; }
+#list tbody tr { cursor: pointer; }
+#list tbody tr:hover td { background: #ffffff0a; }
+#list tr.missing td { opacity: .5; }
+#list .cell-thumb img, #list .thumb-blank {
+  display: block;
+  width: 30px;
+  height: 45px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--panel-solid);
+}
+#list .cell-title { font-weight: 600; }
+#list .cell-stars { color: var(--accent-hover); letter-spacing: 1px; }
+/* Play/Install on the row you're pointing at — the list used to be the one
+   place where starting a game meant opening its page first */
+#list .cell-go { width: 96px; text-align: right; }
+#list .row-play { display: inline-flex; align-items: center; gap: 5px;
+  border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer;
+  background: var(--accent); color: #fff; font: 600 12px var(--font-ui);
+  opacity: 0; transition: opacity .14s; }
+#list tbody tr:hover .row-play,
+#list tbody tr:focus-within .row-play { opacity: 1; }
+#list .row-play:hover { background: var(--accent-hover); }
+#list .row-play:disabled { opacity: .6; cursor: default; }
+
+.view-toggle { display: flex; gap: 4px; }
+.view-toggle .ghost { padding: 8px 11px; }
+.view-toggle .active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}

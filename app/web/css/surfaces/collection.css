@@ -1,0 +1,22 @@
+/* ---------- collection page ---------- */
+
+/* The per-collection sort (0027). Its own row under the hero rather than a
+   fourth button in `.coll-editrow`: that row lives at opacity 0 until the hero
+   is hovered, which is right for "change the banner" and wrong for a control
+   you are meant to SEE — an order you cannot find is an order you cannot
+   change. Right-aligned so the eye still starts on the artwork. */
+.coll-bar {
+  display: flex; justify-content: flex-end; align-items: center;
+  padding: 0 var(--page-pad) 6px;
+}
+
+.collection #topbar { gap: 14px; }
+.collection .view-title { font-size: 1.35rem; }
+.home-row h2 .count {
+  font-size: .72rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: #ffffff10;
+  color: var(--text-faint);
+}

@@ -1,0 +1,208 @@
+/* ===== hover-hold tooltips (CSS-only) — explain every action button ===== */
+/* orbit's own tooltip. It replaces `title="…"`, which is the WINDOWS tooltip:
+   ~1s before it appears, gone after 5s, and skipped entirely if the pointer
+   moved quickly — which is exactly what "takes too long and unreliable" and
+   "the pop-up on hover looks bad and janky" were describing (round 9).
+   Two reports, one cause. Never add a `title` to a button again. */
+/* THE BUBBLE IS GONE FROM CSS (round 18). It was a `::after`, i.e. a child of
+   its own element — so any ancestor with a hidden overflow clipped it, and
+   almost every card in this app is `overflow: hidden` for its rounded corners.
+   Round 16 fixed that for the library wall and left Home, the wishlist, the
+   store, collections and the game page still cutting their labels in half —
+   "still gets cut off" came back, which is the same lesson twice in two rounds:
+   a fix applied to one of several surfaces sharing a component is not a fix.
+
+   So there is no per-surface decision to get wrong any more. `attachTipCard`
+   runs once on <body> at boot and draws EVERY `[data-tip]` through the same
+   singleton card that already could not be clipped — one tooltip, one code
+   path, nothing to clip it. The markup is untouched: every `data-tip` stays
+   exactly where it is and is read from there.
+
+   `[data-tip] { position: relative }` above stays, and stays where it is:
+   components rely on being their own containing block, and the
+   utility-position rule is about the ORDER of that declaration, not about
+   the bubble. */
+[data-tip]::after, [data-tip]::before { content: none; }
+
+/* ===== the rich hover card (js/hover-card.js) — the OTHER half of the split.
+   `[data-tip]` above is one line of plain text and stays that way; anything
+   that needs a title plus detail (the achievement card, round 13) uses this.
+   Two components, one job each, and no third — the reason is written out at
+   the top of hover-card.js and in docs/web-ui.md. */
+/* ===== orbit's own drop-down (js/select.js) — the native-surfaces rule's
+   last hole.
+   A <select>'s open LIST is drawn by Windows and ignores CSS entirely, which
+   is why styling `option` did nothing (round 15) and the Windows-XP-style
+   dropdown was reported three times. The native control stays in the DOM for
+   its value and its listeners; these draw over it. */
+.sel-wrap { position: relative; display: inline-flex; }
+.sel-native {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; pointer-events: none; appearance: none; border: 0; padding: 0;
+}
+.sel-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 11px 7px 13px; border-radius: 9px;
+  background: var(--surface-2); border: 1px solid var(--line-strong);
+  color: var(--text); font: inherit; font-size: .87rem; cursor: pointer;
+  transition: border-color .12s, background .12s;
+  /* never wider than the box it sits in: a long option shortens with "…"
+     (.sel-txt) instead of pushing out of its card — three couch-mode choices
+     did at 800px (QA r31 P12). The open list still shows every word. */
+  min-width: 0; max-width: 100%;
+}
+.sel-btn:hover { background: var(--surface-3); }
+.sel-btn[aria-expanded="true"] { border-color: var(--accent); }
+.sel-btn svg { flex: none; color: var(--text-dim); }
+.sel-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The list is a singleton on <body>: a list inside the toolbar would be cut by
+   the first ancestor with a hidden overflow, which is the mistake the cover
+   tooltips made twice. */
+.sel-pop {
+  position: fixed; z-index: var(--z-popup); max-height: 320px; overflow-y: auto;
+  padding: 5px; border-radius: 11px;
+  background: var(--panel-solid); border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-3);       /* ONE effect */
+}
+.sel-opt {
+  padding: 8px 12px; border-radius: 7px; font-size: .87rem;
+  color: var(--text-dim); cursor: pointer; white-space: nowrap;
+}
+.sel-opt:hover, .sel-opt.hl { background: var(--surface-2); color: var(--text); }
+.sel-opt.on { color: var(--text); background: var(--accent-soft); }
+
+/* The sidebar's drag handle (js/sidebar-resize.js). A 6px strip on the rail's
+   right edge, invisible until you approach it — the rail is chrome and a
+   permanent vertical line down the app would be one more thing on screen. */
+/* `#sidebar > .sb-grip`, not `.sb-grip` — motion.css carries
+   `#sidebar > * { position: relative }` for the aura, and an ID selector beats
+   a class outright whatever the file order. A plain `.sb-grip` rule left the
+   handle as a normal flex item at the BOTTOM of the rail (measured at x=15,
+   557px tall) while still dragging correctly, so nothing failed and nobody
+   could find it. motion.css loads last and wins ties; this is the same shape `#sidebar > #bell` and
+   `#sidebar > #bell-panel` already use for the same reason. */
+#sidebar > .sb-grip {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  z-index: 40;
+  cursor: ew-resize;
+  background: transparent;
+  transition: background .12s ease;
+}
+.sb-grip:hover, .sb-grip:focus-visible, body.sb-resizing .sb-grip {
+  background: var(--accent-soft);
+}
+/* While dragging: no text selection anywhere, and no pointer events in the
+   content — the cursor otherwise picks up game titles, and any iframe it
+   crosses (the Home trailer) swallows the move events and the drag stutters. */
+body.sb-resizing { cursor: ew-resize; user-select: none; }
+body.sb-resizing #view { pointer-events: none; }
+
+/* A tooltip host for anything that cannot carry one itself — a replaced
+   element (<select>, <img>, <input>) renders no ::after, and an element with
+   `overflow: hidden` clips the bubble to nothing. Wrap it, don't tag it. */
+.tip-wrap { display: inline-flex; }
+
+.hcard {
+  position: fixed;
+  z-index: var(--z-tip);             /* over panels, the topbar AND dialogs — tips live inside modals */
+  width: 260px;                      /* an explicit box, never intrinsic */
+  padding: 11px 13px;
+  border-radius: 10px;
+  /* OPAQUE. At f5 the page's own "x / y · z%" progress line read straight
+     through the card and collided with the divider (round 14). A
+     popover that sits over content it is explaining has nothing to gain from
+     translucency and everything to lose. */
+  background: #0b0d12;
+  border: 1px solid var(--line-strong);
+  /* ONE effect: the elevation token and nothing beside it. On
+     the OLED theme --shadow-3 is a lit grey-blue pool, which is the only kind
+     of shadow a pure-black page can show at all — a hard-coded
+     `#000a` here would paint literally nothing on that theme. */
+  box-shadow: var(--shadow-3);
+  color: var(--text);
+  pointer-events: none;              /* never trap the pointer on its way out */
+}
+.hcard-title { font-size: .86rem; font-weight: 600; line-height: 1.3; }
+/* the one-liner variant (attachTipCard): a label, not a heading */
+.hcard-line { font-weight: 500; font-size: .8rem; }
+.hcard:has(.hcard-line) { width: max-content; max-width: 260px; }
+
+.hcard-desc { margin-top: 5px; font-size: .78rem; line-height: 1.45;
+  color: var(--text-dim); }
+/* "Steam won't say what this one is yet" is orbit talking, not the game —
+   so it reads as an aside rather than as the achievement's own text. */
+.hcard-desc.muted { color: var(--text-faint); font-style: italic; }
+.hcard-meta { margin-top: 9px; display: flex; flex-direction: column; gap: 5px;
+  border-top: 1px solid var(--line); padding-top: 8px; }
+.hcard-row { display: flex; align-items: center; gap: 6px;
+  font-size: .74rem; color: var(--text-faint); }
+.hcard-row svg { flex: none; color: var(--text-faint); }
+
+.panel {
+  position: relative;
+  background: var(--panel);
+  backdrop-filter: blur(16px) saturate(1.1);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px 24px;
+  box-shadow: var(--shadow-2);
+}
+/* 1px top-lit gradient hairline that catches the light */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--hairline);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  pointer-events: none;
+}
+.panel h2 {
+  font-size: .8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  color: var(--text-dim);
+  margin-bottom: 16px;
+}
+
+.activity { list-style: none; }
+.activity li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff0c;
+  font-size: .94rem;
+}
+.activity li:last-child { border-bottom: 0; }
+.activity time {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: .8rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.activity .milestone { color: #f3c545; }
+
+.stats .stat { margin-bottom: 16px; }
+.stats .stat:last-child { margin-bottom: 0; }
+.stats .stat b { display: block; font-size: 1.45rem; font-weight: 600; }
+.stats .stat span {
+  color: var(--text-faint);
+  font-size: .74rem;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+}
+
+.trailer { color: #c9b6ff; }
+.summary { line-height: 1.6; margin: 12px 0 18px; color: #d6d7db; max-width: 72ch; }
+
+.details { display: flex; flex-direction: column; gap: 8px; }

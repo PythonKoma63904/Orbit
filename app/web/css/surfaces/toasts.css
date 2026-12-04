@@ -1,0 +1,31 @@
+/* ---- wishlist price-drop alerts --------------------------------------- */
+/* global toast stack — bottom-right, above the page AND above dialogs (the
+   ladder's `--z-toast`). It used to say "below modal scrims" while sitting at
+   800 against a scrim at 31, i.e. the comment and the number disagreed for the
+   life of the file (Z4). ABOVE is the decision: a price drop or a freebie is
+   news worth seeing even with a confirm open, a toast takes no focus, and
+   it is dismissible and times out. `bottom` rides above whatever is on the
+   bottom edge — the dock and the bulk/undo bar (tokens-and-base.css) — so a
+   toast never lands on a button the user is about to press. */
+#toasts { position: fixed; right: var(--float-edge);
+  bottom: calc(var(--float-edge) + var(--float-dock) + var(--float-bar));
+  z-index: var(--z-toast);
+  display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.app-toast { display: flex; gap: 12px; align-items: center; width: 360px;
+  padding: 12px 14px; border-radius: 13px; pointer-events: auto;
+  background: var(--panel-solid); border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-2);
+  animation: toast-in .45s cubic-bezier(.2, .9, .3, 1.15); }
+.app-toast.out { opacity: 0; transform: translateY(10px);
+  transition: opacity .22s, transform .22s; }
+.app-toast.clicky { cursor: pointer; }
+.app-toast img { width: 40px; height: 56px; object-fit: cover;
+  border-radius: 6px; flex: 0 0 auto; }
+.app-toast-txt { flex: 1; min-width: 0; }
+.app-toast-title { font-weight: 600; font-size: .92rem; }
+.app-toast-body { font-size: .8rem; color: var(--text-dim); margin-top: 2px; }
+.app-toast-x { border: 0; background: none; color: var(--text-faint);
+  cursor: pointer; padding: 4px; border-radius: 6px; flex: 0 0 auto; }
+.app-toast-x:hover { color: var(--text); background: var(--surface-2); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; } }

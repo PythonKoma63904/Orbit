@@ -1,0 +1,78 @@
+/* ---------- bottom task strip ---------- */
+
+#taskbar {
+  position: fixed;
+  left: var(--sidebar-w);   /* sit beside the sidebar, never over it */
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-taskbar); /* above hero/content, below every scrim — the ladder */
+  display: flex;
+  flex-direction: column;
+  background: rgba(14, 15, 18, .92);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+  box-shadow: var(--shadow-up);   /* a bottom bar casts UP; black paints nothing on oled (F4) */
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 20px;
+}
+.task-row + .task-row { border-top: 1px solid #ffffff08; }
+
+.task-label { font-size: .85rem; white-space: nowrap; }
+.task-detail {
+  color: var(--text-dim);
+  font-size: .8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+.task-count {
+  color: var(--text-dim);
+  font-size: .8rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-track {
+  flex: 1;
+  min-width: 120px;
+  height: 6px;
+  border-radius: 99px;
+  background: #ffffff14;
+  overflow: hidden;
+  position: relative;
+}
+.task-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-hover));
+  box-shadow: 0 0 10px var(--accent-glow);
+  transition: width .4s ease;
+}
+.task-fill.indeterminate {
+  width: 30%;
+  animation: task-slide 1.3s ease-in-out infinite;
+}
+@keyframes task-slide {
+  0%   { left: -30%; }
+  100% { left: 100%; }
+}
+
+/* top navigation / async-load progress bar (nprogress-style). Driven by
+   nav-progress.js from the router; reduce-motion zeroes its transitions. */
+#nav-progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 0;
+  background: linear-gradient(90deg, var(--accent), var(--accent-hover));
+  box-shadow: 0 0 10px var(--accent-glow), 0 0 4px var(--accent);
+  z-index: var(--z-progress); opacity: 0; pointer-events: none; border-radius: 0 2px 2px 0;
+  transition: width .25s ease, opacity .3s ease .1s;
+}
+#nav-progress.on { opacity: 1; transition: width .25s ease, opacity .12s ease; }

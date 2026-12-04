@@ -1,0 +1,112 @@
+/* --- Wave 4 / 4b: achievements --- */
+.ach-count { font-size: 14px; color: var(--text-dim); font-weight: 400; margin-left: 8px; }
+.ach-bar { height: 8px; border-radius: 4px; background: var(--surface-2);
+  overflow: hidden; margin: 6px 0 14px; }
+.ach-bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, 56px);
+  grid-auto-rows: 56px; gap: 8px; }
+/* A <button> since round 10 — the ones orbit can't detect are ticked by hand,
+   which is the only thing that works for a DRM-free copy. Reset the button
+   chrome; the tile IS the control. */
+.ach-item { width: 56px; height: 56px; border-radius: 8px; overflow: hidden;
+  background: var(--surface-2); border: 0; padding: 0; font: inherit;
+  color: inherit; cursor: default; position: relative;
+  transition: opacity .16s ease, filter .16s ease, box-shadow .16s ease; }
+.ach-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* the no-icon fallback: a centred trophy, never the name (it clips mid-word) */
+.ach-item > svg { display: block; margin: 16px auto; color: var(--text-faint); }
+.ach-item.locked { opacity: .45; filter: grayscale(1); }
+/* only the tickable ones invite a click */
+.ach-item[data-can-tick] { cursor: pointer; }
+.ach-item[data-can-tick]:hover { opacity: 1; filter: none;
+  box-shadow: 0 0 0 2px var(--accent-soft); }
+/* one you ticked yourself: a quiet corner mark, so the list still reads as
+   artwork rather than a form */
+.ach-item.by-hand::after { content: ""; position: absolute; right: 3px;
+  bottom: 3px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent-hover); box-shadow: 0 0 6px var(--accent-glow); }
+.ach-note { margin: 0 0 4px; color: var(--text-dim); font-size: .9rem;
+  line-height: 1.5; max-width: 62ch; }
+
+/* --- Round 11: the achievements SCREEN (#/achievements) ------------------
+   No max-width on the page — the window belongs to the user, and
+   capping it would cost a cover a row on a wide monitor. */
+.ach-page { padding: 22px var(--page-pad) 60px; display: flex;
+  flex-direction: column; gap: 20px; }
+.ach-page .panel h2 { margin: 0 0 4px; }
+.ach-page .panel .hint { margin: 0 0 14px; max-width: 90ch; }
+
+/* The wall itself: the user's own covers ordered closest-to-finished
+   (achievements-derive.js). The artwork is the content; the bar and the count
+   are the frame. Explicit pixel tracks and an explicit row height, like every
+   other grid here —
+   270 poster + 5 bar + 6 gap + 18 title + 15 meta = 314, rounded to 320. */
+.ach-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 180px);
+  grid-auto-rows: 320px;
+  gap: 22px 18px;
+  justify-content: start;      /* one left edge, like the library wall */
+  align-content: start;
+}
+/* Reserve the lift, then pay most of it back — the shelf contract
+   applied to a WALL. `.ach-card .poster` inherits the global
+   `:hover { scale(1.04) }`, which on a 270px poster raises its top edge ~5.5px
+   plus its shadow; the heading above had 6.5px of clearance, so a hovered card
+   in the top row covered the bottom of "CLOSEST TO FINISHED · 30% OVERALL".
+   It was reported twice and never reproduced in a resting screenshot,
+   because only the span directly over the hovered card is touched (round 16,
+   measured off crops of the reported screenshots). */
+.ach-wall { padding-top: var(--card-lift); margin-top: 4px; }
+.ach-card { display: block; width: 180px; text-decoration: none;
+  color: inherit; }
+.ach-card .poster { width: 180px; height: 270px; }
+.ach-cardbar { height: 5px; margin-top: 6px; border-radius: 3px;
+  background: #ffffff14; overflow: hidden; }
+.ach-cardbar i { display: block; height: 100%; border-radius: 3px;
+  background: var(--accent); }
+.ach-card .poster.ach-done + .ach-cardbar i { background: var(--accent-hover); }
+.ach-cardtitle { margin-top: 6px; font-size: .82rem; line-height: 1.3;
+  color: var(--text); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.ach-cardmeta { font-size: .72rem; color: var(--text-dim);
+  font-variant-numeric: tabular-nums; }
+/* the finished mark — a trophy, bottom-right, in the controller badge's lane
+   (a wall card carries no controller badge) */
+.ach-crown { position: absolute; right: 6px; bottom: 6px; z-index: 4;
+  display: grid; place-items: center; width: 22px; height: 22px;
+  border-radius: 6px; background: #0b0d12a8; border: 1px solid #ffffff2e;
+  color: #e9e1ff; backdrop-filter: blur(4px); }
+
+/* orbit's own — its own section, never blended into a game's list
+   (r10-orbit-separate). A row of readable lines, not 56px tiles: these have
+   real names and rules, and nine of them fit on one screen. */
+.ach-orbit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 340px);
+  grid-auto-rows: 68px;
+  gap: 10px 14px;
+  /* start, like the wall right below it and like the library's #grid — with
+     space-between the two sections on this page ended at different right
+     edges and read as two unrelated layouts */
+  justify-content: start;
+}
+.ach-orbit-item { display: flex; align-items: center; gap: 11px;
+  padding: 0 12px; border-radius: 10px; background: #ffffff08;
+  border: 1px solid var(--line); overflow: hidden; }
+.ach-orbit-ic { display: grid; place-items: center; width: 32px; height: 32px;
+  flex: 0 0 32px; border-radius: 8px; background: var(--accent-soft);
+  color: var(--accent-hover); }
+.ach-orbit-txt { min-width: 0; }
+.ach-orbit-txt b { display: block; font-size: .84rem; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+/* Two lines, not one with an ellipsis: at one line every rule read
+   "Play for a hundred hours across your wh…" and the date it was earned was
+   cut off entirely — the same clipped-mid-word failure the 56px tiles had in
+   round 10. The row height above is what pays for the second line. */
+.ach-orbit-txt span { display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; font-size: .72rem;
+  line-height: 1.35; color: var(--text-dim); }
+.ach-orbit-item.locked { opacity: .5; }
+.ach-orbit-item.locked .ach-orbit-ic { background: #ffffff10;
+  color: var(--text-faint); }

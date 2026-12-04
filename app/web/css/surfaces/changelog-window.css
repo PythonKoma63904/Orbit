@@ -1,0 +1,93 @@
+/* wave 9 pill — round 4: its own line at the very bottom of the footer,
+   right-aligned, clearly clickable (the round-3 corner overlapped Settings
+   and couldn't be hit). Small + quiet, brightens on hover. */
+#sidebar-footer #version-pill { align-self: flex-end; display: block;
+  margin: 8px 2px 0; width: fit-content;
+  border: 1px solid var(--line); background: transparent;
+  color: var(--text-faint); font: 600 10px Inter, system-ui;
+  letter-spacing: .04em; padding: 3px 10px; border-radius: 99px;
+  opacity: .7; cursor: pointer;
+  transition: color .15s, border-color .15s, opacity .15s; }
+#sidebar-footer #version-pill:hover { opacity: 1; color: var(--accent-hover);
+  border-color: var(--accent); }
+/* "What's new" — two-pane (layout B was the pick) with the "touch warmer"
+   finish (round 6): coloured icon badges + soft tinted bands + a summary
+   row. Muted green/blue/amber — tasteful, not neon. */
+/* Round 9: this was 860x640 inside a 1400x900 window — one and a half
+   bullets of a four-bullet release before you had to scroll, with 42 versions
+   of history behind it, and the version log was reported as hard to read.
+   Same two-pane layout picked in round 4, just given room to be read. */
+.changelog-modal { width: min(1180px, 94vw); max-width: none; height: 88vh;
+  max-height: 900px; display: flex; flex-direction: column;
+  padding: 0; gap: 0; overflow: hidden; }
+.changelog-modal .cl-head { display: flex; align-items: center; gap: 9px;
+  padding: 17px 24px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent); }
+.changelog-modal .cl-head h2 { margin: 0; }
+.cl-spark { display: inline-flex; color: var(--accent-hover); }
+.cl-current { font-size: .8rem; color: var(--accent-hover); font-weight: 700;
+  margin-left: 4px; }
+.cl-count { margin-left: auto; color: var(--text-faint); font-size: .78rem; }
+.cl-two { flex: 1; display: grid; grid-template-columns: 200px 1fr;
+  min-height: 0; }
+.cl-rail { background: var(--bg-inset); border-right: 1px solid var(--line);
+  padding: 12px 10px; overflow-y: auto; display: flex; flex-direction: column;
+  gap: 1px; scrollbar-width: none; }
+.cl-rail::-webkit-scrollbar { width: 0; display: none; }
+.cl-railbtn { position: relative; text-align: left; background: transparent;
+  border: 0; cursor: pointer; color: var(--text-dim); border-radius: 10px;
+  padding: 12px 14px; font: 600 14.5px Inter, system-ui; }
+.cl-railbtn .d { display: block; font-weight: 400; font-size: 11.5px;
+  color: var(--text-dim); margin-top: 3px; }
+.cl-railbtn:hover { color: var(--text); background: #ffffff08; }
+.cl-railbtn.on { color: var(--text);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent),
+    color-mix(in srgb, var(--accent) 5%, transparent)); }
+.cl-railbtn.on::before { content: ""; position: absolute; left: 0; top: 8px;
+  bottom: 8px; width: 3px; border-radius: 3px; background: var(--accent-hover);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent); }
+.cl-latest { display: inline-block; margin-left: 7px; font-size: 9.5px;
+  font-weight: 700; letter-spacing: .05em; color: var(--accent-hover);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 99px; padding: 1px 7px; vertical-align: 1px; }
+.cl-notes { overflow-y: auto; padding: 26px 34px 34px; }
+.cl-notes h3 { margin: 0 0 5px; font-size: 1.55rem; letter-spacing: -.02em; }
+.cl-vsub { margin: 0 0 18px; color: var(--text-dim); font-size: .86rem; }
+/* the "N new · N changed · N fixed" anticipation summary */
+.cl-sum { display: flex; gap: 8px; margin: 0 0 22px; flex-wrap: wrap; }
+.cl-sum span { display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11.5px; font-weight: 600; padding: 3px 10px; border-radius: 99px; }
+.cl-sum span::before { content: ""; width: 6px; height: 6px;
+  border-radius: 50%; background: currentColor; }
+.cl-sum-new { color: #6ddf9a; background: #6ddf9a1f; }
+.cl-sum-chg { color: #8fb0ff; background: #8fb0ff1f; }
+.cl-sum-fix { color: #f0b878; background: #f0b8781f; }
+/* each group: soft tinted band + coloured icon badge + coloured label */
+.cl-sec { border-radius: 12px; padding: 16px 20px 10px; margin-bottom: 16px; }
+.cl-sh { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.cl-badge { display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 8px; }
+.cl-lbl { font: 700 14px Inter, system-ui; letter-spacing: .01em; }
+.cl-sh .cl-n { margin-left: auto; font-size: 11.5px; color: var(--text-faint);
+  font-weight: 600; }
+.cl-sec ul { margin: 0; padding: 0 0 6px; list-style: none; }
+.cl-sec li { position: relative; padding-left: 22px; color: var(--text);
+  font-size: 1rem; line-height: 1.68; margin: 12px 0; max-width: 78ch; }
+.cl-sec li::before { content: ""; position: absolute; left: 4px; top: 8px;
+  width: 6px; height: 6px; border-radius: 50%; opacity: .6; }
+.cl-g-new { background: linear-gradient(180deg, #6ddf9a0d, transparent);
+  border: 1px solid #6ddf9a1a; }
+.cl-g-new .cl-badge { color: #6ddf9a; background: #6ddf9a1f; }
+.cl-g-new .cl-lbl { color: #6ddf9a; }
+.cl-g-new li::before { background: #6ddf9a; }
+.cl-g-chg { background: linear-gradient(180deg, #8fb0ff0d, transparent);
+  border: 1px solid #8fb0ff1a; }
+.cl-g-chg .cl-badge { color: #8fb0ff; background: #8fb0ff1f; }
+.cl-g-chg .cl-lbl { color: #8fb0ff; }
+.cl-g-chg li::before { background: #8fb0ff; }
+.cl-g-fix { background: linear-gradient(180deg, #f0b8780d, transparent);
+  border: 1px solid #f0b8781a; }
+.cl-g-fix .cl-badge { color: #f0b878; background: #f0b8781f; }
+.cl-g-fix .cl-lbl { color: #f0b878; }
+.cl-g-fix li::before { background: #f0b878; }
+.changelog-modal #cl-close { margin: 0 20px 18px; align-self: flex-start; }

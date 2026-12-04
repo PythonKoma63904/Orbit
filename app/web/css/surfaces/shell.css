@@ -1,0 +1,290 @@
+/* ---------- main view ---------- */
+
+#view {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  position: relative;
+  background: var(--bg-grad);
+  background-attachment: fixed;
+}
+
+#topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 13px var(--page-pad);
+  background: var(--topbar-bg, rgba(17, 18, 23, .72));
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 1px 0 #ffffff08, 0 8px 24px -16px #000;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+/* art picker (round 4 rework): the search box filters your own art AND
+   searches the web (SGDB) for whatever you type; tiles auto-fill the width
+   (grid tracks stretch, so the modal breathes instead of cramping). */
+/* .modal.ap-modal, not .ap-modal: the base `.modal{width:480px}` rule lives
+   later in the file and would otherwise win the tie and cramp this modal. */
+.modal.ap-modal { width: min(920px, 92vw); max-width: none; max-height: 86vh;
+  display: flex; flex-direction: column; }
+.ap-sub { margin: 2px 0 14px; }
+.ap-searchrow { display: flex; gap: 10px; }
+.ap-search { flex: 1; background: var(--bg-inset); color: var(--text);
+  border: 1px solid var(--line-strong); border-radius: 10px;
+  padding: 11px 14px; font: inherit; }
+.ap-search:focus { outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft); }
+.ap-go { flex: none; display: inline-flex; align-items: center; gap: 7px;
+  background: var(--accent); border: 0; color: #fff; border-radius: 10px;
+  padding: 0 18px; font: 600 13.5px Inter, system-ui; cursor: pointer; }
+.ap-go:hover { background: var(--accent-hover); }
+.ap-examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.ap-chip { background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--text-dim); border-radius: 99px; padding: 5px 13px;
+  font: 600 12px Inter, system-ui; cursor: pointer; }
+.ap-chip:hover { color: var(--text); border-color: var(--accent); }
+.ap-scroll { overflow-y: auto; margin-top: 10px; padding-right: 4px; flex: 1; }
+.ap-group { margin: 14px 2px 8px; font: 700 11px Inter, system-ui;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--text-faint); }
+.ap-scroll > .ap-group:first-child { margin-top: 2px; }
+/* auto-fill FIXED-px columns: more columns on a wider modal (area-adaptive,
+   round 4) without aspect-ratio (banned — WebView2 mispaints).
+   ROWS are explicit too (F6): this grid is filled by JS
+   (edit-art.js) and had implicit auto rows, which is the exact shape of the
+   WebView2 bug. A tile is its picture plus, on YOUR art, a one-line caption
+   (margin 4px + 10.5px type ≈ 17px); web results carry none, so the caption
+   lane is a variable that only the `yours` grid sets. */
+.ap-grid { --ap-cap: 0px; display: grid; gap: 12px; justify-content: space-between; }
+.ap-grid[data-role="yours"] { --ap-cap: 17px; }
+.ap-grid.ap-covers { grid-template-columns: repeat(auto-fill, 116px);
+  grid-auto-rows: calc(174px + var(--ap-cap)); }
+.ap-grid.ap-heroes { grid-template-columns: repeat(auto-fill, 236px);
+  grid-auto-rows: calc(76px + var(--ap-cap)); }
+.ap-grid figure { margin: 0; cursor: pointer; min-width: 0; }
+.ap-grid.ap-covers img { width: 116px; height: 174px; }
+.ap-grid.ap-heroes img { width: 236px; height: 76px; }
+.ap-grid img { object-fit: cover; border-radius: 9px; display: block;
+  border: 2px solid transparent; }
+.ap-grid figure:hover img { border-color: var(--accent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 50%, transparent); }
+.ap-grid figcaption { font-size: 10.5px; color: var(--text-faint);
+  text-align: center; margin-top: 4px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+.ap-status { color: var(--text-dim); font-size: .9rem; padding: 14px 2px; }
+/* quiet the sole footer button — `.modal .row button:first-child` (accent)
+   would otherwise win the tie on the only button in the row */
+.modal.ap-modal .dlg-row button { background: transparent;
+  border: 1px solid var(--line-strong); color: var(--text-dim); }
+.modal.ap-modal .dlg-row button:hover { color: var(--text);
+  border-color: var(--accent); }
+/* "Add games to a collection" picker (round 4) */
+.modal.gp-modal { width: min(560px, 92vw); max-width: none; }
+.gp-search { margin-top: 6px; }
+.gp-list { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+/* .modal.gp-modal .gp-row beats `.modal label{flex-direction:column}` (which
+   would stack checkbox/cover/title vertically) */
+.modal.gp-modal .gp-row { display: flex; flex-direction: row;
+  align-items: center; gap: 11px; padding: 7px 9px;
+  border-radius: 9px; cursor: pointer; }
+.gp-row:hover { background: var(--surface-2); }
+.gp-row input { width: 17px; height: 17px; flex: none; accent-color: var(--accent); }
+.gp-row img, .gp-row .gp-noart { width: 30px; height: 42px; flex: none;
+  object-fit: cover; border-radius: 5px; background: var(--surface-2); }
+.gp-row .gp-title { font-size: .9rem; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+
+/* notification bell (round 2): top-right of the sidebar header;
+   the badge counts unread, the panel is the reviewable feed.
+   (#sidebar > #bell, not #bell: motion.css's `#sidebar > *` aura rule ties
+   a bare #bell on specificity and loads later — it forced relative.) */
+#sidebar > #bell { position: absolute; top: 14px; right: 12px; z-index: 6;
+  width: 30px; height: 30px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: 1px solid transparent;
+  color: var(--text-faint); cursor: pointer; }
+#bell:hover { color: var(--text); border-color: var(--line-strong);
+  background: var(--surface-2); }
+#bell-badge { position: absolute; top: -3px; right: -3px;
+  min-width: 15px; height: 15px; padding: 0 3px; border-radius: 99px;
+  background: var(--accent); color: #fff; font: 700 9.5px Inter, system-ui;
+  line-height: 15px; text-align: center; }
+/* The panel is a child of <body>, placed from the bell by notify-bell.js (the
+   left/top here are only the first-paint fallback). It cannot live in
+   #sidebar: that is a z-index-5 stacking context, so every page element at
+   z >= 5 — the Backlog's sticky bar, the filter panel (50) — painted over the
+   part of the panel that overhangs the content. At z 60 it clears all of them
+   and still sits under the toasts (800), the palette (200) and the dropdown
+   (210). It used to be `#sidebar > #bell-panel` because motion.css's
+   `#sidebar > *` aura rule forced position:relative on a bare id selector
+   (round 4: "broken in the bottom left"); outside the sidebar that rule
+   cannot reach it. */
+#bell-panel { position: fixed; left: 16px; top: 56px; z-index: var(--z-panel);
+  width: 360px; max-width: calc(100vw - 32px); max-height: 70vh;
+  overflow-y: auto; padding: 8px;
+  background: var(--panel-solid); border: 1px solid var(--line-strong);
+  border-radius: 14px; box-shadow: var(--shadow-3); }
+#bell-panel .hint { padding: 16px 14px; }
+#bell-panel .bell-head { display: flex; align-items: center;
+  padding: 8px 12px 6px; }
+#bell-panel .bell-head b { font-size: .82rem; letter-spacing: .04em; }
+/* Round 15 — the spec, near enough verbatim: a picture per row, the game's own
+   art wherever there is one, and the BORDER saying what kind of news it is —
+   green for free, amber for a price cut. Achievements get orbit's trophy on a
+   purple-black tile, because that news is orbit's rather than a shop's. */
+.bell-group { display: flex; align-items: center; gap: 8px;
+  padding: 14px 12px 6px; font-size: .68rem; font-weight: 600;
+  letter-spacing: .13em; text-transform: uppercase; color: var(--text-faint); }
+.bell-group span { margin-left: auto; letter-spacing: 0; font-weight: 500;
+  background: #ffffff12; border-radius: 9px; padding: 1px 7px; }
+.bell-item { display: flex; align-items: flex-start; gap: 11px; width: 100%;
+  text-align: left; border: 0; background: transparent; color: var(--text);
+  cursor: pointer; padding: 9px 12px; border-radius: 10px; font: inherit; }
+.bell-item:hover { background: var(--surface-2); }
+.bell-art { flex: none; width: 38px; height: 38px; border-radius: 8px;
+  object-fit: cover; display: grid; place-items: center;
+  border: 2px solid var(--line-strong); background: #ffffff0d; }
+.tone-free  .bell-art { border-color: #43c478; color: #9fe8bd; }
+.tone-sale  .bell-art { border-color: var(--warn); color: #f2cd8a; }
+.tone-soon  .bell-art { border-color: var(--line-strong); color: var(--text-dim); }
+/* "did you rename this game's folder?" — a question of orbit's own, so the
+   accent, not a shop colour */
+.tone-folder .bell-art { border-color: var(--accent); color: var(--accent-hover); }
+/* "A Modern Purple Black" — the brief for the achievement row. */
+.tone-ach   .bell-art { border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: linear-gradient(160deg, #17111f, #0b0b0e); color: var(--accent-hover); }
+.bell-txt { flex: 1; min-width: 0; }
+/* up to two lines: a long game or achievement name is the row's whole point,
+   and one ellipsised line cut it exactly there (QA r31 P07) */
+.bell-item b { display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; font-size: .86rem; margin-bottom: 2px;
+  overflow: hidden; overflow-wrap: anywhere; }
+.bell-item .bell-txt span { display: block; font-size: .78rem;
+  color: var(--text-dim); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.bell-item time { flex: none; font-size: .7rem; color: var(--text-faint);
+  padding-top: 2px; }
+.bell-item.unseen { box-shadow: inset 2px 0 0 var(--accent); }
+
+/* Home search (feedback 8a) shares the library pill's look */
+.home-search-row { display: flex; justify-content: center; padding: 16px 26px 0; }
+/* live shelf filtering: non-matching cards fold out of their strip */
+.hs-hide { display: none; }
+/* wishlist budget filter: the best haul stays lit, the rest fades */
+.wl-card.wl-dim { opacity: .22; filter: grayscale(.5); }
+.wl-card.wl-pick { outline: 2px solid var(--accent); outline-offset: -2px;
+  box-shadow: 0 0 0 1px var(--line), 0 0 16px
+  color-mix(in srgb, var(--accent) 55%, transparent); }
+.wl-budget #wl-budget-sum { color: var(--text-dim); font-weight: 700;
+  white-space: nowrap; }
+
+#search, #home-search {
+  flex: 1;
+  max-width: 380px;
+  padding: 8px 14px 8px 38px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-inset) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="%239a9da6" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>') no-repeat 14px center;
+  color: var(--text);
+  box-shadow: inset 0 1px 2px #0006;
+  transition: border-color .12s, box-shadow .12s;
+}
+#home-search { width: 100%; max-width: 460px; }
+#search:focus, #home-search:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+#search::placeholder, #home-search::placeholder { color: var(--text-faint); }
+
+.sort-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-faint);
+  font-size: .85rem;
+  white-space: nowrap;
+}
+#sort {
+  appearance: none;
+  padding: 8px 30px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg-inset) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="%239a9da6" stroke-width="1.8" stroke-linecap="round"><path d="M1 1l4 4 4-4"/></svg>') no-repeat right 11px center;
+  color: var(--text);
+  cursor: pointer;
+}
+#sort:hover { border-color: var(--line-strong); }
+
+/* the welcome wizard's buttons are primaries too — they used to fall
+   through to the browser's own grey box on the first screen anyone sees */
+#scan, .play-big, #save, #wl-add,
+.welcome-card .row > button:not(.ghost) {
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--accent) 88%, white), var(--accent));
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 10px var(--accent-glow), inset 0 1px 0 #ffffff33;
+  transition: filter .14s, transform .14s, box-shadow .14s;
+}
+#scan:hover, .play-big:hover, #save:hover, #wl-add:hover,
+.welcome-card .row > button:not(.ghost):hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 22px var(--accent-glow), inset 0 1px 0 #ffffff44;
+}
+#scan:active, .play-big:active, #save:active, #wl-add:active,
+.welcome-card .row > button:not(.ghost):active { transform: translateY(0); }
+#scan:disabled, .play-big:disabled {
+  opacity: .5;
+  cursor: default;
+  filter: none;
+  transform: none;
+  box-shadow: none;
+}
+
+.ghost {
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: #ffffff0d;
+  color: var(--text);
+  cursor: pointer;
+  transition: background .12s, border-color .12s;
+}
+.ghost:hover { background: #ffffff1c; border-color: #ffffff40; }
+
+.chip {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #ffffff14;
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+  font-size: .74rem;
+  text-transform: capitalize;
+}
+.warn-chip {
+  background: var(--warn);
+  border-color: transparent;
+  color: #1c1605;
+  font-weight: 700;
+}
+
+.banner {
+  margin: 0;
+  padding: 11px 24px;
+  background: linear-gradient(90deg, #463a75, #2e2b44);
+  border-bottom: 1px solid #ffffff14;
+  color: #e6ddff;
+  font-size: .92rem;
+}
+.banner a { color: #c9b6ff; }

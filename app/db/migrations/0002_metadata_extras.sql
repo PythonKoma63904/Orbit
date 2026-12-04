@@ -1,0 +1,4 @@
+ALTER TABLE games ADD COLUMN logo_path TEXT;
+ALTER TABLE games ADD COLUMN themes TEXT;
+ALTER TABLE games ADD COLUMN videos TEXT;
+ALTER TABLE games ADD COLUMN critics_rating REAL;

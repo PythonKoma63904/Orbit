@@ -1,0 +1,107 @@
+/* ---- Free to grab (Home + Store) ------------------------------------- */
+/* Borders here read `--line` / `--line-strong`, never `--hairline`. `--hairline`
+   is a top-lit `linear-gradient(...)` (the `.panel::before` mask paints it), and
+   a gradient is not a <color>: `border: 1px solid var(--hairline, #fff1)` is
+   invalid AT COMPUTED-VALUE TIME — the fallback only covers a MISSING token, not
+   a wrong-typed one — so the declaration is dropped and the border computes to
+   `none / 0px`. Five of them (.free-card, .store-tag, .free-wish, .next-card,
+   .store-tab) never painted a border from the day they were written (F3). */
+.free-row .free-wrap {
+  border: 1px solid rgba(120, 220, 140, .30);
+  border-radius: 14px;
+  padding: 16px;
+  background: radial-gradient(120% 140% at 0 0, rgba(70, 200, 110, .12), rgba(20, 28, 24, .18));
+}
+.free-grid { display: flex; flex-wrap: wrap; gap: 14px; }
+.free-card {
+  width: 360px;
+  background: var(--surface-1, #11161e);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.free-art { position: relative; width: 360px; height: 196px; }
+.free-art img, .free-art .ph { width: 360px; height: 196px; object-fit: cover; display: block; }
+.free-art .ph { background: linear-gradient(135deg, #1a2230, #0d1118); }
+.free-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: #27c24c; color: #04210d; font-weight: 800; font-size: 12px;
+  padding: 4px 10px; border-radius: 6px; letter-spacing: .03em;
+}
+.free-body { padding: 11px 13px 13px; }
+.free-ttl { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.store-tag {
+  font-size: 10px; font-weight: 700; letter-spacing: .04em;
+  padding: 1px 6px; border-radius: 5px;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid var(--line-strong);
+  color: var(--text-dim, #b9c2d0);
+}
+.free-meta { display: flex; align-items: center; gap: 10px; margin: 7px 0 11px; font-size: 12.5px; color: var(--text-dim, #a7b2c4); }
+.free-meta s { color: #7a8598; }
+.free-ends { color: #ffcf7a; font-weight: 600; }
+.free-actions { display: flex; gap: 8px; }
+.free-actions button { border-radius: 8px; padding: 8px 12px; font-weight: 700; font-size: 13px; cursor: pointer; border: 0; }
+.free-claim { background: #fff; color: #111; flex: 1; }
+/* `.free-actions .free-wish`, not `.free-wish`: `.free-actions button { border: 0 }`
+   above is (0,1,1) and beat this (0,1,0) outright, so the outline this button
+   was written with was dropped TWICE over — by the wrong-typed token (see the
+   note at the top) and then by the cascade once that was fixed. */
+.free-actions .free-wish {
+  background: transparent; color: var(--text, #cdd6e4);
+  border: 1px solid var(--line-strong);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+/* already claimed: a quiet line instead of a Claim button that would just
+   send the user to a store page for a game they own */
+.free-have { display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 2px; font-size: 13px; font-weight: 700; color: #7ee2a0; }
+.free-card.have .free-art img { filter: saturate(.55) brightness(.8); }
+.free-card.have .free-badge { background: #2f7a4b; color: #d8ffe8; }
+/* the band's placeholder wears the real .free-card/.next-card classes so its
+   footprint tracks theirs (loading.js freeBandSkeleton, r7-free-skeleton) */
+.skel-card .skel { border-radius: 0; }
+.free-card.skel-card .free-art, .next-card.skel-card .next-art { display: block; }
+.skel-card .free-body, .skel-card .next-body { display: flex;
+  flex-direction: column; gap: 8px; }
+.skel-line { height: 12px; border-radius: 6px; }
+.skel-line.short { width: 55%; }
+.free-card.skel-card .free-body { min-height: 92px; }
+
+.next-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim, #7f8aa3); margin: 16px 0 8px; }
+.next-strip { display: flex; gap: 10px; flex-wrap: wrap; }
+.next-card { width: 220px; border-radius: 9px; overflow: hidden; background: var(--surface-1, #0e131a); border: 1px solid var(--line); cursor: pointer; }
+.next-art { width: 220px; height: 104px; }
+.next-art img, .next-art .ph { width: 220px; height: 104px; object-fit: cover; display: block; }
+.next-body { padding: 8px 10px; }
+.next-ttl { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-when { font-size: 11px; color: var(--text-dim, #8fa0b6); margin-top: 3px; }
+
+/* ---- Store page ------------------------------------------------------ */
+.store { padding: 20px var(--page-pad) 60px; }
+.store-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.store-head h1 { margin: 0; font-size: 26px; }
+.store-head .hint { margin: 2px 0 0; }
+.store-tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+.store-tab {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-1, rgba(255, 255, 255, .04));
+  color: var(--text-dim, #b9c2d0);
+  border-radius: 999px; padding: 8px 16px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+.store-tab.on { background: var(--accent, #4c8bf5); border-color: transparent; color: #fff; }
+.store-grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.store-grid .deal-card, .store-grid .free-card { flex: 0 0 auto; }
+/* a label or sub-strip that must sit on its own full-width line in the grid */
+.store-grid > .store-fullrow { flex: 0 0 100%; margin: 0; }
+.store-sentinel { width: 100%; height: 1px; }
+.coming-card .coming-when { font-size: 11.5px; color: var(--text-dim, #9fb0c6); }
+.coming-card .coming-reason { font-size: 11px; color: #8fb4ff; display: block; margin-top: 2px; }
+
+/* ---- ITAD cheapest-key line ------------------------------------------ */
+.deal-key {
+  display: block; margin-top: 5px; font-size: 11.5px; font-weight: 600;
+  color: #c9b8ff; text-decoration: none; border-top: 1px dashed rgba(255, 255, 255, .14);
+  padding-top: 5px;
+}
+.deal-key:hover { color: #ddd0ff; }

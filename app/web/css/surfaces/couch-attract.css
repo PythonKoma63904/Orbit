@@ -1,0 +1,17 @@
+/* ---- couch attract mode (idle screensaver) ----------------------------- */
+.fs-attract { position: absolute; inset: 0; z-index: 60; background: #000;
+  overflow: hidden; cursor: none; }
+.fs-att-slide { position: absolute; inset: 0; background-size: cover;
+  background-position: center 30%; opacity: 0;
+  transition: opacity 1.4s ease;
+  animation: fs-att-drift 9s linear forwards; }
+.fs-att-slide.in { opacity: 1; }
+@keyframes fs-att-drift { from { transform: scale(1.04) translate(0, 0); }
+  to { transform: scale(1.11) translate(-1.2%, 1%); } }
+.fs-att-slide .fs-att-logo { position: absolute; left: 56px; bottom: 52px;
+  max-width: calc(30 * var(--zvw, 1vw)); max-height: calc(18 * var(--zvh, 1vh)); filter: drop-shadow(0 8px 26px #000); }
+.fs-att-slide .fs-att-title { position: absolute; left: 56px; bottom: 52px;
+  font: 700 42px var(--font-display, Inter), sans-serif; color: #fff;
+  text-shadow: 0 3px 22px #000; }
+.fs-attract .fs-att-hint { position: absolute; right: 26px; bottom: 20px;
+  z-index: 2; color: #ffffff77; font-size: 14px; letter-spacing: .04em; }

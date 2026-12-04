@@ -1,0 +1,270 @@
+/* orbit motion system — keyframes, tokens, and the global reduce-motion switch.
+   Loaded after app.css. Animate only transform/opacity (+ cheap box-shadow).
+   The pixel-grid / no-aspect-ratio rule (see app.css header) is unaffected. */
+
+:root {
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --ease-spring: cubic-bezier(.5, 1.4, .4, 1);
+  --dur-1: .14s;   /* micro (hover/press) */
+  --dur-2: .22s;   /* standard (transitions) */
+}
+
+/* ---- brand logo: colours track the user's accent ---- */
+.ol-ring { stroke: var(--accent-hover); stroke-width: 3; }
+.ol-ring-out { opacity: .55; }
+.ol-ring-in { opacity: .8; }
+.ol-planet { fill: color-mix(in srgb, var(--accent) 50%, white); }
+.ol-planet-in { fill: color-mix(in srgb, var(--accent) 62%, white); }
+.ol-core { fill: var(--accent); }
+
+/* ---- reduce-motion: driven solely by the data attribute that theme.js sets
+   from the Appearance choice (which already folds in the system pref when the
+   user picks "Follow Windows setting"). We deliberately do NOT use a bare
+   @media (prefers-reduced-motion) here — that would override the user's
+   explicit "full motion" choice and silently kill every animation. ---- */
+html[data-reduce-motion="on"] *,
+html[data-reduce-motion="on"] *::before,
+html[data-reduce-motion="on"] *::after {
+  animation-duration: .001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .001ms !important;
+  /* DELAYS too. Zeroing the duration of an animation that still waits first
+     does not make it instant, it makes it LATE: `.wlg2-art` is
+     `animation: wlg-art-in 2.2s ease 3.2s forwards` over an `opacity: 0` base,
+     so with only the durations cut the wishlist page's backdrop sat invisible
+     for 3.2 seconds and then popped in — the opposite of reduced motion (F11).
+     The same goes for every stagger and `transition: … .3s ease .1s`. A zero
+     delay + a ~zero duration = the resting pose at once. */
+  animation-delay: 0s !important;
+  transition-delay: 0s !important;
+}
+/* SVG animateMotion (logo planets) ignores CSS animation rules; theme.js
+   pauses the SVG timeline directly when motion is reduced. */
+
+/* ============================================================
+   Batch 1b — sidebar + now-playing motion (hover/state only, so it
+   never replays on the library's background re-renders).
+   ============================================================ */
+
+/* nav rows: gentle hover nudge + springy icon life */
+.nav-item {
+  transition: background var(--dur-1) var(--ease-out),
+              color var(--dur-1) var(--ease-out),
+              box-shadow var(--dur-2) var(--ease-out),
+              transform var(--dur-1) var(--ease-out);
+}
+.nav-item:hover { transform: translateX(2px); }
+.nav-item:active { transform: translateX(2px) scale(.99); }
+.nav-item .icon,
+.nav-item .brand-mark-svg,
+.nav-thumb img { transition: transform var(--dur-2) var(--ease-spring); }
+.nav-item:hover .icon,
+.nav-item:hover .brand-mark-svg { transform: scale(1.14); }
+.nav-item:hover .nav-thumb img { transform: scale(1.12); }
+
+/* launcher rows tint to their brand colour — the "colour by category" idea */
+.nav-item[data-provider="steam"]     { --brand: #4ea3ff; }
+.nav-item[data-provider="epic"]      { --brand: #d7d7d7; }
+.nav-item[data-provider="gog"]       { --brand: #b18cff; }
+.nav-item[data-provider="xbox"]      { --brand: #5bbf5b; }
+.nav-item[data-provider="battlenet"] { --brand: #3aa3ff; }
+.nav-item[data-provider]:hover {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--brand, var(--accent)) 16%, transparent), transparent 86%);
+  color: #fff;
+}
+.nav-item[data-provider]:hover .brand-mark-svg { fill: var(--brand); }
+.nav-item[data-provider].active {
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--brand, var(--accent)) 20%, transparent), transparent 88%);
+  box-shadow: inset 3px 0 0 var(--brand, var(--accent)),
+              0 0 24px -10px var(--brand, var(--accent));
+}
+.nav-item[data-provider].active .brand-mark-svg { fill: var(--brand); }
+.nav-item[data-provider].active .nav-count { background: var(--brand, var(--accent)); }
+
+/* The now-playing halo lives in app.css (`run-breathe`, design round 4).
+   The round-1 `np-pulse` rule used to sit HERE — and because motion.css loads
+   after app.css it silently won the cascade, so a running game glowed bright
+   on Home and washed-out grey-green in the library. Don't re-add a
+   `.running` rule in this file; tests/test_ui_interaction.py pins the
+   winning animation per card shape. */
+
+/* ============================================================
+   Batch 1c — page transitions, cards, loaders, overlays, inputs
+   ============================================================ */
+
+/* page enter: fade + gentle rise on every route change */
+@keyframes view-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+#view.view-enter { animation: view-enter var(--dur-2) var(--ease-out); }
+
+/* card hover: art zoom + a glossy shine sweep (lift/glow already in app.css) */
+/* --dur-2, not a long reveal time: this is a HOVER. The poster lifted in .18s
+   while its own artwork was still zooming .4s later, which is the drag that
+   was reported (hovering and the border enlarging felt a bit slow,
+   2026-09-08). One card, one speed. (`--dur-3`, the .4s "expressive" token, was
+   deleted with that fix: nothing read it.) */
+/* `filter` is here, with the zoom, ON PURPOSE (H3). A not-installed cover greys
+   its art with `.poster.missing .poster-art { filter: … }` (poster-grid.css),
+   and that rule is (0,3,0) — it used to carry its own `transition: filter .18s`,
+   which REPLACED this whole declaration for exactly those covers: most of a
+   real wall (over two thirds of it not installed) zoomed instantly on hover
+   while the installed ones eased. One transition list for the art, here,
+   both properties. */
+.poster-art { transition: transform var(--dur-2) var(--ease-out), filter .18s ease; }
+.poster:hover .poster-art { transform: scale(1.06); }
+.poster::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, .16) 48%, transparent 60%);
+  transform: translateX(-130%); opacity: 0;
+  /* .35s (was .6s — H4). The lift and the zoom are on --dur-2 (.22s) since
+     hovers of "0.2s or so" were asked for; a glint still sweeping .4s after
+     the card has finished rising reads as lag. It stays a SWEEP — the gloss
+     crosses the cover once, a beat behind the lift — it just no longer
+     outlives the hover. */
+  transition: transform .35s var(--ease-out), opacity .35s var(--ease-out);
+}
+.poster:hover::before { transform: translateX(130%); opacity: 1; }
+
+/* skeleton shimmer while the library first loads */
+@keyframes skeleton-shimmer { to { background-position: -200% 0; } }
+.poster.skeleton {
+  cursor: default;
+  background: linear-gradient(100deg,
+    var(--panel-solid) 30%, #ffffff12 50%, var(--panel-solid) 70%) 0 0 / 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+.poster.skeleton::before, .poster.skeleton::after { display: none; }
+
+/* ---- shared loading primitives (spinner + skeleton tiles) ----
+   Used by loading.js everywhere a view/tab/shelf is fetching. Reduce-motion:
+   the global * switch freezes spin to a static ring and stills the shimmer. */
+@keyframes spin-rot { to { transform: rotate(360deg); } }
+.spin {
+  display: inline-block; width: 1em; height: 1em; vertical-align: -.15em;
+  border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: spin-rot .7s linear infinite;
+}
+.spin-lg { width: 30px; height: 30px; border-width: 3px; color: var(--accent-hover); }
+.load-pane {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 70px 20px; min-height: 320px; color: var(--text-dim);
+}
+.load-pane .hint { margin: 0; }
+/* skeleton ghost tiles — reuse the library shimmer at each card footprint */
+.skel {
+  background: linear-gradient(100deg,
+    var(--panel-solid) 30%, #ffffff12 50%, var(--panel-solid) 70%) 0 0 / 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite; border-radius: 10px;
+}
+.skel-deal { width: 300px; height: 178px; }
+.skel-wide { width: 320px; height: 180px; border-radius: 12px; }
+.skel-poster { width: var(--poster-w); height: var(--poster-h); }
+.skel-mini { width: 140px; height: 210px; }
+
+/* overlay backdrop fade + modal scale-in */
+@keyframes overlay-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(.96); }
+  to   { opacity: 1; transform: none; }
+}
+#match-modal:not([hidden]), .overlay:not([hidden]) { animation: overlay-fade var(--dur-1) ease; }
+#match-modal:not([hidden]) .modal,
+.overlay:not([hidden]) .modal { animation: modal-in var(--dur-2) var(--ease-out); }
+
+/* toast/flash slide-in (sync results, etc.) */
+@keyframes flash-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.conn-flash { animation: flash-in var(--dur-2) var(--ease-out); }
+
+/* input focus glow. (No blanket button:active transform — a global transform
+   clobbers the many buttons that use transform for layout, e.g. .hero-nav's
+   translateY(-50%) and .poster-play's translateX(-50%), making them jump on
+   click. Press feedback is scoped to safe primary buttons instead.) */
+input, select, textarea {
+  transition: box-shadow var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+}
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* tactile press only on primary action buttons that don't position via transform */
+/* `filter` and `box-shadow` are listed because the primary buttons animate them
+   (shell.css: `transition: filter .14s, transform .14s, box-shadow .14s`; hover
+   is `brightness(1.07)` and a bigger glow). A `transition` shorthand REPLACES
+   the earlier declaration whole, and this list loads later and ties on
+   specificity — so `.play-big` and `#scan` were left easing only their lift
+   while the glow and the brightening snapped in (F5). Listing the properties
+   here keeps one declaration per element; `#wl-add` is no longer a special
+   case (icons.css), it is simply a primary button. */
+.play-big, .hero-more, #scan, #ag-save, .modal button, .see-all {
+  transition: transform var(--dur-1) var(--ease-out), background var(--dur-1) var(--ease-out),
+              filter var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+}
+.play-big:active, .hero-more:active, #scan:active,
+#ag-save:active, .modal button:active, .see-all:active { transform: scale(.96); }
+
+/* ============================================================
+   Batch 2 — enhancements on single-render views (Home, Stats) +
+   a contained ambient glow. No JS; safe from the library re-renders.
+   ============================================================ */
+
+/* home hero: slow Ken Burns pan/zoom on the artwork (clipped by .home-hero) */
+@keyframes ken-burns {
+  0%   { transform: scale(1.05) translate(0, 0); }
+  50%  { transform: scale(1.12) translate(-1.5%, 1.2%); }
+  100% { transform: scale(1.05) translate(0, 0); }
+}
+.home-hero-bg { animation: ken-burns 30s ease-in-out infinite; }
+
+/* ambient glow: a faint accent aura drifts at the top of the sidebar */
+@keyframes ambient-breathe {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: .45; }
+  50%      { transform: translate(16px, 12px) scale(1.2); opacity: .8; }
+}
+#sidebar { position: relative; }
+#sidebar > * { position: relative; }   /* keep nav/brand above the aura */
+#sidebar::before {
+  content: ""; position: absolute; top: -50px; left: -40px;
+  width: 210px; height: 210px; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-soft), transparent 68%);
+  filter: blur(8px);
+  /* The RESTING look, and it has to be a finished one. The global
+     reduce-motion switch cuts every animation to .001ms and these keyframes
+     set no fill-mode, so with motion off the aura doesn't freeze mid-breath —
+     it reverts to whatever is declared here. Round 8 measured it landing on
+     opacity 1: brighter than the breath ever reaches (.45 → .8) and stuck
+     there for as long as the app is open. This is the middle of the breath. */
+  opacity: .6;
+  transform: translate(8px, 6px) scale(1.1);
+  animation: ambient-breathe 9s ease-in-out infinite;
+}
+
+/* ============================================================
+   Batch 3 — ambitious: 3D cover tilt toward the cursor.
+   Pointer-driven (library.js sets --tilt-x/y); identity at rest, so
+   the grid looks unchanged when you're not hovering a card.
+   ============================================================ */
+#grid { perspective: 1000px; }
+.poster { transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); }
+.poster:hover {
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))
+             translateY(-4px) scale(1.04);
+}
+html[data-reduce-motion="on"] .poster,
+html[data-reduce-motion="on"] .poster:hover { transform: none; }
+
+/* ============================================================
+   Batch 4 — scroll-reveal (reveal.js): elements fade + rise into view as you
+   scroll to them, staggered via --reveal-delay so a group pops in one by one.
+   The armed (hidden) state is added by JS, never by default CSS, so a JS failure
+   can't blank a page. reduce-motion is handled in reveal.js (it doesn't arm).
+   ============================================================ */
+.reveal-armed {
+  opacity: 0;
+  transform: translateY(var(--reveal-gap, 18px));
+  transition: opacity .6s var(--ease-out) var(--reveal-delay, 0ms),
+              transform .6s var(--ease-out) var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+.reveal-armed.reveal-in { opacity: 1; transform: none; }

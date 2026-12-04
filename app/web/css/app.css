@@ -1,0 +1,59 @@
+/* orbit — the stylesheet manifest.
+   Every rule lives in `surfaces/`, one file per surface. THIS FILE IS THE
+   CASCADE: the browser inlines these imports in the order written, later rules
+   beat earlier ones, and `motion.css` (linked after this one in index.html)
+   beats all of them.
+   The split was a straight cut — no rule moved past another — so this list is
+   also the file's own history in the order it was written. The two `LATE:`
+   files at the bottom are deliberate overrides and must stay last.
+   Adding a surface: put it in `surfaces/`, add its line here, and remember any
+   guard that reads the CSS reads THIS list (tests/test_card_hover_clearance.py,
+   tests/test_js_hygiene.py, packaging/smoke_test.py). */
+
+@import "surfaces/tokens-and-base.css";   /* fonts, :root tokens, the reset, `hidden`, scrollbars, grain */
+@import "surfaces/boot.css";   /* the start-up screen that covers the window until Home is ready */
+@import "surfaces/sidebar.css";   /* the left rail: brand, nav rows, folders, collections */
+@import "surfaces/shell.css";   /* the main view frame, topbar, art picker, notification bell */
+@import "surfaces/poster-grid.css";   /* the cover wall and everything that sits ON a poster */
+@import "surfaces/library-list.css";   /* the library's list (non-poster) view */
+@import "surfaces/home.css";   /* Home: hero carousel, shelves, collection + deal cards */
+@import "surfaces/stats.css";   /* the all-time cinematic Stats deck (.sx2-*), all eight chapters */
+@import "surfaces/collection.css";   /* the collection page shell */
+@import "surfaces/wishlist.css";   /* the wishlist wall */
+@import "surfaces/game-page.css";   /* the game page: head, CTA, media gallery, quick-facts rail */
+@import "surfaces/hover-surfaces.css";   /* the TWO hover surfaces — [data-tip] and the rich hover card — plus orbit's own <select> */
+@import "surfaces/dialogs.css";   /* the lightbox, the modal frame and the match modal */
+@import "surfaces/task-strip.css";   /* the bottom task strip and its progress bar */
+@import "surfaces/settings.css";   /* Settings: connections, folders, keys */
+@import "surfaces/focus-ring.css";   /* the global keyboard :focus-visible ring */
+@import "surfaces/icons.css";   /* icon sizing and colour, per button family */
+@import "surfaces/settings-tabs.css";   /* Settings' left sub-nav and the accent picker */
+@import "surfaces/collection-hero.css";   /* the collection hero, adaptive body and full-series cover wall */
+@import "surfaces/game-tags.css";   /* tags on the game page */
+@import "surfaces/library-filters.css";   /* the filter panel, chips, completion segment, favourites, notes */
+@import "surfaces/command-palette.css";   /* the command palette, bulk-select bar and context menu */
+@import "surfaces/game-extras.css";   /* launch options, how-long-to-beat, save backups, the welcome wizard */
+@import "surfaces/theme-presets.css";   /* the theme presets that override :root tokens */
+@import "surfaces/achievements.css";   /* the achievements screen and the game page's achievement grid */
+@import "surfaces/discover.css";   /* the Game Pass / discover catalogue grid */
+@import "surfaces/couch.css";   /* couch mode: the shell, nav, shelves, wall, overlay, keyboard, menus */
+@import "surfaces/couch-tv-features.css";   /* couch's heart badge, achievements screen and store screen */
+@import "surfaces/store.css";   /* Free-to-grab cards, the Store page and the cheapest-key line */
+@import "surfaces/backlog.css";   /* the Backlog: the stage, the wall, the filter floor */
+@import "surfaces/toasts.css";   /* the global toast stack */
+@import "surfaces/wishlist-cards.css";   /* price, tier and alert chips on a wishlist card; DLC price chips */
+@import "surfaces/loading-and-dialogs.css";   /* the orbit loading mark and the orbit-styled dialogs */
+@import "surfaces/changelog-window.css";   /* the version pill and the What's-new window */
+@import "surfaces/settings-extras.css";   /* the cover picker, Home-order rows and Free-up-space */
+@import "surfaces/now-playing.css";   /* the now-playing dock and the running-game glow */
+@import "surfaces/game-captures.css";   /* game-page depth chips and capture stamps */
+@import "surfaces/calendar.css";   /* the release calendar */
+@import "surfaces/studio-page.css";   /* the studio page grid and Home's coming-up cards */
+@import "surfaces/wishlist-extras.css";   /* Game Pass / demo flags, the budget filter, the wishlist detail page */
+@import "surfaces/game-journal.css";   /* the game journal and the your-captures gallery */
+@import "surfaces/couch-attract.css";   /* couch's idle attract slideshow */
+@import "surfaces/cover-fallback.css";   /* the drawn cover for a game with no artwork */
+@import "surfaces/context-menu.css";   /* the context-menu flyout */
+@import "surfaces/wallpaper.css";   /* "Set as wallpaper": the game-page button and the map of the user's screens */
+@import "surfaces/fit-whole-cards.css";   /* LATE: the whole-card fit pass — overrides shelf and card sizing set above */
+@import "surfaces/library-toolbar.css";   /* LATE: the library toolbar, which overrides earlier toolbar sizing */

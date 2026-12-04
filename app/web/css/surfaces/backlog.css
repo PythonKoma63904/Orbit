@@ -1,0 +1,332 @@
+/* ---- Backlog / Pile of Shame ---- */
+/* No cap: on a wide screen the 1200px limit left well over 1000px of empty
+   black to the right and squeezed the rows down to 7 covers where 14 would fit
+   (round 9). The rows fit themselves now (--fit-w), so the space is
+   usable; only the prose blocks still need a comfortable measure. */
+/* =====================================================================
+   BACKLOG — "the pile" (round 20)
+   One continuous surface: tonight's key art DISSOLVING into a wall of every
+   unfinished game. The shape survived four rejected designs; what the rules
+   below encode, from the reviews:
+     · the covers are never dimmed. They were at brightness(.42) so the hero
+       could be the bright thing, which painted the whole collection mud on
+       the page that exists to show it off.
+     · nothing appears over the artwork on hover — an instruction given twice.
+     · the page's accent comes from tonight's cover (`applyArtAccent` scoped
+       to `.backlog`); purple is only the resting state.
+   Rules in force: explicit px tracks, no aspect-ratio, one lit
+   effect per element, light not black on the dark themes, no page
+   max-width.
+   ===================================================================== */
+.backlog { position: relative; }
+/* prose keeps a measure; the PAGE never does */
+.backlog .bl-line { max-width: 26ch; }
+
+.bl-wash {
+  position: fixed; inset: 0 0 0 var(--sidebar-w); pointer-events: none; z-index: 0;
+  background: radial-gradient(120% 80% at 50% 0%, var(--accent), transparent 62%);
+  opacity: .14; transition: opacity .9s ease;
+}
+
+/* ---- the stage ------------------------------------------------------- */
+.bl-stage {
+  /* min-height, NOT height, and the words are in flow rather than pinned to
+     the bottom. `bottom: 132px` inside a fixed-height stage is a bet that the
+     hero's own content is shorter than the guess — and it lost at 1280x900,
+     an ordinary window, where the kicker sat 24px ABOVE the top of the view
+     and was cut off. A short window now makes the stage taller instead of
+     eating the headline. */
+  position: relative; min-height: clamp(420px, 50vh, 600px); z-index: 1;
+  display: flex; align-items: flex-end;
+  padding: 28px var(--page-pad) 132px;
+  margin-bottom: -84px;         /* the wall begins INSIDE the artwork */
+  /* the art animates to scale(1.12); unclipped that was 35px of permanent
+     horizontal overflow inside #view, breathing on a 30s loop */
+  overflow: hidden;
+}
+.bl-art {
+  position: absolute; inset: 0; background-size: cover;
+  background-position: center 30%; opacity: 0;
+  transition: opacity .7s ease;
+  animation: bl-drift 30s ease-in-out infinite alternate;
+  /* no hard bottom edge — the art gives out into the page rather than
+     stopping in a line, which is what made it read as a banner on a grid */
+  -webkit-mask-image: linear-gradient(180deg, #000 42%, transparent 96%);
+          mask-image: linear-gradient(180deg, #000 42%, transparent 96%);
+}
+.bl-art.on { opacity: 1; }
+@keyframes bl-drift {
+  from { transform: scale(1.04) translate3d(0, 0, 0); }
+  to   { transform: scale(1.12) translate3d(-1.6%, -2%, 0); }
+}
+.bl-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, #000000e8 0%, #00000096 38%, transparent 68%);
+}
+.bl-body {
+  /* in flow, so the stage can grow around it. The floor keeps the sentence
+     from being squeezed into a column of two-word lines on a narrow window. */
+  position: relative; z-index: 2; flex: none;
+  width: min(620px, max(300px, 46%));
+}
+.bl-kicker {
+  font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--accent-hover); font-weight: 700; margin-bottom: 16px;
+}
+/* a logo is artwork with a fixed shape — contained, never filled (round 17) */
+.bl-logo {
+  display: block; width: auto; height: auto; max-width: 100%; max-height: 104px;
+  object-fit: contain; object-position: left bottom; margin-bottom: 18px;
+  filter: drop-shadow(0 6px 22px #000e);
+}
+.bl-title { font: 700 42px/1.05 var(--font-display); margin: 0 0 18px; }
+/* the voice is the point of the page, so it is set like it matters */
+.bl-line {
+  font: 500 30px/1.25 var(--font-display); margin: 0 0 10px; color: #fff;
+  text-shadow: 0 3px 22px #000;
+}
+.bl-facts { color: #b9bdc8; font-size: 14px; margin: 0; }
+.bl-acts { display: flex; gap: 10px; align-items: center; margin-top: 22px;
+  flex-wrap: wrap; }
+.bl-acts button {
+  font: 600 13.5px var(--font-ui); cursor: pointer; border-radius: 10px;
+  padding: 11px 20px; border: 1px solid var(--line-strong);
+  background: #ffffff14; color: var(--text); backdrop-filter: blur(8px);
+  transition: background .15s, transform .15s;
+  display: inline-flex; align-items: center; gap: 8px;
+  /* a long game name used to stretch the row and break "Not tonight" over
+     two lines — measured on "Lanterns & Long Shadows" against "Mudfrog" */
+  white-space: nowrap; flex: none;
+}
+.bl-acts button:hover { background: #ffffff24; transform: translateY(-1px); }
+.bl-acts button.primary {
+  background: var(--accent); border-color: transparent; color: #0b0c10;
+  padding: 11px 26px;
+}
+.bl-acts button.primary:hover { background: var(--accent-hover); }
+/* bookkeeping is a sentence that NAMES the game, not a verb in a chip row:
+   "epic is a hierarchy, not a finish" — the hero is dramatic BECAUSE this is
+   quiet. It reads as prose, so it is not a .bl-acts button. */
+.bl-off { color: var(--text-faint); font-size: 13px; margin-left: 6px; }
+.bl-off button {
+  background: none; border: 0; padding: 0; cursor: pointer; color: var(--text);
+  font: inherit; text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: #ffffff59;
+}
+.bl-off button:hover { color: #fff; text-decoration-color: var(--accent); }
+
+/* ---- the wall: this IS the screen ------------------------------------ */
+.bl-wallwrap { position: relative; z-index: 2;
+  padding: 0 0 80px var(--page-pad); }
+/* "Fit all" used to delete the hero outright (height: 0). The same hero was
+   asked for on every size (check-60), so it now only gets SHORTER, keeping
+   the art and the title while freeing the vertical room the wall needs. The
+   wall measures what is left rather than assuming (see tileSize in
+   backlog.js). */
+.bl-zoomed-all .bl-stage {
+  /* min-height, not height — the SAME lesson the base rule above records, and
+     this override had quietly undone it. A fixed 190px box around in-flow
+     content whose words sit at the bottom pushes the kicker, title and facts
+     up out of the view: at 1920 the body started 251px above the stage, so
+     only the Play row survived (reported 2026-09-08: the hero's words were
+     cut off). The wall sizes itself from whatever height is left, so a hero that
+     grows costs a few pixels of tile, not a clipped sentence. */
+  min-height: 190px; padding-top: 14px; margin-bottom: 10px;
+}
+/* …and the hero has to genuinely BE small in this mode, not be the full-size
+   hero inside a small box. Clamping the box alone stopped the clipping but
+   spent 285px of wall, and at 1280 the "fit all" wall no longer fit — which is
+   the entire point of the size. So the parts shrink instead: the logo is
+   capped and the sentence is one line. Everything is still THERE and
+   readable; it is just scaled to a mode whose whole promise is "every game on
+   one screen". (A `.bl-body { gap }` here promised tighter gaps for rounds and
+   did nothing — the body is a block, not a flex box — so it is gone rather
+   than switched on: switching it on would move a hero that was signed off.) */
+.bl-zoomed-all .bl-logo { max-height: 54px; }
+.bl-zoomed-all #bl-line {
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical;
+  overflow: hidden; margin-top: 6px;
+}
+.bl-zoomed-all #bl-title { font-size: 30px; }
+.bl-zoomed-all .bl-wallwrap { padding-top: 18px; }
+/* Both rows stay reachable: making only the title sticky left the filters
+   above you, and the row that stayed was the one that does least.
+   ONE sticky block holds both. They were two sticky siblings with the filter
+   row pinned at `top: 46px` — a hard-coded guess at the heading's height that
+   is right only at desk width. At 820px the heading wraps to 92px and the
+   filter row's opaque background rode up over its second line. */
+.bl-sticky {
+  position: sticky; top: 0; z-index: 5;
+  /* the right gutter lives HERE now. It used to sit on each row, and it was
+     not decoration: it is what keeps the ::before below — which bleeds one
+     page-pad past both edges to reach the window — from pushing the page
+     sideways. Moving the rows into a wrapper without it cost 28px of
+     horizontal scroll inside #view. */
+  margin-right: var(--page-pad);
+}
+.bl-sticky::before {
+  content: ""; position: absolute; inset: -20px calc(-1 * var(--page-pad)) 0;
+  z-index: -1; pointer-events: none;
+  /* opaque enough to be a floor: a transparent top stop let a whole row of
+     covers scroll through the heading at full brightness */
+  background: linear-gradient(180deg, #0a0b0ecc, #0a0b0e 46%, #0a0b0e);
+}
+.bl-head {
+  display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap;
+  padding: 10px 0 12px; position: relative;
+}
+.bl-head h2 { font: 700 17px var(--font-display); margin: 0; letter-spacing: .02em; }
+/* 430px when there is room, giving up to 300px before it wraps: "The pile ·
+   120 games" (a mood or tag on) is 100px wider than "The pile", and at ~1024
+   a fixed 430 pushed the size row onto a line of its own the moment a mood
+   was clicked — the whole sticky bar jumped 40px. */
+.bl-read { color: var(--text-dim); font-size: 13.5px;
+  flex: 1 1 300px; max-width: 430px; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-read b { color: var(--text); font-weight: 600; }
+.bl-zoom { display: flex; gap: 14px; margin-left: auto; }
+.bl-bar {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 0 0 12px;
+}
+.bl-sorts, .bl-moods, .bl-tags { display: flex; gap: 14px; flex-wrap: wrap; }
+/* filter-by-tag (idea-tag-rings). The buttons ARE `.bl-opt` — the
+   same control as the sorts and the moods beside them — so this adds nothing
+   but the room for the colour dot, which is `.nav-dot`, the app's one
+   implementation of "a tag's colour" (game-tags.css). A bare `.bl-opt` is a
+   plain inline button, so the dot would otherwise sit on the text baseline. */
+.bl-tags .bl-opt { display: inline-flex; align-items: center; }
+.bl-sep { width: 1px; height: 16px; background: var(--line-strong); }
+.bl-opt {
+  font: 600 11px var(--font-ui); letter-spacing: .1em; text-transform: uppercase;
+  cursor: pointer; padding: 7px 2px; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: var(--text-faint); transition: .15s;
+}
+.bl-opt:hover { color: var(--text); }
+.bl-opt.on { color: #fff; border-bottom-color: var(--accent); }
+
+/* fixed px track AND fixed px row, both handed down from JS */
+.bl-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--bl-tile-w, 76px));
+  grid-auto-rows: var(--bl-tile-h, 114px);
+  gap: 6px; justify-content: start;
+  /* …and it reserves what its own tiles take (round 16's rule, this wall too).
+     Measured without it: the featured `.lit` tile stood 4px under the opaque
+     filter floor at rest with its accent ring cut, and hovering any top-row
+     cover buried 9.1px of it behind a hard horizontal line. */
+  padding-top: var(--bl-tile-lift);
+}
+.bl-tile {
+  width: var(--bl-tile-w, 76px); height: var(--bl-tile-h, 114px);
+  border-radius: 4px; overflow: hidden; position: relative; display: block;
+  background: var(--panel-solid);
+  /* the tile is an <a> — say so once here, or the link default paints any
+     text inside it periwinkle and underlined (it did, on the three games
+     with no cover art) */
+  color: var(--text); text-decoration: none;
+  /* NO filter here. Dimming every cover so one could be bright is what made
+     the collection read as mud. */
+  /* --dur-2 (.22s), the app's STANDARD token, not a hand-written .3s. This
+     wall was the slowest hover in orbit and it is the screen the feedback was
+     written on: hovering and the border enlarging felt slow, and "0.2s or so"
+     was suggested in place of a guessed 0.5s — it was .3s, not .5s, and
+     .22s is the nearest thing the motion system already has. The spring
+     curve stays; only the duration moved. */
+  transition: transform var(--dur-2) cubic-bezier(.22,.9,.28,1),
+              opacity var(--dur-2) ease, box-shadow var(--dur-2) ease;
+}
+.bl-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bl-tile .poster-art { width: 100%; height: 100%; }
+/* ONE lit effect per element, and never a black pool on a black
+   page (rule 5) */
+.bl-tile:hover, .bl-tile:focus-visible {
+  transform: translateY(-5px) scale(1.07); z-index: 3; outline: none;
+  box-shadow: 0 0 42px -8px var(--accent);
+}
+.bl-tile.lit { transform: translateY(-4px); box-shadow: 0 0 0 2px var(--accent); }
+.bl-tile.leaving { opacity: 0; transform: scale(.7); }
+
+/* ---- Amnesty: the wall in pick-them mode (w3-abandoned-amnesty) ---------
+   The tick is a `::after` on the tile rather than an element inside it: the
+   wall is a couple of hundred anchors and this mode is off almost always, so
+   a mode that costs that many extra spans on every repaint would be paying
+   all the time for something used once a month.
+
+   "Nothing appears over the artwork on hover" (an instruction given twice) is
+   about HOVER — this only paints while the mode is switched on, and a
+   selection you cannot see is not a selection. Nothing lifts here, so this
+   spends none of the wall's --bl-tile-lift budget. */
+.bl-picking .bl-tile { cursor: pointer; }
+.bl-picking .bl-tile::after {
+  content: "";
+  position: absolute; top: 5px; left: 5px; width: 15px; height: 15px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 5px; border: 2px solid #fff; background: #0006;
+  font: 700 10px/1 var(--font-ui); color: #fff;
+}
+.bl-picking .bl-tile.picked::after {
+  content: "✓";                       /* a typographic mark, not an emoji */
+  background: var(--accent); border-color: transparent;
+}
+.bl-tile.picked { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bl-empty { padding: 90px var(--page-pad); text-align: center; color: var(--text-dim); }
+.bl-empty h3 { font: 700 24px var(--font-display); margin: 0 0 8px; color: var(--text); }
+.bl-empty p { margin: 0 0 18px; }
+
+/* The cover the hero is currently showing (check-54: the wall marks the game
+   the hero banner shows). A ring, not a lift — this wall's tiles are
+   sized by JS between 58px and 180px and it has its own lift budget
+   (--bl-tile-lift); adding a transform here would spend that budget twice and
+   is what tests/test_card_hover_clearance.py exists to catch. */
+.bl-tile.staged { outline: 2px solid var(--accent); outline-offset: 2px;
+  border-radius: 4px; }
+
+/* ---- Large is a READING view (check-74) --------------------------------
+   The reading page as a big horizontal card on the left, with the trailer,
+   screenshots, description and other useful facts on the right.
+
+   It sits ABOVE the wall rather than replacing it, so moving through the pile
+   still drives what you are reading — the wall is how you change game.
+   Explicit px on the card and the shots. */
+/* Measured before touching it (review note on stop 78: good, except the
+   spacing beside the big card): the card was 520x292 while the right column was
+   762px wide holding 71px of content — a wide empty band beside a smallish
+   card, with the description stretched across all 762px, which is roughly
+   twice a comfortable line. The card is the subject here, so it takes the
+   space: bigger card, tighter gap, and the text capped at a readable width so
+   the column reads as a column and not as leftover room. */
+.bl-read-panel { display: grid; grid-template-columns: 660px 1fr; gap: 26px;
+  margin: 0 var(--page-pad) 26px 0; align-items: stretch; }
+@media (max-width: 1320px) { .bl-read-panel { grid-template-columns: 1fr; } }
+.brp-card { position: relative; height: 371px; border-radius: 14px;
+  overflow: hidden; border: 1px solid var(--line); }
+.brp-art { width: 100%; height: 100%; object-fit: cover; display: block; }
+.brp-art.brp-ph { background: var(--surface-1); }
+.brp-shade { position: absolute; inset: 0;
+  background: linear-gradient(0deg, #000000e8 0%, #00000055 46%, transparent 78%); }
+.brp-cardin { position: absolute; left: 20px; right: 20px; bottom: 16px; }
+.brp-logo { max-width: 260px; max-height: 62px; width: auto; height: auto;
+  display: block; filter: drop-shadow(0 2px 10px #000a); }
+.brp-title { margin: 0; font-family: var(--font-display); font-size: 1.5rem;
+  color: #fff; }
+.brp-facts { margin: 7px 0 0; font-size: .84rem; color: #c9ccd4; }
+.brp-side { min-width: 0; display: flex; flex-direction: column;
+  justify-content: center; }
+/* a line this long stops being readable — cap it rather than let it run the
+   full width of whatever space is left */
+.brp-desc { margin: 0 0 16px; font-size: .95rem; line-height: 1.6;
+  color: var(--text-dim); max-width: 62ch; }
+/* fixed tracks, never intrinsic — this is the WebView2 grid rule */
+.brp-shots { display: grid; grid-template-columns: repeat(3, 158px);
+  grid-auto-rows: 89px; gap: 8px; margin-bottom: 14px; }
+.brp-shots img { width: 158px; height: 89px; object-fit: cover;
+  border-radius: 7px; display: block; background: var(--surface-1); }
+.brp-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.brp-meta span { font-size: .78rem; color: var(--text-dim);
+  background: var(--surface-2); border-radius: 20px; padding: 3px 10px; }
+.brp-trailer { display: inline-flex; align-items: center; gap: 7px;
+  font-size: .88rem; font-weight: 600; color: #fff; text-decoration: none;
+  background: var(--accent); border-radius: 9px; padding: 8px 15px; }
+.brp-trailer:hover { background: var(--accent-hover); }

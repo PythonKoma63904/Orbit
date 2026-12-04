@@ -1,0 +1,12 @@
+/* ---------- keyboard focus ring ---------- */
+/* Visible only for keyboard users (:focus-visible) — mouse clicks don't show it,
+   so it never appears during normal pointer use. Couch mode (.fs2) drives focus
+   with the controller and has its own .focus styling, so it's excluded. Inputs
+   keep their own focus glow (motion.css). The outline follows each element's own
+   border-radius in Chromium/WebView2. */
+a:focus-visible, button:focus-visible, [role="button"]:focus-visible,
+[tabindex]:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+.fs2:focus-visible, .fs2 :focus-visible { outline: none; }

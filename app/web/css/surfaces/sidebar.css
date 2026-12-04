@@ -1,0 +1,263 @@
+/* ---------- sidebar ---------- */
+
+/* Wall-only (idea-wall-only): the rail leaves entirely so the covers get the
+   whole window. Collapsing the TOKEN, not just hiding the rail, is the point —
+   `--sidebar-w` is also the left offset of the fixed game hero, the
+   now-playing dock, the task strip and the Backlog's backdrop, so one
+   declaration closes every gap in the same frame.
+
+   `!important` on exactly this one declaration and nowhere else:
+   js/sidebar-resize.js writes the dragged width as an INLINE custom property
+   on <html>, and an inline declaration beats any stylesheet rule at any
+   specificity. Without it the rail vanished and every fixed layer stayed
+   indented by the width the user last dragged. */
+html[data-wall-only="on"] { --sidebar-w: 0px !important; }
+html[data-wall-only="on"] #sidebar { display: none; }
+
+/* The way back, and it is never inside the thing that is gone. Drawn for as
+   long as wall-only is on (js/theme.js flips its `hidden`), vertically centred
+   so it cannot collide with the topbar's controls above or the task strip
+   below, and above the page but under any dialog (the ladder, tokens-and-base.css). Nothing here
+   lifts on hover — colour only, so the tripwire in
+   tests/test_card_hover_clearance.py has nothing to budget. */
+#wall-only-out {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  margin-top: -26px;
+  width: 17px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  z-index: var(--z-edge-tab);
+  border: 1px solid var(--line);
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+  background: var(--bg-panel);
+  color: var(--text-faint);
+  cursor: pointer;
+  box-shadow: 0 0 20px -8px var(--accent-glow);
+  transition: color .12s ease, border-color .12s ease;
+}
+#wall-only-out:hover, #wall-only-out:focus-visible {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+#sidebar {
+  position: relative;             /* anchors the notification bell */
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 12px 12px;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--line);
+  z-index: 5;
+}
+
+#brand {
+  display: flex;
+  align-items: center;
+  /* Round 16 centred the pair in the rail; the verdict was that the logo looked
+     good but the text a bit off, and it should move a bit left. So it sits
+     left again — but on the SAME 12px indent the nav rows below use, which is
+     what was wrong the first time round (it hung at 6px, out to the left of
+     everything under it). Aligned, not centred, not hanging. */
+  justify-content: flex-start;
+  gap: 11px;
+  margin: 6px 6px 20px 12px;
+  text-decoration: none;
+  color: inherit;
+}
+.brand-mark {
+  /* 30px next to a 21px wordmark read as a smudge — hard to see, with the
+     name big on the right of it (round 9). Round 15 took it to 120%, and the
+     live verdict was: 30% bigger still, the text as well, a bit re-centred,
+     and ideally depending on the window size itself. So round 16 is another
+     1.3x on BOTH parts, and the pair now scales with the rail instead of being
+     a fixed number — the sidebar is draggable (round 14), so a logo pinned to 60px looks right at 230px and
+     cramped at 180. `--sidebar-w` is the one number everything here reads. */
+  width: clamp(44px, calc(var(--sidebar-w) * .26), 74px);
+  height: clamp(44px, calc(var(--sidebar-w) * .26), 74px);
+  flex-shrink: 0;
+  filter: drop-shadow(0 3px 11px var(--accent-glow));
+  transition: transform var(--dur-2, .2s) var(--ease-out, ease);
+}
+#brand:hover .brand-mark { transform: translateY(-1px) scale(1.04); }
+#brand h1 {
+  font-family: var(--font-display);
+  /* "the text a bit different": a display face at 2rem was carrying the whole
+     lockup on weight alone. Slightly smaller than the mark now, tighter, and
+     with the optical letter-spacing a big wordmark wants — the planet leads
+     and the word sits with it rather than shouting over it. */
+  font-size: clamp(1.3rem, calc(var(--sidebar-w) * .0082rem / 1px), 2.2rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.02em;
+}
+
+.nav-label {
+  margin: 2px 8px 7px;
+  font-size: .66rem;
+  font-weight: 600;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* collapsible folder: the caption ROW (the uppercase group-caption look). It
+   holds three siblings — the toggle button, an optional ＋ button and the count
+   — because a <button> may not contain another control. The row carries the
+   look; the toggle inside it only resets itself and takes the room. */
+.nav-folder-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  margin: 14px 0 4px; padding: 12px 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: .66rem; font-weight: 600; letter-spacing: 1.8px;
+  text-transform: uppercase; color: var(--text-faint); cursor: pointer;
+}
+.nav-folder-head:hover { color: var(--text-dim); }
+.nav-folder-cap {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
+  margin: 0; padding: 0; border: 0; background: transparent;
+  font: inherit; letter-spacing: inherit; text-transform: inherit;
+  color: inherit; cursor: inherit;
+}
+.nav-folder-label {
+  flex: 1; min-width: 0; text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nav-folder-count { letter-spacing: 0; font-size: .72rem; color: var(--text-faint); }
+.nav-folder-chevron {
+  display: inline-flex; flex: none; color: var(--text-faint);
+  transition: transform var(--dur-2, .2s) var(--ease-out, ease);
+}
+.nav-folder.open .nav-folder-chevron { transform: rotate(90deg); }
+.nav-folder:not(.open) .nav-folder-items { display: none; }
+/* child rows sit in a soft inset panel — the old bare guide line read as
+   ugly in a feedback round, so the group itself carries the
+   grouping now (quiet rounded inset, no stray vertical rule) */
+.nav-folder-items {
+  margin: 2px 6px 4px 10px; padding: 3px 4px;
+  background: #ffffff06; border-radius: 10px;
+}
+/* always-present frame row showing 0 — dimmed but in place */
+.nav-empty { opacity: .45; }
+/* ＋ on group captions (round 3): create a folder/collection in place */
+.nav-folder-add { flex: none; width: 20px; height: 20px; border-radius: 6px;
+  padding: 0; background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--text-faint); font: inherit; font-size: 13px; line-height: 18px;
+  text-align: center; letter-spacing: 0; cursor: pointer; opacity: 0;
+  transition: opacity .12s; }
+/* shown on hover of the row, and whenever the keyboard is on it — a control
+   that is invisible while focused is a control you cannot find */
+.nav-folder-head:hover .nav-folder-add,
+.nav-folder-add:focus-visible { opacity: 1; }
+.nav-folder-add:hover { color: var(--text); border-color: var(--accent); }
+/* ✎ on My-folders rows (round 3): pick the artwork that fronts the folder */
+.nav-edit { flex: none; margin-left: 4px; color: var(--text-faint);
+  font-size: 12px; opacity: 0; transition: opacity .12s; }
+.nav-item:hover .nav-edit { opacity: 1; }
+.nav-edit:hover { color: var(--text); }
+/* pinned user collections: their own top-level rows under the frame */
+.nav-pinned { margin-top: 2px; }
+.nav-pinned .nav-label { font-weight: 600; }
+/* the quiet "Show all N… / Show fewer" row capping a long Collections list */
+.nav-more { color: var(--text-faint); font-size: .82rem; }
+.nav-more:hover { color: var(--text-dim); }
+/* (chevron transition under reduced motion is handled by the global
+   html[data-reduce-motion] switch in motion.css — never a bare
+   prefers-reduced-motion media query.) */
+
+/* P11: vertical scroll only — a long collection name no longer triggers a stray
+   horizontal scrollbar at the bottom of the sidebar on hover. */
+/* The rail scrolls, but never with a visible bar (round 9). Opening
+   Launchers AND Collections together takes the content past the window
+   (measured 1149px in a 506px rail), and the 10px bar that appeared didn't
+   just look wrong — it took 10px off the row width, so five labels that fit a
+   moment earlier suddenly clipped ("BATTLE.NE", "CYBERPUN"). Hiding it keeps
+   the rail one width in every state. Wheel scrolling is unaffected. */
+#nav { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  /* S1 — "there is more below", said without a bar. Hiding the bar (above) made
+     the rest of the rail invisible: at a 600px-tall window five of thirteen rows
+     show and nothing says the other eight exist. So the last 32px of the rail
+     FADE into the panel while there is more to scroll to — the same mask idiom
+     the card shelves use at their overflowing edge. The fade length is
+     `--nav-fade`, and a SCROLL TIMELINE drives it, so no script runs: it is 32px
+     at the top of the scroll, eases to 0 over the final 32px of travel, and is
+     0 outright when the rail does not scroll at all (an inactive timeline leaves
+     the registered initial value). An engine without scroll timelines simply
+     keeps the old look. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--nav-fade)), transparent);
+          mask-image: linear-gradient(to bottom, #000 calc(100% - var(--nav-fade)), transparent);
+  animation: nav-fade-by-scroll linear both;
+  animation-timeline: scroll(self);
+  animation-range: calc(100% - 32px) 100%; }
+@property --nav-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes nav-fade-by-scroll { from { --nav-fade: 32px; } to { --nav-fade: 0px; } }
+#nav::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.nav-item { min-width: 0; }
+/* R1: scope to ITEM labels — `flex:1` on a bare `.nav-label` stretched it to
+   ~400px (shoving the nav down); only the row labels should flex-fill.
+   `anywhere` because the clamp allows two lines but a single long word
+   ("Battle.net", "Singleplayer") has nowhere to break, so it was cut instead
+   of wrapping into the room already reserved for it. */
+/* Wrap at SPACES, never inside a word (round 13). `overflow-wrap: anywhere`
+   split a one-word collection "Singleplayer" into "SINGLEPLAYE / R" —
+   mid-word, on a permanently visible rail, growing that row 12px taller than
+   every other row in the sidebar. With `normal` a multi-word name still uses
+   its two lines and a single long word ellipsises instead. */
+.nav-item .nav-label { flex: 1; min-width: 0; overflow: hidden; line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow-wrap: normal; text-overflow: ellipsis; }
+#sidebar-footer { border-top: 1px solid var(--line); padding-top: 10px;
+  display: flex; flex-direction: column; }
+#sidebar-footer #add-game { color: var(--accent-hover); }
+#sidebar-footer #add-game:hover { background: var(--accent-soft); color: var(--text); }
+
+.nav-item {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  /* A row is a <button>, and a button CENTRES its text. The label is flex:1,
+     so it fills whatever the count chip leaves and then centres inside that —
+     which put "Home" and "Store" (no count) 38px right of "All games" and no
+     two rows on the same line. Round 8 measured six different left edges in a
+     rail of six visible rows. */
+  text-align: left;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 12px;
+  margin-bottom: 2px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: .92rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background .12s, color .12s;
+}
+.nav-item .nav-count {
+  margin-left: auto;
+  font-size: .72rem;
+  /* 6px, not 8px (S2). A collection "Singleplayer" was 3px too long for its
+     label box at the default 230px rail and read "SINGLEPLAY…"; the chip is the
+     only thing in the row that can give 3px without moving anything signed off —
+     the 12px indent the logo is aligned to, the icon and the label stay put, and
+     every chip keeps its right edge on the rail's 12px margin. */
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #ffffff10;
+  color: var(--text-faint);
+}
+.nav-item:hover { background: #ffffff0d; color: var(--text); }
+.nav-item.active {
+  background: linear-gradient(90deg, var(--accent-soft), transparent 88%);
+  box-shadow: inset 3px 0 0 var(--accent), 0 0 24px -10px var(--accent-glow);
+  color: var(--text);
+}
+.nav-item.active .nav-count { background: var(--accent); color: #fff; }
