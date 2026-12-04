@@ -20,6 +20,7 @@ import { orderRows, dedupeShelves } from "../home-order.js";
 import { cardActionsHTML, wireCardActions, hltbChip } from "../card-actions.js";
 import { revealOnScroll } from "../reveal.js";
 import { playTrailer } from "../trailer.js";
+import { isAsleep } from "../idle.js";
 import { attachStripNav, attachStripNavAll } from "../strip-nav.js";
 import { skeletonCards, freeBandSkeleton } from "../loading.js";
 import { freeCard, nextFreeCard, dealCard, fmtPrice, comingCard, applyKeyPrices,
@@ -312,6 +313,25 @@ function renderHero(box, g, trailerOn) {
   }
 }
 
+// A lazy shelf (Free to grab, On sale, Coming soon): fetched — art and all —
+// only once it scrolls within 600px. Until then its skeleton HOLDS STILL: the
+// shimmer is a background-position animation, so even below the fold it
+// repainted Home sixty times a second for as long as the page sat open, and
+// these shelves sit unfetched until the user scrolls (measured: 9% of the main
+// thread on an idle Home). It starts shimmering at the same 600px the fetch
+// starts at, so the skeleton the user does see is moving.
+function whenNear(slot, load) {
+  if (!("IntersectionObserver" in window)) { load(); return; }   // very old engines
+  slot.classList.add("skel-far");
+  const io = new IntersectionObserver((entries, obs) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    obs.disconnect();
+    slot.classList.remove("skel-far");
+    load();
+  }, { rootMargin: "600px" });
+  io.observe(slot);
+}
+
 // The user's per-surface art choices (settings.game_art), refreshed each render.
 // Module-scoped rather than threaded through eight call sites — the card
 // builders below are called from several places and none of them owns settings.
@@ -467,6 +487,7 @@ export async function renderHome(view) {
         // node now, so either check works; asking Home's own box stays the
         // more direct question and costs nothing.
         if (!heroBox.isConnected) { clearInterval(timer); return; }
+        if (isAsleep()) return;   // nobody is looking: hold this slide (idle.js)
         go(i + 1);
       }, 12000); // slow auto-advance
     };
@@ -642,14 +663,7 @@ export async function renderHome(view) {
         revealOnScroll([band]);
       }).catch(() => freeSlot.remove());
     };
-    if ("IntersectionObserver" in window) {
-      const io = new IntersectionObserver((entries, obs) => {
-        if (entries.some((e) => e.isIntersecting)) { obs.disconnect(); loadFree(); }
-      }, { rootMargin: "600px" });
-      io.observe(freeSlot);
-    } else {
-      loadFree();
-    }
+    whenNear(freeSlot, loadFree);
   }
 
   if (comingSlot) {
@@ -664,14 +678,7 @@ export async function renderHome(view) {
         revealOnScroll([row]);
       }).catch(() => comingSlot.remove());
     };
-    if ("IntersectionObserver" in window) {
-      const io = new IntersectionObserver((entries, obs) => {
-        if (entries.some((e) => e.isIntersecting)) { obs.disconnect(); loadComing(); }
-      }, { rootMargin: "600px" });
-      io.observe(comingSlot);
-    } else {
-      loadComing();
-    }
+    whenNear(comingSlot, loadComing);
   }
 
   if (dealsSlot) {
@@ -696,14 +703,7 @@ export async function renderHome(view) {
           .then(({ prices }) => applyKeyPrices(dealRow, prices)).catch(() => {});
       }).catch(() => dealsSlot.remove());
     };
-    if ("IntersectionObserver" in window) {
-      const io = new IntersectionObserver((entries, obs) => {
-        if (entries.some((e) => e.isIntersecting)) { obs.disconnect(); loadDeals(); }
-      }, { rootMargin: "600px" });
-      io.observe(dealsSlot);
-    } else {
-      loadDeals();  // very old engines: just load it
-    }
+    whenNear(dealsSlot, loadDeals);
   }
 
   if (dropsSlot) {

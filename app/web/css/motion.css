@@ -16,6 +16,35 @@
 .ol-planet { fill: color-mix(in srgb, var(--accent) 50%, white); }
 .ol-planet-in { fill: color-mix(in srgb, var(--accent) 62%, white); }
 .ol-core { fill: var(--accent); }
+/* the sidebar mark's planets are HTML (index.html) — same colours */
+.ol-x-out .ol-dot { background: color-mix(in srgb, var(--accent) 50%, white); }
+.ol-x-in .ol-dot { background: color-mix(in srgb, var(--accent) 62%, white); }
+.ol-core-dot { background: var(--accent); }
+
+/* ---- the sidebar mark's orbits, on the compositor ----
+   An ellipse is two sine waves a quarter-turn apart: x = -rx·cos, y = ry·sin.
+   Each is one transform swinging between -50% and +50% of its own box (the
+   orbit's bounding box, sidebar.css), half a period each way, on a sine ease.
+   Same path, period and phase as the SVG `animateMotion` it replaced (outer
+   16s from the left-hand end of the ring; inner 9s, begun 5s in), and — unlike
+   SMIL — it never touches the main thread. The resting transforms are where
+   the planets sat at t = 0, which is where reduced motion leaves them
+   (an animated element's resting rule is its finished pose). */
+@keyframes ol-x { from { transform: translateX(-50%); } to { transform: translateX(50%); } }
+@keyframes ol-y { from { transform: translateY(-50%); } to { transform: translateY(50%); } }
+.ol-x-out {
+  transform: translateX(-50%);
+  animation: ol-x 8s cubic-bezier(.37, 0, .63, 1) infinite alternate;
+}
+.ol-x-out > .ol-y { animation: ol-y 8s cubic-bezier(.37, 0, .63, 1) -4s infinite alternate; }
+.ol-x-in {
+  transform: translateX(47%);
+  animation: ol-x 4.5s cubic-bezier(.37, 0, .63, 1) -5s infinite alternate;
+}
+.ol-x-in > .ol-y {
+  transform: translateY(-17.1%);
+  animation: ol-y 4.5s cubic-bezier(.37, 0, .63, 1) -7.25s infinite alternate;
+}
 
 /* ---- reduce-motion: driven solely by the data attribute that theme.js sets
    from the Appearance choice (which already folds in the system pref when the
@@ -38,8 +67,24 @@ html[data-reduce-motion="on"] *::after {
   animation-delay: 0s !important;
   transition-delay: 0s !important;
 }
-/* SVG animateMotion (logo planets) ignores CSS animation rules; theme.js
-   pauses the SVG timeline directly when motion is reduced. */
+/* SVG animateMotion (the start-up mark's and orbitSpinner()'s planets)
+   ignores CSS animation rules; theme.js pauses those SVG timelines directly
+   when motion is reduced (idle.js syncMarks). The sidebar mark is CSS. */
+
+/* ---- asleep: nobody is looking (js/idle.js — the window is minimised, in
+   the tray, or has been in the background for a minute). idle.js puts this
+   class on every element running an INFINITE animation, and takes it off on
+   waking: the loop HOLDS where it is — paused, not cut, so it carries on from
+   the same frame and nothing jumps. A loop asks for a new frame sixty times a
+   second whether or not anyone sees it: idle on Home that was a quarter of a
+   core in the renderer and an eighth in the GPU process. Finite
+   animations are left alone — a
+   toast frozen at its first frame would be a toast nobody sees. ---- */
+.idle-hold,
+.idle-hold::before,
+.idle-hold::after {
+  animation-play-state: paused !important;
+}
 
 /* ============================================================
    Batch 1b — sidebar + now-playing motion (hover/state only, so it
@@ -160,6 +205,10 @@ html[data-reduce-motion="on"] *::after {
     var(--panel-solid) 30%, #ffffff12 50%, var(--panel-solid) 70%) 0 0 / 200% 100%;
   animation: skeleton-shimmer 1.4s ease-in-out infinite; border-radius: 10px;
 }
+/* a lazy Home shelf's skeleton, still more than 600px away: it holds still
+   until the fetch starts (home.js whenNear) — a shimmer nobody can see is a
+   repaint every frame for nothing */
+.skel-far .skel { animation-play-state: paused; }
 .skel-deal { width: 300px; height: 178px; }
 .skel-wide { width: 320px; height: 180px; border-radius: 12px; }
 .skel-poster { width: var(--poster-w); height: var(--poster-h); }

@@ -90,19 +90,28 @@
 <div id="nav-progress" aria-hidden="true"></div>
 <aside id="sidebar">
   <a id="brand" href="#/">
-    <svg id="brand-logo" class="brand-mark" viewBox="0 0 80 80" width="30" height="30" fill="none" aria-hidden="true">
-      <g transform="rotate(18 40 40)">
-        <ellipse class="ol-ring ol-ring-out" cx="40" cy="40" rx="32" ry="11"/>
-        <ellipse class="ol-ring ol-ring-in" cx="40" cy="40" rx="19" ry="7"/>
-        <circle class="ol-planet" r="5.5">
-          <animateMotion dur="16s" repeatCount="indefinite" path="M8,40 a32,11 0 1,0 64,0 a32,11 0 1,0 -64,0"/>
-        </circle>
-        <circle class="ol-planet ol-planet-in" r="4.3">
-          <animateMotion dur="9s" begin="-5s" repeatCount="indefinite" path="M21,40 a19,7 0 1,0 38,0 a19,7 0 1,0 -38,0"/>
-        </circle>
-      </g>
-      <circle class="ol-core" cx="40" cy="40" r="5"/>
-    </svg>
+    <!-- The same drawing as the start-up mark, but its planets are HTML riding
+         CSS transforms, not SVG `animateMotion`. SMIL runs on the page's
+         main thread: every frame repainted the mark and re-layered the whole
+         page under it, which on a big All games wall (well over a thousand
+         layers) was 70% of a core with nobody touching anything. A
+         transform animation runs on the compositor and costs the page
+         nothing. Rings below, planets over them, the core on top: the paint
+         order of the old SVG. Geometry:
+         surfaces/sidebar.css; motion: motion.css. -->
+    <span id="brand-logo" class="brand-mark" aria-hidden="true">
+      <svg class="ol-rings" viewBox="0 0 80 80" fill="none">
+        <g transform="rotate(18 40 40)">
+          <ellipse class="ol-ring ol-ring-out" cx="40" cy="40" rx="32" ry="11"/>
+          <ellipse class="ol-ring ol-ring-in" cx="40" cy="40" rx="19" ry="7"/>
+        </g>
+      </svg>
+      <span class="ol-orbit">
+        <span class="ol-x ol-x-out"><span class="ol-y"><i class="ol-dot"></i></span></span>
+        <span class="ol-x ol-x-in"><span class="ol-y"><i class="ol-dot"></i></span></span>
+      </span>
+      <i class="ol-core-dot"></i>
+    </span>
     <h1>orbit</h1>
   </a>
   <!-- data-tip, never title= (no native OS tooltip). This pill kept the Windows

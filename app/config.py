@@ -101,6 +101,11 @@ DEFAULT_SETTINGS = {
                 # and the tag ring all obey it at once, instead of one switch
                 # each
                 "clean_covers": False,
+                # the frosted glass (backdrop-filter blur) on the badges that sit
+                # ON cover art. On = the shipped look; off = a plain backing and
+                # ~5 fewer compositor layers per cover on All games. Read by
+                # display-apply.js.
+                "glass_badges": True,
                 # the caption under a cover draws the game's own logo art
                 # instead of its name (idea-logo-titles). Only means anything
                 # while `show_titles` is on — it replaces the text, it does not

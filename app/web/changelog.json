@@ -1,5 +1,17 @@
 [
   {
+    "version": "3.57.0",
+    "date": "2026-12-04",
+    "title": "orbit rests when you look away",
+    "intro": "orbit now goes quiet in the background and stays light however long it's open.",
+    "notes": [
+      "New: When orbit sits in the background for a minute, behind a game or on your other screen, its animations, the Home banner and its trailer hold still. They carry on the moment you come back.",
+      "New: A **Frosted glass on covers** switch in Settings › Appearance. Turning it off gives the badges a plain background and saves some CPU on big libraries.",
+      "Changed: Far less of your PC goes to orbit while it's open and you're not touching it. All games went from most of a processor core to a small slice of one.",
+      "Fixed: Memory no longer climbs the longer Home stays open. Trailers it has finished with are let go."
+    ]
+  },
+  {
     "version": "3.56.0",
     "date": "2026-12-04",
     "title": "What's new got easier to read",

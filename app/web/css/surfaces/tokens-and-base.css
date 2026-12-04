@@ -112,6 +112,12 @@
     radial-gradient(110% 75% at -5% 2%, #1a1b24 0%, transparent 52%),
     linear-gradient(180deg, #15161c 0%, #101117 100%);
   --art-wash: transparent;   /* set per-game by the colour engine */
+  /* A badge ON cover art with "Frosted glass on covers" switched off
+     (display.glass_badges, poster-grid.css): the badges' own ink, deeper,
+     because with no blur nothing evens the art out behind the glyph. No theme
+     overrides it — a cover is art in every theme, so its badges are dark on
+     Light too, which is why --bg-inset (pale on Light) cannot be it. */
+  --cover-chip-plain: #0b0d12d9;
 
   /* ---- THE stacking ladder (Z1) — every PAGE-LEVEL layer, bottom to top ----
      z-index INSIDE one card, panel or hero (0–8: a chip on a cover, the sticky

@@ -12,6 +12,7 @@ import { mediaUrl, WIDTHS } from "./game-art.js";
 import { getGame, getNowPlaying, endNowPlaying, getSettings, metadataStatus,
          notifyNative } from "./api.js";
 import { effectiveSecs } from "./game-signals.js";
+import { isAsleep, onSleepChange } from "./idle.js";
 import { esc, formatPlaytime } from "./text.js";
 
 const tasks = new Map(); // id -> {label, detail, done, total} (done==null → indeterminate)
@@ -225,7 +226,7 @@ function applyMetaStatus(s) {
 }
 
 async function poll() {
-  if (document.hidden) return;   // skip request churn while the window is hidden
+  if (isAsleep()) return;        // it only feeds the screen, and nobody is looking
   try { applyMetaStatus(await metadataStatus()); }
   catch { /* transient — next poll will catch up */ }
 }
@@ -236,10 +237,8 @@ export function startTaskbar() {
   // it, or minimized to the tray) exactly when the session ends, and that
   // is the moment worth reporting
   setInterval(pollNowPlaying, 5000);   // requirement: react within ~5 s
-  // resume immediately when the window comes back to the foreground
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) { poll(); pollNowPlaying(); }
-  });
+  // resume immediately when somebody is looking again (idle.js)
+  onSleepChange((asleep) => { if (!asleep) { poll(); pollNowPlaying(); } });
   poll();
   pollNowPlaying();
 }

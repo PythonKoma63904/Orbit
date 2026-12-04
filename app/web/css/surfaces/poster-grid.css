@@ -478,3 +478,24 @@ html[data-clean-covers="on"] .poster.tagged {
 html[data-clean-covers="on"] .poster.tagged:hover {
   box-shadow: 0 0 0 1px var(--line-strong), var(--card-glow);
 }
+
+/* "Frosted glass on covers" OFF (display.glass_badges, Settings -> Appearance;
+   default ON, the shipped look). Every badge that sits ON cover art is a
+   `backdrop-filter: blur()` and each is its own compositor layer — ~5 per
+   cover on All games, ~12% of a core whenever anything animates. Off = no
+   blur and a deeper backing from
+   the one token, so the glyphs stay readable; same place, same size.
+   `:where()` keeps this at 0,1,1: over each badge's own 0,1,0 rule (wherever
+   its surface file sits in the manifest), under the 0,2,0 hover and state
+   fills — the Play pill darkening, Install and the store heart going accent —
+   so only the RESTING backing changes. The keyboard-only controller badge
+   keeps its red backing (it is the message) and loses only the blur.
+   One list: a new badge on a cover with its own blur belongs in it.
+   Guarded by tests/test_glass_badges.py (computed style, real Edge). */
+html[data-glass-badges="off"] :where(.src-badge, .ach-chip, .hltb-chip,
+    .ctrl-badge:not(.ctrl-none), .poster-fav, .poster-play, .ach-crown,
+    .deal-wish) {
+  backdrop-filter: none;
+  background: var(--cover-chip-plain);
+}
+html[data-glass-badges="off"] :where(.ctrl-badge.ctrl-none) { backdrop-filter: none; }

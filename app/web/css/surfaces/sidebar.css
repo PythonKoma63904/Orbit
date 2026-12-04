@@ -83,10 +83,33 @@ html[data-wall-only="on"] #sidebar { display: none; }
   width: clamp(44px, calc(var(--sidebar-w) * .26), 74px);
   height: clamp(44px, calc(var(--sidebar-w) * .26), 74px);
   flex-shrink: 0;
+  position: relative;
   filter: drop-shadow(0 3px 11px var(--accent-glow));
   transition: transform var(--dur-2, .2s) var(--ease-out, ease);
 }
 #brand:hover .brand-mark { transform: translateY(-1px) scale(1.04); }
+/* The mark's drawing (index.html). Every length is a fraction of the old SVG's
+   80-unit viewBox, so it scales with the mark like the SVG did. Each orbit box
+   is its ellipse's bounding box (rings: rx 32 ry 11, rx 19 ry 7, centred on
+   40,40); a planet rides at the box centre, moved ±rx and ±ry by the two
+   nested transforms in motion.css. The whole set turns 18° — the SVG group's
+   `rotate(18 40 40)`. */
+.brand-mark > .ol-rings { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ol-orbit { position: absolute; inset: 0; transform: rotate(18deg); }
+.ol-x { position: absolute; }
+.ol-x-out { left: 10%; top: 36.25%; width: 80%; height: 27.5%; }
+.ol-x-in { left: 26.25%; top: 41.25%; width: 47.5%; height: 17.5%; }
+.ol-y { position: absolute; inset: 0; }
+.ol-dot {
+  position: absolute; left: 50%; top: 50%;
+  border-radius: 50%; transform: translate(-50%, -50%);
+}
+.ol-x-out .ol-dot { width: 17.1875%; height: 50%; }        /* r 5.5 */
+.ol-x-in .ol-dot { width: 22.6316%; height: 61.4286%; }    /* r 4.3 */
+.ol-core-dot {                                              /* r 5 at 40,40 */
+  position: absolute; left: 43.75%; top: 43.75%;
+  width: 12.5%; height: 12.5%; border-radius: 50%;
+}
 #brand h1 {
   font-family: var(--font-display);
   /* "the text a bit different": a display face at 2rem was carrying the whole

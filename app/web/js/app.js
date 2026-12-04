@@ -12,6 +12,7 @@ import { setRegion, fmtMoney } from "./money.js";
 import { loadPrefs, pref } from "./couch-prefs.js";
 import { registerSources } from "./labels.js";
 import { startTaskbar } from "./taskbar.js";
+import { watchIdle } from "./idle.js";
 import { initAddGame } from "./add-game.js";
 import { focusInto, keepTabIn } from "./dialogs.js";
 import { CATS, groupNotes, rich } from "./changelog-derive.js";
@@ -86,6 +87,7 @@ route("wallpaper", renderWallpaper);
   registerSources(Object.fromEntries(
     (settings.scan_roots ?? []).map((r) => [r.id, r.name])));
   applyDisplay(display);          // theme, accent, motion, covers, rail — before paint
+  watchIdle();                    // asleep while nobody is looking (idle.js)
   // Couch prefs into memory (and migrated out of localStorage on first run)
   // before anything can ask for one — the gamepad listener below reads them
   // synchronously and cannot await.

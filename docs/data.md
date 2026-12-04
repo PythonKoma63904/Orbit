@@ -102,7 +102,9 @@ default is `{}` is a *map* keyed by library ids (replaced whole) —
 `merge_duplicates` (true), `accent` (`""`), `theme` (`"midnight"`),
 `art_accent` (true), `accents` (`{}` map, accent per theme), `start_page`
 (`"home"`), `default_sort` (`"title"`), `reduce_motion` (`"off"`),
-`clean_covers` (false), `logo_titles` (false), `couch` (group:
+`clean_covers` (false), `glass_badges` (true: the badges on covers are
+frosted glass; false = a plain backing, no blur), `logo_titles` (false),
+`couch` (group:
 `autoEnter: "prompt"`, `openOn: "resume"`, `hideNoController: false`,
 `sounds: false`, `attractIdleMins: 4` (fractional allowed),
 `attractPool: "all"`, `look: ""`, `cardSize: "m"`), `nav` (group of booleans,

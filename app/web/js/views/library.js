@@ -26,6 +26,7 @@ import { showContextMenu, patchCopies, copyIds } from "../context-menu.js";
 import { openWhatToPlay } from "../whattoplay.js";
 import { esc, formatPlaytime, formatDate, firstSentence } from "../text.js";
 import { motionReduced } from "../theme.js";
+import { isAsleep, onSleepChange } from "../idle.js";
 import { coverFallback } from "../cover-fallback.js";
 import { effectiveSecs, lastPlayedMax } from "../game-signals.js";
 
@@ -61,7 +62,7 @@ let activeIds = new Set();
 // renders nothing for a game orbit has no list for.
 let container = null;
 let pollTimer = null;
-let visBound = false;                   // one-time visibilitychange catch-up listener
+let visBound = false;                   // the app-wide listeners are bound (bindOnce)
 let navQuiet = false;                   // skip the sidebar rebuild (typing)
 
 // Every string a sort compares goes through `str`: one row with a null
@@ -1294,9 +1295,40 @@ async function refresh() {
   update();
 }
 
+// The Library's two app-wide listeners, bound on the first visit and never
+// again. They are written HERE, at module level, and not inside
+// renderLibrary(): a closure keeps its whole enclosing scope, so the same two
+// arrow functions written inside the render function kept that FIRST visit's
+// `view` — every poster of the first wall — alive for as long as orbit ran,
+// even though neither of them mentions it (heap snapshot: a detached
+// <main id="view"> held by document → click listener → closure context `view`).
+function bindOnce() {
+  if (visBound) return;
+  visBound = true;
+  // resume at once when somebody is looking again (idle.js)
+  onSleepChange((asleep) => { if (!asleep && onLibrary()) poll(); });
+  // Close every popover on an outside click — the filter panel AND the
+  // View/⋯ pair, bound ONCE. These document listeners survive navigation, so
+  // a per-render bind stacks forever and each stale closure pins that
+  // render's whole detached DOM. `closePops` was bound here per render for
+  // three rounds (+1 listener every visit to the Library, never removed)
+  // while this very flag guarded its two neighbours. Look the popovers up in
+  // the live document each time instead of closing over a dead `view`.
+  document.addEventListener("click", (ev) => {
+    const wrap = document.querySelector("#view .filter-wrap");
+    const panel = document.querySelector("#view #filter-panel");
+    if (wrap && panel && !wrap.contains(ev.target)) panel.hidden = true;
+    for (const [btnSel, sel] of [["#view-btn", "#view-pop"], ["#more-btn", "#more-pop"]]) {
+      const pop = document.querySelector(`#view ${sel}`);
+      if (pop) pop.hidden = true;
+      document.querySelector(`#view ${btnSel}`)?.classList.remove("on");
+    }
+  });
+}
+
 async function poll() {
   if (!onLibrary()) { clearInterval(pollTimer); return; }
-  if (document.hidden) return;   // skip request churn while the window is hidden
+  if (isAsleep()) return;        // it only feeds the screen, and nobody is looking
   try {
     const [status, active] = await Promise.all([metadataStatus(), getActive()]);
     const chip = container.querySelector("#meta-progress");
@@ -1670,27 +1702,7 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
   renderFilterBar();
   clearInterval(pollTimer);
   pollTimer = setInterval(poll, 2000);
-  if (!visBound) {   // resume immediately when the window returns to the foreground
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
-    // Close every popover on an outside click — the filter panel AND the
-    // View/⋯ pair, bound ONCE. These document listeners survive navigation, so
-    // a per-render bind stacks forever and each stale closure pins that
-    // render's whole detached DOM. `closePops` was bound here per render for
-    // three rounds (+1 listener every visit to the Library, never removed)
-    // while this very flag guarded its two neighbours. Look the popovers up in
-    // the live document each time instead of closing over a dead `view`.
-    document.addEventListener("click", (ev) => {
-      const wrap = document.querySelector("#view .filter-wrap");
-      const panel = document.querySelector("#view #filter-panel");
-      if (wrap && panel && !wrap.contains(ev.target)) panel.hidden = true;
-      for (const [btnSel, sel] of [["#view-btn", "#view-pop"], ["#more-btn", "#more-pop"]]) {
-        const pop = document.querySelector(`#view ${sel}`);
-        if (pop) pop.hidden = true;
-        document.querySelector(`#view ${btnSel}`)?.classList.remove("on");
-      }
-    });
-    visBound = true;
-  }
+  bindOnce();
   // The cover counts were removed in round 16 on request, so the
   // wall no longer fetches them. The same numbers still feed the Achievements
   // screen, the game page and the backlog, all off /api/achievements/summary.

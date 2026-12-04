@@ -15,6 +15,7 @@
 // offer "Watch on YouTube" instead of a dead frame.
 
 import { openExternal } from "./api.js";
+import { isAsleep, onSleepChange } from "./idle.js";
 
 const HLS_OK = (() => {
   try { return document.createElement("video").canPlayType("application/vnd.apple.mpegurl") !== ""; }
@@ -86,6 +87,72 @@ function whenPlaying(el, ms) {
   });
 }
 
+// ── Letting go ───────────────────────────────────────────────────────────
+// A <video> that leaves the page is NOT let go by the engine. A Steam trailer
+// is a looping HLS stream that is always loading, and a media element that is
+// still loading is a "pending activity" — a garbage-collection root. Measured
+// on Home: every banner slide mounted a new trailer, and after ten minutes
+// 56 of them were still alive, detached, after a forced GC, each holding its decoder and buffers — the
+// renderer climbed from 380 MB to 1.4 GB. And each held more than itself:
+// leaving Home kept the whole Home page alive through the trailer's parents
+// (heap snapshot: <main id="view"> ← … ← <video> ← "Pending activities").
+// Emptying the source is what ends a media element's load, so every trailer
+// this module mounted is emptied the moment it is no longer in the page —
+// whichever surface took it out, and however.
+const live = new Set();          // trailers mounted here and still in the page
+const parked = new Set();        // ambient trailers paused for sleep (below)
+let leaving = null;              // watches the page only while `live` has any
+function sweep() {
+  for (const el of live) {
+    if (el.isConnected) continue;
+    live.delete(el);
+    parked.delete(el);
+    if (el.tagName === "VIDEO") {
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    }
+  }
+  if (!live.size && leaving) { leaving.disconnect(); leaving = null; }
+}
+function track(el) {
+  live.add(el);
+  if (leaving) return;
+  leaving = new MutationObserver(sweep);
+  leaving.observe(document.body, { childList: true, subtree: true });
+}
+
+// ── Holding still while nobody looks (idle.js) ───────────────────────────
+// An AMBIENT trailer — muted: the Home banner, couch, the wishlist page —
+// pauses when orbit goes to sleep and carries on from the same frame when it
+// wakes, and none starts while asleep. One the user turned the sound on for
+// is one they are listening to, and it keeps playing.
+const ytMuted = new WeakMap();   // a YouTube frame's mute, as last set here
+const isMuted = (el) => (el.tagName === "VIDEO" ? el.muted : ytMuted.get(el) !== false);
+const ytPost = (el, func, args = []) =>
+  el.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+onSleepChange((asleep) => {
+  if (asleep) {
+    for (const el of live) {
+      if (!isMuted(el)) continue;
+      if (el.tagName === "VIDEO") {
+        if (el.paused) continue;
+        el.pause();
+      } else {
+        ytPost(el, "pauseVideo");
+      }
+      parked.add(el);
+    }
+    return;
+  }
+  for (const el of parked) {
+    if (!el.isConnected) continue;
+    if (el.tagName === "VIDEO") el.play().catch(() => {});
+    else ytPost(el, "playVideo");
+  }
+  parked.clear();
+});
+
 function makeVideo(src, { controls, muted, loop }) {
   const v = document.createElement("video");
   v.muted = muted;
@@ -111,7 +178,9 @@ function makeVideo(src, { controls, muted, loop }) {
  */
 export async function playTrailer(box, o) {
   const opts = { muted: true, loop: true, controls: false, ...o };
-  const wanted = () => box.isConnected && (!opts.stillWanted || opts.stillWanted());
+  const wanted = () => box.isConnected && (!opts.stillWanted || opts.stillWanted())
+    && !(opts.muted && isAsleep());       // nobody is looking: the still art stays
+  if (!wanted()) return null;
   const steam = await steamTrailer(opts.owner);
   const tries = [];
   if (steam) tries.push(() => makeVideo(steam.hls, opts));
@@ -120,6 +189,7 @@ export async function playTrailer(box, o) {
     f.allow = "autoplay; encrypted-media; fullscreen";
     f.setAttribute("allowfullscreen", "");
     f.src = youtubeSrc(opts.youtube, opts);
+    ytMuted.set(f, opts.muted);
     return f;
   });
   for (const make of tries) {
@@ -128,6 +198,7 @@ export async function playTrailer(box, o) {
     el.className = opts.className || "";
     el.style.opacity = "0";                // hidden until it really plays
     box.insertBefore(el, opts.before && opts.before.parentNode === box ? opts.before : null);
+    track(el);
     const playing = whenPlaying(el, el.tagName === "VIDEO" ? STEAM_GRACE_MS : YOUTUBE_GRACE_MS);
     // `autoplay` alone does not start an HLS <video> in WebView2 (measured:
     // metadata loads, then it sits at 0:00) — start it. With sound it needs
@@ -156,10 +227,9 @@ export function setTrailerMuted(el, muted) {
     if (!muted) el.volume = 0.6;
     return;
   }
-  const post = (func, args = []) =>
-    el.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
-  post(muted ? "mute" : "unMute");
-  if (!muted) post("setVolume", [60]);
+  ytMuted.set(el, muted);
+  ytPost(el, muted ? "mute" : "unMute");
+  if (!muted) ytPost(el, "setVolume", [60]);
 }
 
 /** A "Watch on YouTube" button for a surface whose Play found nothing playable. */

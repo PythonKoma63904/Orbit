@@ -14,7 +14,7 @@ import { wallpaperSectionHTML, wireWallpaper } from "./settings-wallpaper.js";
 import { icon } from "../icons.js";
 import { applyAccent, applyReduceMotion, applyTheme, setUserAccent,
          setArtAccentEnabled, clearArtAccent, applyCleanCovers,
-         applyWallOnly } from "../theme.js";
+         applyWallOnly, applyGlassBadges } from "../theme.js";
 import { applyDisplay } from "../display-apply.js";
 import { onViewGone } from "../router.js";
 import { LOOKS, lookById, lookPatch, currentLook, resetPatch, RESET_GROUPS,
@@ -190,6 +190,11 @@ function renderAppearance(panel, s) {
       <p class="hint">Hides the store badge, the time-to-beat chip, the
         controller mark and the heart on every cover. The buttons that appear
         when you point at a card all stay.</p>
+      <label class="check-row" style="margin-top:12px"><input type="checkbox"
+        id="glass-badges" ${d.glass_badges !== false ? "checked" : ""}> Frosted
+        glass on covers</label>
+      <p class="hint">Turn off to save some CPU on large libraries; badges get
+        a plain background instead.</p>
       <label class="check-row" style="margin-top:12px"><input type="checkbox"
         id="art-accent" ${d.art_accent !== false ? "checked" : ""}> Tint the app
         with each game's artwork</label>
@@ -381,6 +386,10 @@ function renderAppearance(panel, s) {
   panel.querySelector("#clean-covers").addEventListener("change", (e) => {
     save({ clean_covers: e.target.checked });
     applyCleanCovers(e.target.checked);      // live, no reload
+  });
+  panel.querySelector("#glass-badges").addEventListener("change", (e) => {
+    save({ glass_badges: e.target.checked });
+    applyGlassBadges(e.target.checked);      // live, no reload
   });
   // Same shape as clean-covers: this pane's serialised `save`, then apply.
   // NOT sidebar-resize.js's setWallOnly — that one does its own read/modify/

@@ -1,4 +1,6 @@
 // User theming applied at the document level (accent colour, sidebar visibility).
+import { syncMarks } from "./idle.js";
+
 const ACCENT_VARS = ["--accent", "--accent-hover", "--accent-soft", "--accent-glow"];
 
 export function applyAccent(color) {
@@ -68,10 +70,9 @@ export function applyReduceMotion(mode = "off") {
   // moment this runs. Selecting by id froze the small one and left the big one
   // turning. (Marks created after this point — `orbitSpinner()` inside a view
   // that renders later — keep their own timeline; SMIL has no global switch.)
-  for (const svg of document.querySelectorAll(
-      ".brand-mark, .orbit-load, .boot-mark")) {
-    reduced ? svg.pauseAnimations?.() : svg.unpauseAnimations?.();
-  }
+  // idle.js owns the loop: a mark is also paused while orbit is asleep, and
+  // the two reasons must not undo each other.
+  syncMarks();
 }
 
 // Read the EFFECTIVE reduced-motion state — the attribute applyReduceMotion set,
@@ -90,6 +91,15 @@ export function motionReduced() {
 // a reason to be there at rest; this is the escape hatch for when it doesn't.
 export function applyCleanCovers(on) {
   document.documentElement.setAttribute("data-clean-covers", on ? "on" : "off");
+}
+
+// "Frosted glass on covers" (display.glass_badges): off takes the blur off
+// every badge that sits on cover art (store, controller, heart, time-to-beat,
+// unlock count, the Play pill) — one attribute on the ROOT, like clean-covers,
+// so every surface's badges obey the one rule in poster-grid.css. No attribute
+// reads as ON, the shipped look, so nothing flashes before settings arrive.
+export function applyGlassBadges(on) {
+  document.documentElement.setAttribute("data-glass-badges", on ? "on" : "off");
 }
 
 // "Wall-only": the sidebar leaves entirely and the covers get the whole

@@ -90,6 +90,8 @@ export const RESET_KEYS = [
   // show_titles for the same reason it does: this is how orbit DRAWS the wall,
   // not a fact about the library
   "clean_covers", "logo_titles",
+  // …and whether the badges on them are frosted glass or plain
+  "glass_badges",
   // How wide the rail is and whether it is there at all are the same
   // question, so they answer to the same button.
   "wall_only",
@@ -105,8 +107,8 @@ export const RESET_KEYS = [
 export const RESET_GROUPS = [
   ["the theme, the accent colour and the artwork tint",
    ["theme", "accent", "accents", "art_accent"]],
-  ["cover size, titles (and logo titles) and \"Nothing on the artwork\"",
-   ["poster_size", "show_titles", "logo_titles", "clean_covers"]],
+  ["cover size, titles (and logo titles), \"Nothing on the artwork\" and the frosted glass on covers",
+   ["poster_size", "show_titles", "logo_titles", "clean_covers", "glass_badges"]],
   ["grid or list, how the library and the wishlist are sorted, and merged duplicates",
    ["library_view", "default_sort", "wishlist_sort", "merge_duplicates"]],
   ["motion, Home's trailers and the launch splash screen",
