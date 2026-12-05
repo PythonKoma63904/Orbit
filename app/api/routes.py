@@ -3340,6 +3340,9 @@ def store_dlc_deals():
             return jsonify({"deals": fetcher(get_conn())})
         settings = config.load_settings(current_app.config["DATA_DIR"])
         key = settings.get("itad_api_key", "")
+        if not key:
+            # nobody was asked, so the tab may not say "nothing is on sale"
+            return jsonify({"deals": [], "needs_key": True})
         official = bool(settings.get("official_stores_only"))
         # strict: a request that FAILED must raise, so deals_for can tell "ITAD
         # does not know this DLC" (remembered) from "ITAD did not answer" (not)

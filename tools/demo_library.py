@@ -15,7 +15,16 @@ does NOT own - is what IGDB would answer for "The full series"; the demo has no
 IGDB key, so `--serve` answers that one question from `SERIES` below (public
 facts: names, release years, Steam art) and nothing else. The library also
 ships a folder of empty stand-in game folders (`drive/EA Games`, an .exe
-each) for the "link a game folder" demo.
+each) for the "link a game folder" demo; when that folder is linked, its
+games get the public Steam facts and art the build saved for them - what a
+metadata key fetches a moment later (`DemoFolderMeta`).
+
+The Store's purple key-icon line - the cheapest price across shops - needs an
+IsThereAnyDeal key. `--serve` stands in for ITAD for that one question with
+PUBLIC prices from CheapShark (key-less, US dollars, which is the demo's
+region), answered in ITAD's own shapes so orbit's parser and its "does it beat
+the sale?" rule run unchanged (`DemoDeals`). The only key involved is the
+placeholder `DEMO_ITAD_KEY`, which never leaves the process.
 
 Facts and art are PUBLIC Steam store data, fetched by appid without a key or an
 account: store details (summary, developer, release date, controller support,
@@ -41,7 +50,9 @@ import os
 import random
 import shutil
 import sys
+import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -181,10 +192,12 @@ SERIES = {
 }
 # A folder of games no launcher reports (the EA app has no connector): empty
 # stand-in folders with an .exe each, for linking a game folder in Settings.
-EA_FOLDER = {"Battlefield 1": "bf1.exe", "Dead Space": "Dead Space.exe",
-             "Mirrors Edge Catalyst": "MirrorsEdgeCatalyst.exe",
-             "Need for Speed Unbound": "NeedForSpeedUnbound.exe",
-             "STAR WARS Jedi Survivor": "JediSurvivor.exe"}
+# folder: (exe, Steam appid for its public facts and art, genres)
+EA_FOLDER = {"Battlefield 1": ("bf1.exe", 1238840, [SHOOT]),
+             "Dead Space": ("Dead Space.exe", 1693980, [SHOOT, ADV]),
+             "Mirrors Edge Catalyst": ("MirrorsEdgeCatalyst.exe", 1233570, [PLAT, ADV]),
+             "Need for Speed Unbound": ("NeedForSpeedUnbound.exe", 1846380, ["Racing"]),
+             "STAR WARS Jedi Survivor": ("JediSurvivor.exe", 1774580, [ADV, HACK])}
 
 # IGDB-style themes and keywords (what the Stats playstyle radar reads)
 THEMES = {
@@ -649,10 +662,37 @@ def build(out: Path, cache: Path) -> None:
                          "store_url": f"https://store.steampowered.com/app/{appid}/"})
         series[str(fid)] = rows
     (out / "series.json").write_text(json.dumps(series, indent=1), encoding="utf-8")
-    for folder, exe in EA_FOLDER.items():
+    folder_meta = {}
+    for folder, (exe, appid, genres) in EA_FOLDER.items():
         game = out / "drive" / "EA Games" / folder
         game.mkdir(parents=True)
         (game / exe).write_bytes(b"")      # never run: the demo launches nothing
+        # what a metadata key fetches for it once the folder is linked
+        d, item = appdetails(f, appid), store_assets(f, appid)
+        art = {"cover_path": asset_url(item, "library_capsule", "library_capsule_2x"),
+               "background_path": asset_url(item, "library_hero_2x", "library_hero"),
+               "logo_path": f"{CDN}steam/apps/{appid}/logo.png"}
+        rels = {}
+        for key, url in art.items():
+            src = url and f.file(f"{appid}/{key.split('_')[0]}"
+                                 f"{Path(urllib.parse.urlparse(url).path).suffix}", url)
+            if src:
+                rel = f"folder-art/{appid}/{src.name}"
+                (out / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, out / rel)
+                rels[key] = rel
+        mp, coop = multiplayer_of(d)
+        folder_meta[folder] = {"art": rels, "meta": {
+            "summary": html.unescape(d.get("short_description") or "") or None,
+            "genres": genres,
+            "developer": (d.get("developers") or [None])[0],
+            "publisher": (d.get("publishers") or [None])[0],
+            "release_date": release_iso((d.get("release_date") or {}).get("date")),
+            "critics_rating": (d.get("metacritic") or {}).get("score"),
+            "multiplayer": mp, "coop": coop,
+            "controller_support": parse_controller_support(d)}}
+    (out / "folder_meta.json").write_text(json.dumps(folder_meta, indent=1),
+                                          encoding="utf-8")
 
     settings = config.load_settings(out)
     settings.update(onboarded=True, store_region="US",
@@ -763,6 +803,126 @@ class DemoSeries:
     games_in_collection = games_in_franchise
 
 
+class DemoFolderMeta:
+    """Stands in for the metadata keys at ONE moment: when linking the demo's
+    own `drive` folder adds its games (POST /api/folders/confirm queues them
+    with the worker), they get the public Steam facts and art the build saved
+    in folder_meta.json - what an IGDB or SteamGridDB key fetches a few seconds
+    later. Everything else is the real worker's, which the demo never starts."""
+
+    def __init__(self, out: Path, worker):
+        self.out, self.worker = out, worker
+        path = out / "folder_meta.json"
+        self.meta = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+    def __getattr__(self, name):
+        return getattr(self.worker, name)
+
+    def enqueue_unmatched(self, respect_strikes: bool = False) -> int:
+        conn = db.connect(self.out / "library.db")
+        try:
+            rows = conn.execute("SELECT id, title FROM games WHERE cover_path IS NULL"
+                                ).fetchall()
+            for row in rows:
+                m = self.meta.get(row["title"])
+                if not m:
+                    continue
+                rels = {}
+                for key, src in m["art"].items():   # orbit's layout: media/<kind>/<id>.<ext>
+                    folder = {"cover_path": "covers", "background_path": "backgrounds",
+                              "logo_path": "logos"}[key]
+                    rel = f"{folder}/{row['id']}{Path(src).suffix}"
+                    (self.out / "media" / folder).mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(self.out / src, self.out / "media" / rel)
+                    rels[key] = rel
+                games_repo.apply_metadata(conn, row["id"], m["meta"], rels, "auto")
+        finally:
+            conn.close()
+        return 0
+
+
+CHEAPSHARK = "https://www.cheapshark.com/api/1.0/"
+# CheapShark asks automated clients to say who they are; a name, no contact
+CHEAPSHARK_UA = {"User-Agent": "orbit-demo-library/1.0 (README demo recorder)"}
+DEMO_ITAD_KEY = "demo-placeholder-not-a-real-key"
+
+
+class DemoDeals:
+    """Stands in for IsThereAnyDeal for ONE question - the cheapest price
+    across shops for the Steam games on screen (the purple key-icon line on
+    Store and Home deal cards, POST /api/store/prices) - with PUBLIC prices
+    from CheapShark (key-less; US dollars, the demo's region). It answers in
+    ITAD's own shapes (/games/lookup/v1, /games/prices/v2), so orbit's parser,
+    its lookup cache and its "does it beat the sale?" rule run unchanged.
+
+    CheapShark is strict: a burst of ~50 lookups locked this PC out for an
+    hour. So one request per GAP seconds, every appid -> game id answer kept
+    on disk beside the demo's downloads (it never changes), and a 429 obeyed
+    until its Retry-After. orbit gives the lookups 12 s a request, so a page
+    is resolved over a few visits - the recorder warms it before recording."""
+
+    GAP = 1.2
+
+    def __init__(self, cache: Path):
+        self.ids_file = cache / "cheapshark-ids.json"
+        self.ids = (json.loads(self.ids_file.read_text(encoding="utf-8"))
+                    if self.ids_file.exists() else {})
+        self.stores: dict | None = None
+        self.entries: dict = {}             # CheapShark game id -> ITAD-shaped entry
+        self.next_at = self.blocked_until = 0.0
+        self.lock = threading.Lock()
+
+    def _get(self, path: str):
+        with self.lock:                     # waitress serves on 8 threads
+            if time.time() < self.blocked_until:
+                raise RuntimeError("CheapShark asked us to wait")
+            time.sleep(max(0.0, self.next_at - time.time()))
+            self.next_at = time.time() + self.GAP
+            req = urllib.request.Request(CHEAPSHARK + path, headers=CHEAPSHARK_UA)
+            try:
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return json.load(r)
+            except urllib.error.HTTPError as exc:
+                if exc.code == 429:
+                    wait = int(exc.headers.get("Retry-After") or 600)
+                    self.blocked_until = time.time() + wait
+                    print(f"  CheapShark: too many requests, quiet for {wait} s")
+                raise
+
+    def lookup(self, appid) -> dict:
+        appid = str(appid)
+        if appid not in self.ids:
+            try:
+                rows = self._get("games?" + urllib.parse.urlencode({"steamAppID": appid}))
+                hit = next((g for g in rows if g.get("steamAppID") == appid), None)
+                self.ids[appid] = hit and hit["gameID"]
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:         # did not answer: not remembered
+                    raise
+                self.ids[appid] = None      # CheapShark has never heard of it
+            self.ids_file.parent.mkdir(parents=True, exist_ok=True)
+            self.ids_file.write_text(json.dumps(self.ids), encoding="utf-8")
+        gid = self.ids[appid]
+        return {"found": True, "game": {"id": gid}} if gid else {"found": False}
+
+    def prices(self, ids) -> list[dict]:
+        if self.stores is None:
+            self.stores = {s["storeID"]: s["storeName"] for s in self._get("stores")}
+        todo = [i for i in ids if i not in self.entries]
+        for n in range(0, len(todo), 25):          # CheapShark's batch limit
+            got = self._get("games?" + urllib.parse.urlencode(
+                {"ids": ",".join(todo[n:n + 25])}))
+            for gid, g in got.items():
+                self.entries[gid] = {"id": gid, "deals": [{
+                    "shop": {"name": self.stores.get(d["storeID"], "")},
+                    "price": {"amount": float(d["price"]), "currency": "USD"},
+                    "regular": {"amount": float(d["retailPrice"])},
+                    "cut": round(float(d["savings"])),
+                    "url": "https://www.cheapshark.com/redirect?dealID=" + d["dealID"]}
+                    for d in g.get("deals") or []]}
+        return [self.entries[i] for i in ids if i in self.entries]
+
+
 def demo_scan_root(out: Path):
     """scanner.scan_root, kept inside the demo: its own `drive` folder is
     scanned for real (also through a `subst` drive letter that points there),
@@ -788,13 +948,19 @@ def serve(out: Path, port: int) -> None:
     """The real app over the demo dir, with every seam that reaches this PC
     replaced: no launcher detection, no account sync, no captures folders, a
     FakeDesktop so the Wallpaper room can never change this PC's wallpaper,
-    and folder scans kept inside the demo dir. There is no IGDB key: only a
-    series page's "which games are in this series" gets an answer (DemoSeries)."""
+    and folder scans kept inside the demo dir. There are no keys: a series
+    page's "which games are in this series" (DemoSeries), the linked folder's
+    art (DemoFolderMeta) and the Store's cheapest-key line (DemoDeals) get a
+    stand-in answer, each scoped to the one request that asks, and nothing else."""
     from flask import has_request_context, request
     from waitress import serve as waitress_serve
 
+    from app import price_compare
     from app.server import create_app
     from tests.wallpaper_fake import FakeDesktop
+
+    def asking(path: str) -> bool:
+        return has_request_context() and request.path == path
     app = create_app(out)
     app.config["PROVIDERS"] = []
     app.config["CONNECTORS"] = []
@@ -806,6 +972,18 @@ def serve(out: Path, port: int) -> None:
     app.config["IGDB_FACTORY"] = lambda: (
         series if has_request_context() and request.path.startswith("/api/collections/")
         and request.path.endswith("/more") else None)
+    app.config["METADATA_WORKER"] = DemoFolderMeta(out, app.config["METADATA_WORKER"])
+    app.config["HAS_KEYS"] = lambda: asking("/api/folders/confirm")
+    deals = DemoDeals(out.with_name(out.name + "-cache"))
+    app.config["ITAD_KEY_GETTER"] = lambda: (
+        DEMO_ITAD_KEY if asking("/api/store/prices") else "")
+    cheapest = price_compare.cheapest_prices      # the route calls it by name
+
+    def demo_cheapest(appids, **kw):
+        if kw.get("country") != "US":     # CheapShark's prices are US dollars
+            return {}
+        return cheapest(appids, **kw, lookup_get=deals.lookup, prices_post=deals.prices)
+    price_compare.cheapest_prices = demo_cheapest
     print(f"serving the demo library on http://127.0.0.1:{port}/")
     waitress_serve(app, host="127.0.0.1", port=port, threads=8)
 

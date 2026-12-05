@@ -8,14 +8,17 @@
 Writes into docs/screenshots/ (`--out` to change):
   home / library / game / couch / stats / wishlist / wallpaper / store /
   home-free / collections / folders.webp — every clip 1600x900, ONE feature
-  each, on one page (home.webp is the README's hero) — the 1920x1080 JPG
+  each (home.webp is the README's hero; folders ends on the folder's own
+  page) — the 1920x1080 JPG
   stills the README already names, and social-preview.png (1280x640,
   GitHub's "social preview"). hero.webp, the round-33 page-to-page tour, is
   no longer recorded: a clip shows one thing.
 
   store and home-free show the LIVE store (Steam's sale, Epic's and GOG's free
   games) as it is on the day they are recorded: the games in them change
-  every week, and an empty week shows an empty band. folders links the demo's
+  every week, and an empty week shows an empty band. The Store's purple
+  key-price lines come from the demo's IsThereAnyDeal stand-in (CheapShark's
+  public prices, asked slowly: the scene warms them first). folders links the demo's
   own `drive/EA Games` through a temporary `subst` drive letter (E: if it is
   free), so the path on screen is short and names nothing on this PC; the
   letter is removed when the scene ends.
@@ -427,7 +430,7 @@ class Rec:
           window.dispatchEvent(new Event('gamepadconnected')); })()""")
 
     PAD = {"A": 0, "B": 1, "X": 2, "Y": 3, "LB": 4, "RB": 5, "LT": 6, "RT": 7,
-           "up": 12, "down": 13, "left": 14, "right": 15}
+           "start": 9, "up": 12, "down": 13, "left": 14, "right": 15}
 
     def pad(self, button: str, hold: float = 0.1):
         n = self.PAD[button]
@@ -824,25 +827,45 @@ def game(r: Rec):
 
 @scene()
 def couch(r: Rec):
-    """Couch mode on an (emulated) Xbox pad, on its Home tab only: along the
-    shelf, down a row and back, and home to the first card again."""
+    """Couch mode on an (emulated) Xbox pad, never leaving it: along the Home
+    shelf, down a row and back, then Start opens the Quick menu, down to
+    "Browse all genres…", A opens the genre grid, a few tiles across and
+    down, B back to Home and left to the first card again.
+
+    The menu opens on Stardew Valley: the accent follows the focused game's
+    art, and Diablo IV's red read as an error on every highlighted line."""
     r.go("/fullscreen", until="document.querySelector('.fs2 .fs-card')", settle=2.5)
     r.js("document.querySelector('.fs2')?.focus()")
     r.pad_connect()
     time.sleep(0.6)
     r.record_start("couch", (1600, 900))
     time.sleep(0.6)
-    for _ in range(3):
-        r.pad("right")
-        time.sleep(0.75)
-    r.pad("down")
-    time.sleep(1.1)
-    r.pad("up")
+    for move, beat in (("right", 0.7), ("right", 0.7), ("down", 1.0), ("up", 0.9),
+                       ("left", 0.8)):
+        r.pad(move)
+        time.sleep(beat)
+    r.pad("start")
+    r.wait_for("document.querySelector('.fs-list-item')", 5)
     time.sleep(0.9)
-    for _ in range(3):
-        r.pad("left")
-        time.sleep(0.55)
+    # the menu's lines depend on the game in focus (a wallpaper line or not)
+    at = r.js("[...document.querySelectorAll('.fs-list-item')]"
+              ".findIndex(b => b.textContent.startsWith('Browse all genres'))")
+    for _ in range(at):
+        r.pad("down")
+        time.sleep(0.32)
     time.sleep(0.5)
+    r.pad("A")
+    r.wait_for("document.querySelector('.fs-genre-tile')", 5)
+    time.sleep(1.2)
+    for move in ("right", "right", "down"):
+        r.pad(move)
+        time.sleep(0.55)
+    time.sleep(0.8)
+    r.pad("B")
+    r.wait_for("document.querySelector('.fs2 .fs-card') && !document.querySelector('.fs-genre-tile')", 5)
+    time.sleep(1.0)
+    r.pad("left")
+    time.sleep(1.0)
     return r.record_stop()
 
 
@@ -909,28 +932,81 @@ def wallpaper(r: Rec):
 
 @scene()
 def store(r: Rec):
-    """The Store page: rest on two deals, open "Free to grab" (the week's
-    free games from Epic, Steam and GOG), rest on one, and back to "On sale".
-    Both tabs are opened once before recording, so their answers and art are
-    warm and "On sale" comes back exactly as the clip began."""
-    full = "document.querySelectorAll('#store-body .deal-card').length >= 12"
+    """The Store page: rest on two deals that carry the purple key-icon line
+    - the cheapest price across shops, which a free IsThereAnyDeal key adds
+    (the demo stands in for it: DemoDeals) - scrolling down to them first
+    when they sit below the fold, and back up; open "Free to grab" (the
+    week's free games from Epic, Steam and GOG), rest on one, and back to
+    "On sale". Only a deal some other shop sells for less gets the line, so
+    which two it is changes with the day's prices.
+
+    Both tabs are opened before recording, so their answers and art are warm
+    and "On sale" comes back exactly as the clip began. The key lines patch in
+    after the cards, and the stand-in resolves a page over a few visits (it
+    asks CheapShark slowly), so "On sale" is re-opened until every deal on the
+    page has been looked up (its answers are kept in the demo's cache)."""
+    full = "document.querySelectorAll('#store-body .deal-card').length >= 16"
+    cards = "[...document.querySelectorAll('#store-body .deal-card')].slice(0, 16)"
     r.go("/store", until=full, settle=1.0)
-    r.js("document.querySelector('.store-tab[data-tab=free]').click()")
-    r.wait_for("document.querySelector('#store-body .free-card')", 20)
-    time.sleep(1.5)
-    r.js("document.querySelector('.store-tab[data-tab=onsale]').click()")
-    r.wait_for(f"{full} && {IMGS}", 20)
+    ids_file = r.server.dir.with_name(r.server.dir.name + "-cache") / "cheapshark-ids.json"
+    # every deal on the page: orbit prices them all at once, and one still to
+    # look up makes the whole answer wait for it (the lines pop in late)
+    want = r.js("[...document.querySelectorAll('#store-body .deal-card')]"
+                ".map(c => c.dataset.appid).filter(Boolean)")
+
+    def reopen():
+        r.js("document.querySelector('.store-tab[data-tab=free]').click()")
+        r.wait_for("document.querySelector('#store-body .free-card')", 20)
+        time.sleep(1.5)
+        r.js("document.querySelector('.store-tab[data-tab=onsale]').click()")
+        r.wait_for(f"{full} && {IMGS}", 20)
+    for _ in range(8):
+        time.sleep(13)                               # orbit's 12 s lookup budget
+        known = json.loads(ids_file.read_text()) if ids_file.exists() else {}
+        missing = [a for a in want if a not in known]
+        print(f"  of {len(want)} deals, not looked up yet: {len(missing)}")
+        reopen()                                     # asks again, and prices them all
+        if not missing:
+            break
+    keyed_js = f"{cards}.map((c, i) => c.querySelector('.deal-key') ? i : -1).filter(i => i >= 0)"
+    r.wait_for(f"{keyed_js}.length >= 2", 20)
+    keyed = r.js(keyed_js)
+    print(f"  deals with a key-price line: {keyed}")
+    if len(keyed) < 2:
+        print("  ! fewer than two key-price lines in the first 16 deals")
+    picks = (keyed + [1, 2])[:2]
+    all_keyed = " && ".join(f"{cards}[{i}]?.querySelector('.deal-key')" for i in keyed) or "true"
+    # scroll just far enough that both picks sit whole above the bottom edge
+    low = max(r.box("#store-body .deal-card", i)["b"] for i in picks)
+    depth = max(0, round(low - 900 + 36))
     r.sidebar()
-    time.sleep(2.0)                                  # the cards' reveal
     first = r.box("#store-body .deal-card", 3)
     rest = (first["r"] + (1600 - first["r"]) / 2, 520)   # the margin: no hover
     r.place(*rest)
+    if depth:                                        # load the art down there once
+        r.js(f"document.querySelector('#view').scrollTo(0, {depth})")
+        r.wait_for(IMGS, 15)
+        time.sleep(1.0)
+        r.js("document.querySelector('#view').scrollTo(0, 0)")
+    time.sleep(2.0)                                  # the cards' reveal
     r.record_start("store", (1600, 900))
     time.sleep(0.5)
-    r.to("#store-body .deal-card", 1, dur=0.75)
-    time.sleep(1.0)
-    r.to("#store-body .deal-card", 2, dur=0.45)
-    time.sleep(1.0)
+    if depth:
+        r.wheel(depth, 0.9)
+        time.sleep(0.3)
+    for k, (i, glide, dwell) in enumerate(zip(picks, (0.8, 0.6), (1.7, 1.7))):
+        if len(keyed) >= 2:
+            # the tip under the end of the purple line (it brightens on
+            # hover) - pointing at it, covering none of it
+            line = r.box("#store-body .deal-card .deal-key", k)
+            r.glide(line["r"] - 1, line["b"] - 1, glide)
+        else:
+            r.to("#store-body .deal-card", i, dur=glide, dy=-30)   # over the art
+        time.sleep(dwell)
+    if depth:
+        r.glide(*rest, 0.6)
+        r.wheel(-depth, 0.9)
+        time.sleep(0.2)
     r.to(".store-tab[data-tab=free]", dur=0.7)
     time.sleep(0.12)
     r.click()
@@ -941,7 +1017,7 @@ def store(r: Rec):
     r.to(".store-tab[data-tab=onsale]", dur=0.8)
     time.sleep(0.12)
     r.click()
-    r.wait_for(f"{full} && {IMGS}", 10)
+    r.wait_for(f"{full} && {IMGS} && {all_keyed}", 10)
     time.sleep(1.3)
     r.glide(*rest, 0.7)
     time.sleep(0.4)
@@ -1044,13 +1120,15 @@ def collections(r: Rec):
 @scene()
 def folders(r: Rec):
     """Settings -> Game folders: link a folder no launcher reports (an EA app
-    library) and orbit lists the games it found there to confirm. Ends held
-    on the new folder, which is removed again afterwards.
+    library), orbit lists the games it found there to confirm, the folder
+    lands in the sidebar - and a click on it opens its games on the wall.
+    Ends held there; the folder is removed again afterwards.
 
     The folder is the demo's own `drive/EA Games`, reached through a `subst`
     drive letter for the length of the scene. Outside the app window there is
     no Windows folder picker, so "Add folder" asks for the path in orbit's own
-    dialog - which is what this records."""
+    dialog - which is what this records. The games' covers are what a
+    metadata key fetches for them (the demo stands in: DemoFolderMeta)."""
     s = r.server
     letter = next(c for c in "EFGHIJKLMNOPQRSTUVWXYZ" if not Path(f"{c}:\\").exists())
     path = f"{letter}:\\EA Games"
@@ -1087,11 +1165,21 @@ def folders(r: Rec):
         r.to(".review-add", dur=0.6)
         time.sleep(0.12)
         r.click()
+        fid = next(f["id"] for f in s.api("GET", "/api/folders") if f["name"] == "EA Games")
+        nav = f'#nav .nav-item[data-provider="{fid}"]'
         r.wait_for("document.querySelectorAll('#fld-list .folder-row').length >= 2"
-                   " && document.querySelector('#nav').textContent.includes('EA Games')", 15)
-        time.sleep(0.3)
-        r.glide(*rest, 0.7)
-        time.sleep(2.0)
+                   f" && document.querySelector('{nav}')", 15)
+        time.sleep(0.9)
+        r.to(nav, dur=0.9)
+        time.sleep(0.15)
+        r.click()
+        r.wait_for(f"location.hash.startsWith('#/library') && {IMGS}"
+                   " && document.querySelectorAll('.poster img').length >= 5", 15)
+        time.sleep(0.9)
+        r.to(".poster", 1, dur=0.8)                  # Dead Space, and its card
+        time.sleep(1.6)
+        r.glide(*rest, 0.8)
+        time.sleep(1.4)
         return r.record_stop()
     finally:
         unlink()

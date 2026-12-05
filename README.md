@@ -62,10 +62,10 @@ My games were spread over Steam, Epic, GOG, the Xbox app, Ubisoft Connect and Ba
 
 <table>
   <tr>
-    <td width="58%"><img src="docs/screenshots/store.webp" width="100%" alt="The Store page: the pointer rests on two Steam deals, opens Free to grab with this week's free game from Epic and next week's, rests on it, and goes back to On sale"></td>
+    <td width="58%"><img src="docs/screenshots/store.webp" width="100%" alt="The Store page: the pointer rests on two Steam deals that show a cheaper price at another shop in purple, next to a key icon, opens Free to grab with this week's free game from Epic and next week's, rests on it, and goes back to On sale"></td>
     <td>
       <h3>Deals and free games</h3>
-      <p>The Store page has Steam's sale, cheap finds, and upcoming games picked for your taste.</p>
+      <p>The Store page has Steam's sale, cheap finds, and upcoming games picked for your taste. The purple price with the key icon is the cheapest price across shops; it needs a free IsThereAnyDeal key.</p>
       <p>Plus this week's free games from Epic, Steam and GOG, also on Home, so you never miss one.</p>
     </td>
   </tr>
@@ -86,11 +86,11 @@ My games were spread over Steam, Epic, GOG, the Xbox app, Ubisoft Connect and Ba
 
 <table>
   <tr>
-    <td width="58%"><img src="docs/screenshots/couch.webp" width="100%" alt="Couch mode moved with a controller: along the Continue playing shelf, down a row and back, with the art above changing to the game in focus"></td>
+    <td width="58%"><img src="docs/screenshots/couch.webp" width="100%" alt="Couch mode moved with a controller: along the Continue playing shelf and down a row and back, with the art above changing to the game in focus; then Start opens the Quick menu, Browse all genres opens the genre grid, and B goes back to the shelf"></td>
     <td>
       <h3>Couch mode</h3>
       <p>Pick up an Xbox or PlayStation controller and orbit offers a full-screen mode for the TV.</p>
-      <p>Big art, shelves you move through with the stick, and button prompts that match your pad.</p>
+      <p>Big art, shelves and a genre grid you move through with the stick, and button prompts that match your pad.</p>
     </td>
   </tr>
 </table>
@@ -110,11 +110,11 @@ My games were spread over Steam, Epic, GOG, the Xbox app, Ubisoft Connect and Ba
 
 <table>
   <tr>
-    <td width="58%"><img src="docs/screenshots/folders.webp" width="100%" alt="Settings, Game folders: Add folder, the path E:\EA Games typed in, orbit lists the five games it found there to confirm, and the EA Games folder appears with 5 games, in Settings and in the sidebar"></td>
+    <td width="58%"><img src="docs/screenshots/folders.webp" width="100%" alt="Settings, Game folders: Add folder, the path E:\EA Games typed in, orbit lists the five games it found there to confirm, the EA Games folder appears in the sidebar, and a click on it shows its five games with their covers"></td>
     <td>
       <h3>Your own game folders</h3>
       <p>Games from the EA app, Riot or a DRM-free installer? Point orbit at their folder.</p>
-      <p>It finds the games inside, you tick the ones to add, and the folder gets a place in the sidebar.</p>
+      <p>It finds the games inside, you tick the ones to add, and the folder gets a place in the sidebar, its games one click away.</p>
     </td>
   </tr>
 </table>

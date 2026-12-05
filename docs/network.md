@@ -15,7 +15,7 @@ generic `Mozilla/5.0` string (no personal data).
 | Host | Module | Why |
 |---|---|---|
 | `store.steampowered.com` (`/api/featuredcategories`, `/api/appdetails`, `/search/results/`, `/search/`, `/appreviews/<appid>`) | `store_deals.py`, `steam_upcoming.py`, `steam_search.py`, `store_meta.py`, metadata worker | Store page / Home deals, coming soon, on-sale search, per-game reviews, trailers, DLC details, controller support. `cc=<country>` from `app/region.py`. |
-| `api.steampowered.com` (`ISteamNews/GetNewsForApp`, `ISteamUserStats/GetNumberOfCurrentPlayers`) | `game_news.py`, `store_meta.py` | Patch notes shelf, current player count. |
+| `api.steampowered.com` (`ISteamNews/GetNewsForApp`, `ISteamUserStats/GetNumberOfCurrentPlayers`, `IStoreBrowseService/GetItems`) | `game_news.py`, `store_meta.py`, `steam_search.py` | Patch notes shelf, current player count; the real (hashed) header art for a page of Store deals, one call a page (the legacy hash-free `header.jpg` answers some apps with a grey "Header Capsule" placeholder). |
 | `cdn.cloudflare.steamstatic.com` and other Steam CDN hosts returned by the APIs | `steam_search.py`, `wishlist_import.py`, the web page | Header/poster images; Steam trailer HLS video, played directly by WebView2. |
 | `store-site-backend-static.ak.epicgames.com` | `epic_store.py` | Epic's weekly free games. |
 | `www.gog.com/en` | `gog_store.py` | GOG giveaway banner (HTML scrape). |

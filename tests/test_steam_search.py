@@ -116,3 +116,38 @@ def test_under_five_paging_still_stops_at_a_genuinely_dearer_row():
     assert [d["appid"] for d in r["deals"]] == [1]
     assert r["more"] is False
     ss.reset_cache()
+
+
+def test_a_deal_wears_its_real_header_not_steams_placeholder():
+    """The hash-free legacy `header.jpg` answers 200 with a grey "Header
+    Capsule" placeholder for an app whose art moved to hashed paths (SILENT
+    HILL f, 2026-12-05) - a 200, so the card's onerror fallback never fires
+    and the Store showed the placeholder as the game's art. The page's real
+    headers come from Steam's asset list, in one call per page; when that
+    call fails the legacy URL stays (it is right for most games)."""
+    search = {"total_count": 2, "results_html": HTML}
+    assets = {"response": {"store_items": [
+        {"appid": 1091500, "assets": {
+            "asset_url_format": "steam/apps/1091500/${FILENAME}?t=9",
+            "header": "abc123/header.jpg"}},
+        {"appid": 620, "assets": {}}]}}
+    asked = []
+
+    def getter(url):
+        asked.append(url)
+        return assets if "IStoreBrowseService" in url else search
+    ss.reset_cache()
+    deals = ss.fetch_specials(getter=getter, now=lambda: 1, country="US")["deals"]
+    assert deals[0]["image"] == ("https://shared.akamai.steamstatic.com/store_item_assets/"
+                                 "steam/apps/1091500/abc123/header.jpg?t=9")
+    assert deals[1]["image"] == "https://cdn.cloudflare.steamstatic.com/steam/apps/620/header.jpg"
+    assert sum("IStoreBrowseService" in u for u in asked) == 1      # one call a page
+
+    def broken(url):
+        if "IStoreBrowseService" in url:
+            raise OSError("down")
+        return search
+    ss.reset_cache()
+    deals = ss.fetch_specials(getter=broken, now=lambda: 1, country="US")["deals"]
+    assert [d["appid"] for d in deals] == [1091500, 620]          # the page still shows
+    assert deals[0]["image"] == "https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/header.jpg"

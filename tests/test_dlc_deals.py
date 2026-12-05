@@ -141,10 +141,11 @@ def test_dlc_deals_route_injectable(tmp_path):
          "regular_cents": 200, "cut": 50, "shop": "Steam", "url": "u"}]
     res = app.test_client().get("/api/store/dlc-deals").get_json()
     assert res["deals"][0]["name"] == "X DLC"
-    # keyless default path → honest empty, no crash
+    # keyless default path → no crash, and it SAYS it never asked: the tab
+    # used to word this as "No DLC of your games is on sale right now"
     app.config["DLC_DEALS_FETCHER"] = None
     assert app.test_client().get(
-        "/api/store/dlc-deals").get_json() == {"deals": []}
+        "/api/store/dlc-deals").get_json() == {"deals": [], "needs_key": True}
 
 
 # ---- stores audit S6 / S24 --------------------------------------------------

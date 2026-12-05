@@ -32,6 +32,7 @@ _ORIG = re.compile(r'discount_original_price">([^<]+)<')
 
 def reset_cache() -> None:
     _CACHE.clear()
+    _HEADERS.clear()
 
 
 def _http_get_json(url: str, timeout: int = 10) -> dict:
@@ -68,6 +69,32 @@ def _header(appid):
     # The hash-free legacy header (460x215) — exists for nearly every app, unlike
     # the search capsule's per-asset-hash big variants (which 404 inconsistently).
     return f"https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
+
+
+ASSETS_URL = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/"
+ASSET_CDN = "https://shared.akamai.steamstatic.com/store_item_assets/"
+_HEADERS: dict = {}   # appid -> its hashed header URL, from Steam's asset list
+
+
+def _real_headers(appids, country, getter) -> dict:
+    """{appid: header URL} from Steam's asset list, ONE call for a page.
+
+    For an app whose art moved to hashed paths the legacy `_header` answers 200
+    with a grey "Header Capsule" placeholder (SILENT HILL f, 2026-12-05) — a
+    200, so the card's onerror fallback never fires. Raises when Steam does not
+    answer; the caller keeps the legacy URL then."""
+    want = [a for a in appids if a not in _HEADERS]
+    if want:
+        q = {"ids": [{"appid": a} for a in want],
+             "context": {"language": "english", "country_code": country},
+             "data_request": {"include_assets": True}}
+        payload = getter(ASSETS_URL + "?" + urlencode({"input_json": json.dumps(q)}))
+        for item in (payload.get("response") or {}).get("store_items") or []:
+            a = item.get("assets") or {}
+            if item.get("appid") and a.get("header") and a.get("asset_url_format"):
+                _HEADERS[item["appid"]] = ASSET_CDN + a["asset_url_format"].replace(
+                    "${FILENAME}", a["header"])
+    return {a: _HEADERS[a] for a in appids if a in _HEADERS}
 
 
 def parse_results(html: str, currency: str = "EUR") -> list[dict]:
@@ -126,6 +153,13 @@ def fetch_specials(start=0, count=50, sort=None, max_cents=None,
         # sale" and the Store page words them differently (audit V2-10).
         return {"deals": [], "more": False, "total": 0, "next": start,
                 "unavailable": True}
+    try:
+        heads = _real_headers([d["appid"] for d in deals], country,
+                              getter or _http_get_json)
+        for d in deals:
+            d["image"] = heads.get(d["appid"], d["image"])
+    except Exception:
+        pass                      # the legacy header is right for most games
     # Advance by the requested page size — Steam indexes `start` over ALL result
     # rows (incl. bundles we skip), so paging by the parsed count would drift and
     # re-show items. (count rows consumed per page.)

@@ -1,5 +1,15 @@
 [
   {
+    "version": "3.57.1",
+    "date": "2026-12-05",
+    "title": "A more honest Store",
+    "intro": "Every deal on the Store shows its real picture, and DLC deals tell you when they need a key.",
+    "notes": [
+      "Fixed: Some deals on the Store showed a grey picture saying \"Header Capsule\" instead of the game's art. They now show the real picture.",
+      "Fixed: Without an IsThereAnyDeal key, **DLC deals** on the Store said no DLC of your games was on sale. It now says the tab needs that free key and where to add it: Settings → General."
+    ]
+  },
+  {
     "version": "3.57.0",
     "date": "2026-12-04",
     "title": "orbit rests when you look away",

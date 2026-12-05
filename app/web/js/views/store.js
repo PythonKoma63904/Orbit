@@ -33,6 +33,11 @@ const EMPTY = {
   coming: "No upcoming games to show right now — check back soon.",
   cheap: () => `No games under ${cheapLabel()} in the current sales.`,
 };
+// …what it says when nobody could be asked: DLC deals come from IsThereAnyDeal,
+// and without its key the tab used to say "No DLC … is on sale right now".
+const NEEDS_KEY = {
+  dlcdeals: "DLC deals need a free IsThereAnyDeal key — add it in Settings → General.",
+};
 // …and what it says when the store did NOT answer. The two used to be one
 // sentence: a machine that was simply offline was told "No store sales right
 // now", which names a cause nobody had checked (V2-10).
@@ -85,7 +90,7 @@ async function fillOneShot(tab, grid) {
     label.className = "next-label store-fullrow";
     label.textContent = deals.length
       ? "Expansions on sale — for games you already own"
-      : EMPTY.dlcdeals;
+      : res.needs_key ? NEEDS_KEY.dlcdeals : EMPTY.dlcdeals;
     grid.append(label);
     const els = deals.map((d) => {
       const el = dealCard({
