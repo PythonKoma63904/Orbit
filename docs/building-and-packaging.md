@@ -83,6 +83,42 @@ Installer behaviour (`orbit.iss` `[Code]`):
 - Uninstall removes the program files and, only if they point at this
   install, the `orbit` Run value (autostart) and the `orbit://` protocol
   key. **The data folder is never deleted** by the installer or uninstaller.
+- `SetupMutex=orbitSetupRunning`: a second setup started while one runs
+  exits instead of copying into the same folder.
+- `PrivilegesRequiredOverridesAllowed=commandline dialog`, so a silent update
+  can pass `/ALLUSERS` or `/CURRENTUSER` and land on the install it replaces.
+
+## Releases are what installed copies update from
+
+With **Update orbit automatically** on, an installed orbit reads
+`https://api.github.com/repos/PythonKoma63904/Orbit/releases/latest`
+(`app/updater.py`). Every release is therefore a contract:
+
+- the tag is `v<version>` and the version is newer than the last release;
+- it is not a draft or a prerelease;
+- it carries exactly one asset named `orbit-setup-<version>.exe`, built by
+  `packaging\build.ps1 -Installer`, whose download URL starts with
+  `https://github.com/PythonKoma63904/Orbit/releases/download/` and for which
+  GitHub publishes a `sha256:` digest.
+
+A release that breaks any of these is never installed; a bad installer that keeps them reaches every copy with the switch
+on, so smoke-test it before publishing.
+
+orbit starts the installer with
+`/SILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /ALLUSERS|/CURRENTUSER /DIR=<its folder> /LOG=<data>\logs\update-install.log`
+plus one of two switches that `orbit.iss` reads with `{param:…}`:
+
+| Switch | Sent by | What `orbit.iss` does |
+|---|---|---|
+| `/relaunch=1` | **Restart and update** | a `[Run]` entry (`runasoriginaluser`, `Check: RelaunchAsked`) opens the new orbit after a silent install |
+| `/afterquit=1` | installing on close | `CloseRunningOrbit` first waits for the closing orbit to exit before asking it to quit or forcing it |
+
+Renaming a switch on either side breaks updating silently (Inno Setup ignores
+unknown switches); `tests/test_installer_updater.py` checks both sides.
+It installs only into a copy the installer put there (found under the
+`Uninstall\{7C2A9F41-5B8E-4D06-9C1B-0F3E6A2D8B55}_is1` key), never from
+source or from `dist\orbit`. It is refused while a game runs ("Restart and
+update") and skipped while Windows shuts down (installing on close).
 
 ## Registry and OS integration written at run time
 

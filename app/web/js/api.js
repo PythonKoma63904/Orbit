@@ -151,6 +151,11 @@ export const deleteCapture = (id, i, name) =>
 export const createShortcut = (id, where, path = null) =>
   json("POST", `/api/games/${id}/shortcut`,
     path ? { where, path } : { where });
+// orbit's own updates from GitHub (app/updater.py). GET never goes online;
+// check asks GitHub once; install starts "Restart and update".
+export const getUpdate = () => json("GET", "/api/update");
+export const checkUpdate = () => json("POST", "/api/update/check");
+export const installUpdate = () => json("POST", "/api/update/install");
 export const getAutostart = () => json("GET", "/api/autostart");
 export const setAutostart = (b) => json("POST", "/api/autostart", b);
 export const getNowPlaying = () => json("GET", "/api/now-playing");

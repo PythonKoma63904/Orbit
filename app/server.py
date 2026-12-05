@@ -287,6 +287,31 @@ def create_app(data_dir: Path | None = None) -> Flask:
         local_reader=_local_unlocks,
         creds=lambda: connections_repo.get(base, "steam"))
 
+    # Updates from orbit's GitHub releases — off unless the user switches
+    # `auto_update` on. Only a FROZEN orbit has an exe the installer can have
+    # put there; a source run never installs (app/updater.py install_mode).
+    # Started by __main__ only, like the other workers.
+    import sys
+    from app import updater as updater_mod
+
+    def _update_ready(version):
+        # one notice per version (UNIQUE(kind, ref)); app.js pops it, and a
+        # click on it asks "restart and update now?"
+        c = db.connect(db_path)
+        try:
+            notices.add(c, "update", version, title=f"orbit {version} is ready",
+                        body="It installs when you close orbit. "
+                             "Click to restart and update now.")
+        finally:
+            c.close()
+
+    app.config["UPDATER"] = updater_mod.Updater(
+        current=updater_mod.current_version(static_dir),
+        settings=lambda: config.load_settings(base),
+        exe=sys.executable if getattr(sys, "frozen", False) else None,
+        game_running=lambda: bool(app.config["WATCHER"].active_game_ids()),
+        on_ready=_update_ready, log_dir=base / "logs")
+
     app.register_blueprint(api, url_prefix="/api")
 
     @app.route("/")

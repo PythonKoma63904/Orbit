@@ -34,7 +34,7 @@ shown inside the pywebview/WebView2 window (or any browser with `--browser`).
 | Hash | View module |
 |---|---|
 | `#/` | `views/home.js` |
-| `#/welcome` | `views/onboarding.js` (first-run wizard: API keys, folders) |
+| `#/welcome` | `views/onboarding.js` (first-run wizard: API keys, folders, the update switch) |
 | `#/library[/…]` | `views/library.js` (cover wall / list, filters, bulk select) |
 | `#/game/<id>` | `views/game.js` |
 | `#/collection/<key>` | `views/collection.js` |
@@ -236,7 +236,8 @@ dropped rather than converted and an alert set in another currency is paused.
 ## Notifications
 
 `app/notices.py` writes one-shot rows into `notices` (kinds: `release`,
-`freebie`, `freenow`, `bundle`, `achievement`, plus folder-rename questions)
+`freebie`, `freenow`, `bundle`, `achievement`, `update`, plus folder-rename
+questions)
 during the scheduler cycle and from the achievement poller. The page polls
 `GET /api/notices` every 90 s (`app.js`) and shows toasts or tray balloons according to
 `display.notifications`; `display.store_alerts` (`deals` | `free` | `off`)

@@ -49,6 +49,12 @@ export async function renderOnboarding(view) {
         Connect) to fill your library. You can add your own folders later in Settings.</p>
       <div class="row"><button id="ob-scan">${icon("refresh")} Scan my launchers</button></div>
       <p id="ob-scan-status" class="hint"></p>
+      <label class="check-row"><input type="checkbox" id="ob-auto-update"
+        ${s.auto_update ? "checked" : ""}>
+        <span>Update orbit automatically
+          <span class="hint">New versions come from orbit's page on GitHub and
+          install when you close orbit. Change it any time in Settings →
+          Automation.</span></span></label>
       <div class="row"><button id="ob-finish">Finish — open my library</button></div>`;
   }
 
@@ -90,6 +96,13 @@ export async function renderOnboarding(view) {
             + "to fetch covers and details.";
       } catch (err) { st.textContent = err.message; }
       finally { btn.disabled = false; }
+    });
+    // Off unless the user ticks it. Saved the moment it changes, so it holds
+    // whichever way the wizard is left.
+    view.querySelector("#ob-auto-update")?.addEventListener("change", async (ev) => {
+      try {
+        s = await patchSettings({ auto_update: ev.target.checked });
+      } catch { ev.target.checked = !ev.target.checked; }
     });
     view.querySelector("#ob-finish")?.addEventListener("click", finish);
     for (const a of view.querySelectorAll(".ob-link")) {

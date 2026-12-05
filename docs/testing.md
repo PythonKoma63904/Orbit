@@ -40,7 +40,7 @@ missing, because whole families of tests then skip.
   `test_css_manifest.py`, `test_card_hover_clearance.py`,
   `test_card_glow.py`, `test_settings_schema.py`,
   `test_region_guards.py`, and others.
-- **Headless-Edge UI nets** — `tests/test_ui_*.py` (22 files) start a real
+- **Headless-Edge UI nets** — `tests/test_ui_*.py` (26 files) start a real
   server on a throwaway data dir with outbound fetchers stubbed, then drive
   headless Edge over CDP:
   - `test_ui_interaction.py` — every route renders with no JS errors; every

@@ -43,6 +43,14 @@
 .welcome-card label { display: block; margin: 12px 0 4px; font-size: 13px; }
 .welcome-card label input { width: 100%; box-sizing: border-box; }
 .welcome-card .row { margin-top: 22px; gap: 10px; }
+/* a tick box, not a key field: `label input` above (and Settings' field look
+   in settings.css) would stretch it across the card and pad it like a text
+   box. The box sits on the label's first line; the explanation wraps beside it. */
+.welcome-card label.check-row { display: flex; align-items: flex-start; gap: 10px;
+  margin-top: 22px; font-size: 14px; cursor: pointer; }
+.welcome-card label.check-row input { width: 15px; height: 15px; flex: none;
+  margin: 3px 0 0; padding: 0; accent-color: var(--accent); }
+.welcome-card label.check-row .hint { display: block; margin-top: 2px; }
 .welcome-card .ob-link { color: var(--accent-hover, #a78bfa); cursor: pointer;
   text-decoration: underline; }
 

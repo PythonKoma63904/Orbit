@@ -95,6 +95,7 @@ default is `{}` is a *map* keyed by library ids (replaced whole) —
 | `save_backup` | `{keep: 5, dest: ""}` | Snapshots kept per game (1–50); destination root (`""` = data folder). |
 | `wallpaper` | `{rotate: false, every_mins: 30, source: "most_played", collection_id: 0, follow_play: false}` | Desktop wallpaper automation; `every_mins` 10–1440; `source` is `most_played`, `favorites` or `collection`. |
 | `onboarded` | `false` | The first-run wizard has been completed. |
+| `auto_update` | `false` | Update orbit automatically from its GitHub releases (`app/updater.py`). Off until the user turns it on, in Settings → Automation → Updates or on the wizard's last step. |
 | `display` | group, see below | Everything about how the UI looks. |
 
 `display` keys: `poster_size` (`"m"`), `library_view` (`"grid"`),

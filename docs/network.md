@@ -1,9 +1,17 @@
 # What orbit talks to on the internet
 
 Built by grepping every `http(s)://` literal and host name in `app/` (Python,
-JS, HTML) and reading the module that uses it. orbit has **no telemetry, no
-update check and no server of its own**. The only listening socket is
-`127.0.0.1:<port>` (default 8756). So "nothing leaves the machine" is NOT true: with no key and no account orbit still reads public store pages (below); what is true is *no telemetry, no update check, no server of our own*. Every store request carries the user's region (`cc=` / `country=` / `market=`, `app/region.py`).
+JS, HTML) and reading the module that uses it. orbit has **no telemetry and no
+server of its own**, and it **checks for updates only when the user switches
+that on** (or presses **Check now**). The only listening socket is
+`127.0.0.1:<port>` (default 8756). So "nothing leaves the machine" is NOT true: with no key and no account orbit still reads public store pages (below); what is true is *no telemetry, no server of our own, no update check unless the user asks for one*. Every store request carries the user's region (`cc=` / `country=` / `market=`, `app/region.py`).
+
+## Only when the user asks for updates
+
+| Host | Module | Why |
+|---|---|---|
+| `api.github.com` (`/repos/PythonKoma63904/Orbit/releases/latest`) | `updater.py` | Is there a newer orbit? Asked only with **Update orbit automatically** on (2 min after start, then every 6 h) or on **Check now** (Settings → Automation → Updates). No key, no account. |
+| `github.com/PythonKoma63904/Orbit/releases/download/…` → GitHub's release-asset CDN (`release-assets.githubusercontent.com`) | `updater.py` | The installer of a newer version, checked against the SHA-256 GitHub publishes for it before it runs. See [building-and-packaging.md](building-and-packaging.md#releases-are-what-installed-copies-update-from). |
 
 Everything below is fail-soft: an unreachable host yields an empty section,
 never a crash. Most Python modules use `requests` or `urllib` with short

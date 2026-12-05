@@ -485,8 +485,8 @@ export async function renderGame(view, params) {
         <label>Launch arguments
           <input id="lo-args" placeholder="-windowed -dx11" value="${esc(g.launch_args ?? "")}"></label>
         <label class="check-row"><input type="checkbox" id="lo-nosplash"
-          ${g.no_splash ? "checked" : ""}> Skip the launch splash for this game
-          <span class="hint">(for games that boot instantly)</span></label>
+          ${g.no_splash ? "checked" : ""}> <span>Skip the launch splash for this
+          game <span class="hint">(for games that boot instantly)</span></span></label>
         <p class="label">Extra play buttons — e.g. a config tool or mod
           launcher that shows up next to Play</p>
         <div id="lo-actions"></div>

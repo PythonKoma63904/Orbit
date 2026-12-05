@@ -104,8 +104,10 @@
    Fixed 15px box so the labels start on one column whatever the
    glyph's width — a ragged left edge is what makes a list of eight read as
    noise. */
-.nav-row { display: flex; align-items: center; gap: 8px; }
+/* the row itself is a .check-row (settings.css); the icon sits on the first
+   line beside the box, 1px down like it */
 .nav-row .nav-ic { width: 15px; height: 15px; flex: none; display: flex;
+  margin-top: 1px;
   align-items: center; justify-content: center; color: var(--text-dim); }
 .nav-row .nav-ic svg { width: 15px; height: 15px; display: block; }
 .nav-row input:checked ~ .nav-ic { color: var(--accent); }

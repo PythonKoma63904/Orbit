@@ -50,13 +50,26 @@
 /* ...and a button longer than the whole row ("Put the looks back how orbit
    ships" at 800px, QA r31 P12) wraps its label instead of leaving the card. */
 .settings .row button { border-radius: 8px; flex: none; max-width: 100%; }
-.settings .check-row {
+/* A tick box and its words: ONE row of exactly two flex items, the box and
+   ONE element holding the words. A bare text node and a `(hint)` span are TWO
+   flex items, and they laid out as two columns side by side ("Minimize to the
+   tray when I | (reopen from the tray icon; …") — at every width for "While
+   gaming", since this column stops at 720px. So a row whose words carry
+   a hint wraps them in one <span>. The box sits on the FIRST line (15px on a
+   17px line: 1px down), not halfway down a row that wrapped. `.modal label`
+   stacks its children in a column, so the same rule is stated for dialogs —
+   without it Launch options painted the box 434px wide above its words.
+   Guarded by test_a_tick_box_row_reads_as_one_run_of_words_beside_its_box. */
+.settings label.check-row, .modal label.check-row {
   flex-direction: row;
-  align-items: center;
+  align-items: flex-start;
   gap: 9px;
   cursor: pointer;
 }
-.settings .check-row input { accent-color: var(--accent); width: 15px; height: 15px; }
+.settings .check-row input, .modal .check-row input {
+  accent-color: var(--accent); width: 15px; height: 15px;
+  flex: none; margin: 1px 0 0; padding: 0;
+}
 .hint { color: var(--text-dim); font-size: .84rem; line-height: 1.55; }
 .hint b { color: #cfc2f5; }
 

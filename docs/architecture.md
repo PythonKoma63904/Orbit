@@ -54,7 +54,12 @@ Command-line flags (`_parse_args`):
     `webview.start()` — which blocks until the window closes.
     Browser/headless mode: `server.run()` blocks on the main thread.
 12. Shutdown (`finally`): set `QUITTING`, flush the running play session
-    first, stop the server, stop the tray, then stop every worker.
+    first, stop the server, stop the tray, then stop every worker. The very
+    last step is `Updater.install_on_exit()`: with **Update orbit
+    automatically** on and a verified installer downloaded, it starts that
+    installer (`/afterquit=1`, which waits for this process to exit). It does
+    nothing when an installer or uninstaller asked orbit to quit, or while
+    Windows is shutting down.
 
 The pywebview profile is persistent: `private_mode=False` and
 `storage_path=<data>/webview` (`_webview_start_kwargs`), so the page's
@@ -72,6 +77,7 @@ by `__main__._serve`. Tests construct the app without starting them.
 | `SCAN_SCHEDULER` | `ScanScheduler` | `app/scheduler.py` | Periodic scan + account sync + notices check. |
 | `ACHIEVEMENT_POLLER` | `AchievementPoller` | `app/achievement_poll.py` | Steam achievement unlocks while a game runs. |
 | `WALLPAPER_AUTO` | `WallpaperAuto` | `app/wallpaper_auto.py` | Desktop wallpaper rotation / follow-the-game. Inert unless enabled. |
+| `UPDATER` | `Updater` | `app/updater.py` | orbit's own updates from its GitHub releases: check, download, verify, install. Asks GitHub by itself only with `auto_update` on; **Check now** works either way. |
 | *(local)* | `PresenceUpdater` | `app/discord_presence.py` | Discord Rich Presence for the running game. Off by default. |
 | *(local)* | `ControllerWatcher` | `app/controller_watch.py` | Window mode only. Reads XInput / winmm pads regardless of focus. |
 | *(local)* | `HotkeyListener` | `app/hotkeys.py` | Window mode only. Global shortcuts (default Ctrl+Alt+J, Ctrl+Alt+O). |

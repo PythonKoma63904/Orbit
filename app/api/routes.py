@@ -63,9 +63,38 @@ def app_quit():
         return jsonify({"quitting": False}), 409
     current_app.logger.info("asked to quit by %s",
                             request.headers.get("User-Agent", "a local caller"))
+    # nothing in orbit's own window uses this door: a setup or the uninstaller
+    # is closing it, so a downloaded update must not start beside them
+    updater = current_app.config.get("UPDATER")
+    if updater is not None:
+        updater.closed_from_outside()
     import threading
     threading.Timer(0.3, quit_app).start()    # let this answer leave first
     return jsonify({"quitting": True})
+
+
+@api.get("/update")
+def update_status():
+    """Where orbit's own update stands (app/updater.py). Never goes online."""
+    return jsonify(current_app.config["UPDATER"].status())
+
+
+@api.post("/update/check")
+def update_check():
+    """"Check now" — ask GitHub once. With the switch on, a newer version
+    starts downloading in the background, as it would on the schedule."""
+    return jsonify(current_app.config["UPDATER"].check_now())
+
+
+@api.post("/update/install")
+def update_install():
+    """"Restart and update" / "Update now". The installer it starts asks this
+    orbit to quit through /app/quit, then opens the new one."""
+    from app.updater import UpdateError
+    try:
+        return jsonify(current_app.config["UPDATER"].request_install())
+    except UpdateError as exc:
+        return jsonify({"error": str(exc)}), 409
 
 
 @api.post("/window/show")

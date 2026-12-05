@@ -150,6 +150,7 @@ export function initBell() {
       ["Offers & deals", ["freebie", "freenow", "bundle", "drop"]],
       ["Coming out", ["release"]],
       ["Your folders", ["moved"]],
+      ["orbit updates", ["update"]],
     ];
     const seen = new Set();
     const paintRow = (r) => {
@@ -157,12 +158,14 @@ export function initBell() {
       const tone = r.kind === "freebie" || r.kind === "freenow" ? "free"
         : r.kind === "drop" || r.kind === "bundle" ? "sale"
           : r.kind === "achievement" ? "ach"
-            : r.kind === "moved" ? "folder" : "soon";
+            // orbit's own questions wear the accent, not a shop colour
+            : r.kind === "moved" || r.kind === "update" ? "folder" : "soon";
       el.className = `bell-item tone-${tone}` + (r.unseen ? " unseen" : "");
       const art = r.kind !== "achievement" && r.image
         ? `<img class="bell-art" loading="lazy" src="${esc(r.image)}" alt="">`
         : `<span class="bell-art bell-glyph">${icon(
           r.kind === "achievement" ? "trophy"
+            : r.kind === "update" ? "download"
             : tone === "folder" ? "folder"
             : tone === "free" ? "sparkles"
               : tone === "sale" ? "tag" : "calendar", { size: 17 })}</span>`;
@@ -172,6 +175,10 @@ export function initBell() {
         </span><time>${formatDate(r.at) ?? ""}</time>`;
       if (r.kind === "moved") {
         el.addEventListener("click", askRenamed);
+      } else if (r.kind === "update") {
+        el.addEventListener("click", () => {
+          import("./update.js").then((m) => m.restartToUpdate()).catch(() => {});
+        });
       } else if (r.url) {
         el.addEventListener("click",
           () => { openExternal(r.url).catch(() => {}); });

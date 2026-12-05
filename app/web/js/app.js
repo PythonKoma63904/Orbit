@@ -283,8 +283,12 @@ function startDropWatch() {
       for (const n of (feed.unseen || []).slice(0, 3)) {
         deliver({
           title: noticeTitle(n.title), body: n.body, img: n.image || null,
-          // a renamed game folder is a QUESTION, asked in orbit itself
+          // a renamed game folder is a QUESTION, asked in orbit itself — and
+          // so is "orbit X is ready" (restart and update now? update.js)
           onClick: n.kind === "moved" ? askRenamed
+            : n.kind === "update" ? () => {
+              import("./update.js").then((m) => m.restartToUpdate()).catch(() => {});
+            }
             : n.url ? () => { openExternal(n.url).catch(() => {}); } : null,
         }, () => ackNotice(n.id).catch(() => {}));
       }

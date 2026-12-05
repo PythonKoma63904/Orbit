@@ -96,6 +96,20 @@ removes only orbit's own files from the install folder (never a folder you
 picked and everything in it), and its Start-with-Windows entry and orbit://
 link handler when they point at this install.
 
+**orbit's own updater runs this same setup** (`app/updater.py`, see
+`docs/building-and-packaging.md`):
+silently (`/SILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL`), into the folder
+it runs from (`/DIR=`), in the install mode it was installed with
+(`/CURRENTUSER` or `/ALLUSERS`, which is why `PrivilegesRequiredOverridesAllowed`
+includes `commandline`), and with one of two switches `orbit.iss` reads:
+`/relaunch=1` opens the new orbit afterwards ("Restart and update"), and
+`/afterquit=1` waits for an orbit that is closing by itself before anything
+is forced (installing on close). `SetupMutex` allows one setup at a time, so a
+second one just exits. So **a release must ship this installer** as
+`orbit-setup-<version>.exe` on the GitHub release, under the tag
+`v<version>`. That asset name and tag are what the updater looks for, and
+GitHub's SHA-256 for that asset is what it checks.
+
 After building: `.venv\Scripts\python packaging\smoke_test.py` boots the
 frozen exe `--headless` against a throwaway data folder (no window, tray,
 hotkeys or registry changes) and closes it through the same quit door.

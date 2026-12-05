@@ -76,6 +76,8 @@ def _seed(data_dir):
         " last_price_shop) VALUES ('Expensive No Demo',"
         " 'https://store.steampowered.com/app/7/', '2026-01-01', 'steam',"
         " '7', 'someday', 4769, 5299, 10, 'Steam')")
+    # a sidekick, so Launch options paints its "Close it again" tick row
+    conn.execute("""UPDATE games SET sidekicks = '[{"name": "Overlay tool", "target": "C:/tools/overlay.exe", "close_on_exit": true}]' WHERE id = 1""")
     conn.commit()
     conn.close()
     # screenshots live on disk, not in the DB — game 1 needs enough of them
@@ -486,3 +488,85 @@ def test_the_full_series_wall_starts_level_with_its_heading(
     assert abs(res["cell"] - res["h2"]) <= 1, (
         f"@{width}px the series wall's first cover is "
         f"{res['cell'] - res['h2']:.0f}px right of its heading")
+
+
+# ------------------------------------------------ 10. a tick box and its words
+
+SETTINGS_TABS = ("general", "queue", "connections", "display", "appearance",
+                 "home", "library", "folders", "automation", "data", "about")
+
+TICK_ROWS_JS = r"""(() => {
+  const bad = [];
+  let rows = 0;
+  for (const lab of document.querySelectorAll('label.check-row')) {
+    if (!lab.getClientRects().length) continue;      // a closed panel/dialog
+    const box = lab.querySelector('input');
+    const b = box.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(lab);
+    words.setStartAfter(box);
+    const lines = [...words.getClientRects()].filter((q) => q.width > 1);
+    if (!lines.length) continue;
+    rows++;
+    const name = (box.id || box.className) + ' "'
+      + words.toString().trim().replace(/\s+/g, ' ').slice(0, 44) + '"';
+    const first = lines.reduce((a, q) => (q.top < a.top ? q : a));
+    const mid = b.top + b.height / 2;
+    if (b.width > 20) bad.push(`${name}: the box is ${Math.round(b.width)}px wide`);
+    if (Math.min(...lines.map((q) => q.left)) < b.right)
+      bad.push(`${name}: the words are under the box, not beside it`);
+    if (mid < first.top || mid > first.bottom)
+      bad.push(`${name}: the box is not on the first line of its words`);
+    const hint = lab.querySelector('.hint');
+    if (hint) {
+      const label = document.createRange();
+      label.setStartAfter(box);
+      label.setEndBefore(hint);
+      const tops = [...label.getClientRects()].filter((q) => q.width > 1).map((q) => q.top);
+      if (Math.max(...tops) > hint.getClientRects()[0].top + 2)
+        bad.push(`${name}: the label and its (hint) are two columns side by side`);
+    }
+  }
+  return JSON.stringify({rows, bad});
+})()"""
+
+
+@pytest.mark.parametrize("width", [1920, 800])
+def test_a_tick_box_row_reads_as_one_run_of_words_beside_its_box(
+        browser, app_url, width):
+    """A `label.check-row` is a flex row, and a bare text node plus a
+    `<span class="hint">` are TWO flex items — so "Minimize to the tray when I
+    launch a game" and "(reopen from the tray icon…)" were two columns side by
+    side. At EVERY width for "While gaming": the Settings column stops at
+    720px. And in a dialog, `.modal label`'s column rule stacked the box above
+    its words and stretched it 434px across Launch options.
+
+    Read from what is painted: the box is box-sized, the words start beside it
+    on its line, and no word of the label sits below where its hint begins."""
+    _width(browser, width)
+    try:
+        bad, rows = [], 0
+        _go(browser, f"{app_url}/#/settings/general",
+            "document.querySelector('#settings-panel').childElementCount")
+        for tab in SETTINGS_TABS:
+            browser.eval(f"location.hash = '#/settings/{tab}'")
+            _wait = time.time() + 10
+            while time.time() < _wait and not browser.eval(
+                    f"!!document.querySelector('.settings-tab.active[href$=\"/{tab}\"]')"
+                    " && document.querySelector('#settings-panel')?.childElementCount > 0"):
+                time.sleep(0.2)
+            time.sleep(0.5)                 # launchers arrive from /api/games
+            res = json.loads(browser.eval(TICK_ROWS_JS))
+            rows += res["rows"]
+            bad += [f"{tab}: {b}" for b in res["bad"]]
+        _go(browser, f"{app_url}/#/game/1", "document.querySelector('#launch-opts')")
+        browser.eval("document.querySelector('#launch-opts').click()")
+        time.sleep(0.4)
+        res = json.loads(browser.eval(TICK_ROWS_JS))
+        assert res["rows"] >= 2, f"Launch options painted no tick rows: {res}"
+        rows += res["rows"]
+        bad += [f"launch options: {b}" for b in res["bad"]]
+        assert rows >= 40, f"only {rows} tick rows measured — the walk missed tabs"
+        assert not bad, f"@{width}px:\n" + "\n".join(bad)
+    finally:
+        _width(browser, 1400, 900)

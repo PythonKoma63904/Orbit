@@ -186,7 +186,10 @@ def main() -> int:
     # page, so a build missing it renders the page perfectly and fails only on
     # the click. The Python half (app/wallpaper.py, plain ctypes COM) is asked
     # over HTTP below — collect_submodules("app") should carry it.
-    for name in ("js/wallpaper-picker.js", "js/wallpaper-derive.js"):
+    for name in ("js/wallpaper-picker.js", "js/wallpaper-derive.js",
+                 # Settings → Updates and the "Restart and update" question
+                 # (the toast and the bell lazy-import update.js on a click)
+                 "js/update.js", "js/update-derive.js"):
         check((web / name).exists(), f"the build ships {name}")
     check(".wp-screen" in css_text, "the shipped CSS styles the map of the screens")
     check("object-fit: contain" in css_text,
@@ -368,6 +371,21 @@ def main() -> int:
             except Exception as exc:                          # noqa: BLE001
                 check(False, "the frozen build can see this PC's screens",
                       repr(exc))
+            try:
+                # orbit's own updater. Asking its status never goes
+                # online; a frozen build must know the version it was built
+                # as (the number an update is compared against), and with the
+                # switch at its default it must be off and idle. dist\orbit is
+                # no installed copy, so it may not offer to install itself.
+                status, body = get("/api/update")
+                upd = json.loads(body)
+                check(status == 200 and upd.get("current") == version
+                      and upd.get("auto") is False and upd.get("state") == "idle"
+                      and upd.get("can_install") is False,
+                      f"the frozen build's updater is {version}, off and idle",
+                      f"{status} {body[:200]!r}")
+            except Exception as exc:                          # noqa: BLE001
+                check(False, "the frozen build's updater answers", repr(exc))
             try:
                 _, body = get("/api/settings")
                 display = json.loads(body).get("display", {})

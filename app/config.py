@@ -79,6 +79,10 @@ DEFAULT_SETTINGS = {
     "wallpaper": {"rotate": False, "every_mins": 30, "source": "most_played",
                   "collection_id": 0, "follow_play": False},
     "onboarded": False,
+    # orbit updates itself from its GitHub releases (app/updater.py). Off by
+    # default: orbit never asks GitHub by itself until the user turns it on; Settings → Automation and the
+    # welcome wizard's last step are where it is switched on.
+    "auto_update": False,
     # Every key here must be READ by something and every `display.*` the UI
     # reads must be declared here — both halves guarded by
     # tests/test_settings_schema.py. `cover_achievements` lived here for rounds

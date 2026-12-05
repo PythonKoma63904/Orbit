@@ -155,13 +155,20 @@ def test_a_cancelled_drag_ends_the_drag(browser, app_url):
     """FE-15: no `pointercancel` handler — Windows cancelling the pointer left
     the page in its resizing state (no text selection, clicks swallowed)."""
     assert _goto(browser, f"{app_url}/#/library", "document.querySelector('.sb-grip')")
-    left = browser.eval("""(() => {
+    # The cancel SAVES the drawn width, through the window's one settings
+    # queue. Wait for that queue to drain: left in flight, the write reached
+    # the server just after the next test's reset and put this width back
+    # (the held-arrow test then read 300 + 64 = 364 instead of 230 + 64).
+    left = browser.eval("""(async () => {
       const g = document.querySelector('.sb-grip');
       const at = (x) => ({ clientX: x, clientY: 300, bubbles: true, pointerId: 1 });
       g.dispatchEvent(new PointerEvent('pointerdown', at(230)));
       window.dispatchEvent(new PointerEvent('pointercancel', at(230)));
-      return document.body.classList.contains('sb-resizing');
-    })()""")
+      const resizing = document.body.classList.contains('sb-resizing');
+      const { patchSettings } = await import('/js/api.js');
+      await patchSettings(null);          // runs after every write queued before it
+      return resizing;
+    })()""", await_promise=True)
     assert left is False
 
 

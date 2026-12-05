@@ -111,6 +111,15 @@
 .settings-panel input[aria-invalid="true"] { border-color: var(--warn); }
 .settings-panel .field-error { margin: 4px 0 8px; font-size: 13px; color: var(--warn); }
 
+/* Automation → Updates: where orbit's own update stands (update-derive.js);
+   a reason it can't go on is said in the warning colour */
+/* the switch's explanation sits under its words, as the wallpaper's does —
+   beside them, a long hint squeezed the label into a two-line column */
+.settings-panel .upd-why { margin: -6px 0 0 24px; }
+.settings-panel .upd-line { margin: 10px 0 0; }
+.settings-panel .upd-line.warn { color: var(--warn); }
+.settings-panel #upd-panel .row { margin-top: 10px; }
+
 /* accent colour picker (Appearance tab) */
 .accent-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .accent-dot {

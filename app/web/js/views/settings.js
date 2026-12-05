@@ -7,7 +7,10 @@ import { getGames, getSettings, metadataRefresh, metadataQueue, controllerRefres
          renameFolder, removeFolder,
          scanFolders, pickFolder, pickFile, backupStatus, exportBackup,
          importBackup, getClientTime, setClientTime, getRegion, getHandheld,
-         checkWishlistPrices } from "../api.js";
+         checkWishlistPrices, getUpdate, checkUpdate } from "../api.js";
+import { updateView } from "../update-derive.js";
+import { restartToUpdate } from "../update.js";
+import { isAsleep } from "../idle.js";
 import { setRegion } from "../money.js";
 import { mountConnections } from "./connections.js";
 import { wallpaperSectionHTML, wireWallpaper } from "./settings-wallpaper.js";
@@ -224,8 +227,8 @@ function renderAppearance(panel, s) {
       ${NAV_SECTIONS.map(([key, label, ic, note]) =>
         `<label class="check-row nav-row"><input type="checkbox" class="nav-toggle"
           data-nav="${key}" ${d.nav[key] !== false ? "checked" : ""}>
-          <span class="nav-ic">${icon(ic, { size: 15 })}</span>${label}${
-          note ? ` <span class="hint">(${note})</span>` : ""}</label>`).join("")}
+          <span class="nav-ic">${icon(ic, { size: 15 })}</span><span>${label}${
+          note ? ` <span class="hint">(${note})</span>` : ""}</span></label>`).join("")}
       <p class="hint" style="margin:12px 0 6px">Launchers</p>
       <div id="prov-toggles"></div>
     </section>
@@ -451,6 +454,61 @@ function renderAppearance(panel, s) {
   }).catch(() => {});
 }
 
+// Automation → Updates: the switch, one line saying where orbit's own
+// update stands, and one button whose job follows that line
+// (update-derive.js). While something moves by itself (a check, a download)
+// the line asks again every second — every five while nobody is looking —
+// and stops the moment the panel is gone.
+function wireUpdates(panel) {
+  const line = panel.querySelector("#upd-line");
+  const btn = panel.querySelector("#upd-act");
+  let current = null;
+  let timer = 0;
+  const paint = (st) => {
+    if (!panel.isConnected || !st) return;
+    current = st;
+    const v = updateView(st);
+    line.textContent = v.text;
+    line.classList.toggle("warn", v.tone === "warn");
+    btn.textContent = v.button.label;
+    btn.disabled = !v.button.action;
+    if (v.busy && !timer) {
+      timer = setTimeout(() => {
+        timer = 0;
+        getUpdate().then(paint).catch(() => {});
+      }, isAsleep() ? 5000 : 1000);
+    }
+  };
+  const check = async () => {
+    paint({ ...current, state: "checking", message: null });
+    try {
+      paint(await checkUpdate());
+    } catch (err) {
+      paint({ ...current, state: "error", message: err.message });
+    }
+  };
+  getUpdate().then(paint).catch(() => {});
+  btn.addEventListener("click", async () => {
+    const action = updateView(current).button.action;
+    if (action === "page") openExternal(current.page).catch(() => {});
+    else if (action === "install") paint(await restartToUpdate(current));
+    else if (action === "check") check();
+  });
+  panel.querySelector("#upd-auto").addEventListener("change", async (ev) => {
+    try {
+      await patchSettings({ auto_update: ev.target.checked });
+    } catch (err) {
+      ev.target.checked = !ev.target.checked;
+      line.textContent = err.message;
+      line.classList.add("warn");
+      return;
+    }
+    // switched on: look right away rather than in a few hours
+    if (ev.target.checked) check();
+    else getUpdate().then(paint).catch(() => {});
+  });
+}
+
 function renderAutomation(panel, s) {
   const a = { on_start: true, interval_hours: 6, include_account_sync: true,
               ...(s.auto_scan ?? {}) };
@@ -478,22 +536,22 @@ function renderAutomation(panel, s) {
           <span class="hint">hours (0 = never)</span>
         </span></label>
       <label class="check-row"><input type="checkbox" id="as-sync"
-        ${a.include_account_sync ? "checked" : ""}> Also sync connected accounts
-        on each scan <span class="hint">(uses the internet)</span></label>
+        ${a.include_account_sync ? "checked" : ""}> <span>Also sync connected
+        accounts on each scan <span class="hint">(uses the internet)</span></span></label>
       <p id="as-status" class="hint"></p>
     </section>
     <section class="panel">
       <h2>While gaming</h2>
       <p class="hint">Keep orbit out of the way when you launch a game.</p>
       <label class="check-row"><input type="checkbox" id="tray-min"
-        ${tray.minimize_on_launch ? "checked" : ""}> Minimize to the tray when I
-        launch a game <span class="hint">(reopen from the tray icon; playtime
-        keeps tracking)</span></label>
+        ${tray.minimize_on_launch ? "checked" : ""}> <span>Minimize to the tray
+        when I launch a game <span class="hint">(reopen from the tray icon;
+        playtime keeps tracking)</span></span></label>
       <label class="check-row"><input type="checkbox" id="launch-splash"
-        ${(s.display ?? {}).launch_splash !== false ? "checked" : ""}> Show a
-        splash screen while a game launches <span class="hint">(the game's art
-        covers Steam's launch popups; Esc closes it — per-game off-switch in
-        Launch options)</span></label>
+        ${(s.display ?? {}).launch_splash !== false ? "checked" : ""}> <span>Show
+        a splash screen while a game launches <span class="hint">(the game's
+        art covers Steam's launch popups; Esc closes it — per-game off-switch
+        in Launch options)</span></span></label>
     </section>
     <section class="panel" id="ct-panel" hidden>
       <h2 id="ct-title">League of Legends playtime</h2>
@@ -502,10 +560,10 @@ function renderAutomation(panel, s) {
         the after-game screens. The game's page always shows both. This
         switch decides which one is its playtime everywhere else: library
         cards, Home, Stats and badges.</p>
-      <label class="check-row"><input type="checkbox" id="ct-counts"> Count
+      <label class="check-row"><input type="checkbox" id="ct-counts"> <span>Count
         time in the client too <span class="hint">(Off: only matches count.
         On: the whole time it's open counts, matches included — no minute is
-        counted twice)</span></label>
+        counted twice)</span></span></label>
       <p class="hint" id="ct-status"></p>
     </section>
     <section class="panel">
@@ -528,13 +586,25 @@ function renderAutomation(panel, s) {
     <section class="panel">
       <h2>Start with Windows</h2>
       <label class="check-row"><input type="checkbox" id="auto-start">
-        Start orbit when Windows starts
+        <span>Start orbit when Windows starts
         <span class="hint">(quietly, in the tray — alerts work without
-        opening anything)</span></label>
+        opening anything)</span></span></label>
       <label class="check-row"><input type="checkbox" id="auto-couch">
-        Boot into couch mode when a controller is on
-        <span class="hint">(power on, grab the pad, play)</span></label>
+        <span>Boot into couch mode when a controller is on
+        <span class="hint">(power on, grab the pad, play)</span></span></label>
       <p class="hint" id="auto-status" style="margin:4px 0 0"></p>
+    </section>
+    <section class="panel" id="upd-panel">
+      <h2>Updates</h2>
+      <p class="hint">New versions of orbit come from its page on GitHub. Your
+        library and settings stay as they are.</p>
+      <label class="check-row"><input type="checkbox" id="upd-auto"
+        ${s.auto_update ? "checked" : ""}> Update orbit automatically</label>
+      <p class="hint upd-why">It looks every few hours, downloads a new
+        version in the background and installs it when you close orbit. It
+        never restarts orbit in the middle of a game.</p>
+      <p class="hint upd-line" id="upd-line" role="status"></p>
+      <div class="row"><button id="upd-act" class="ghost">Check now</button></div>
     </section>
     <section class="panel">
       <h2>Global hotkeys</h2>
@@ -588,8 +658,8 @@ function renderAutomation(panel, s) {
       <p class="hint" style="margin:4px 0 0">Either way you land on your library —
         this only decides what is already selected when it opens.</p>
       <label class="check-row"><input type="checkbox" id="couch-hide-kbd"
-        ${couchHideKbd ? "checked" : ""}> Hide keyboard-only games in couch mode
-        <span class="hint">(games with no controller support)</span></label>
+        ${couchHideKbd ? "checked" : ""}> <span>Hide keyboard-only games in couch
+        mode <span class="hint">(games with no controller support)</span></span></label>
       <label>Couch mode's own look
         <select id="couch-look">
           <option value="" ${couchLook ? "" : "selected"}>The same as the desktop (default)</option>
@@ -681,6 +751,7 @@ function renderAutomation(panel, s) {
   panel.querySelector("#auto-start").addEventListener("change", saveAutostart);
   panel.querySelector("#auto-couch").addEventListener("change", saveAutostart);
   wireWallpaper(panel, s);
+  wireUpdates(panel);
 
   // S5: a combo the listener can't register used to save with "Saved ✓" and
   // then never fire. The SERVER decides (config._check_hotkeys asks

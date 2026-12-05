@@ -27,7 +27,10 @@ DisableProgramGroupPage=yes
 ; lowest + override dialog: installs per-user without UAC by default, but the
 ; user can still pick an all-users Program Files install if they want.
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+; `commandline` too: orbit's own updater (app/updater.py) passes /ALLUSERS or
+; /CURRENTUSER to match how THIS copy was installed — without it a silent
+; update of an all-users install would land a second, per-user copy
+PrivilegesRequiredOverridesAllowed=commandline dialog
 OutputDir=..\dist
 OutputBaseFilename=orbit-setup-{#AppVersion}
 SetupIconFile=..\app\web\favicon.ico
@@ -38,6 +41,10 @@ UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; one setup at a time: orbit's updater may start one while another (a
+; double-click by hand, or an earlier one waiting on a permission prompt) is running —
+; two copying into one folder at once is how a program ends up half old, half new
+SetupMutex=orbitSetupRunning
 ; a running orbit is closed by our own [Code] below (Restart Manager can't
 ; reliably close a tray app, so CloseApplications would just show a prompt)
 CloseApplications=no
@@ -127,10 +134,33 @@ begin
   end;
 end;
 
+// orbit's own updater passes these (app/updater.py installer_args):
+//   /afterquit=1  orbit is closing by itself and started this update on its
+//                 way out — wait for it to finish before anything is forced
+//   /relaunch=1   "Restart and update": start the new orbit afterwards
+function AfterOrbitQuit(): Boolean;
+begin
+  Result := ExpandConstant('{param:afterquit|0}') = '1';
+end;
+
+function RelaunchAsked(): Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+
 procedure CloseRunningOrbit();
 var
   R, Waited: Integer;
 begin
+  if AfterOrbitQuit() then
+  begin
+    Waited := 0;
+    while OrbitIsRunning() and (Waited < QuitWaitMs) do
+    begin
+      Sleep(250);
+      Waited := Waited + 250;
+    end;
+  end;
   if AskOrbitToQuit() then
   begin
     Sleep(1500);       // it quits a moment after answering
@@ -203,6 +233,9 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
+; orbit's "Restart and update" runs this setup silently with /relaunch=1: the
+; new orbit opens by itself, as the user who clicked (never elevated)
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: RelaunchAsked
 
 [UninstallDelete]
 ; Only what is OURS inside the install folder — never the folder itself: it

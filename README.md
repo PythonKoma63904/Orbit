@@ -133,7 +133,7 @@ Also inside: a Backlog that picks something for tonight, achievements (Steam's p
 2. Run it. It installs for your Windows user and adds a Start-menu entry.
 3. **"Windows protected your PC"?** The installer isn't code-signed (signing certificates cost money), so Microsoft SmartScreen doesn't know it yet. Click **More info**, then **Run anyway**. If you'd rather not, [build it from source](#build-from-source).
 
-On first start, a welcome screen asks for the free keys (you can skip it) and scans your launchers. Everything else is in **Settings**. Updating is running a newer setup file; it keeps your library.
+On first start, a welcome screen asks for the free keys (you can skip it) and scans your launchers. Everything else is in **Settings**. To update, run a newer setup file, or turn on **Update orbit automatically** (on the welcome screen or in Settings → Automation) and orbit installs new versions from this page when you close it. Either way it keeps your library.
 
 **One free key is enough.** Without any key orbit still finds, launches and times your games, and the Store, deals and patch notes work. A key adds the artwork and game details: get **IGDB** or **SteamGridDB** (each takes about a minute), or both for the most.
 
@@ -192,7 +192,7 @@ The IGDB, SteamGridDB and IsThereAnyDeal keys go in **Settings → General**. GO
 
 ## Save data
 
-Everything orbit knows lives in one folder on your PC, **`%APPDATA%\Universal Library`**: the library database, settings (including your API keys), store logins (`connections.json`), artwork, logs and backups. orbit has no account and no server of its own, so none of it is uploaded, and it doesn't send usage data or crash reports or check for updates.
+Everything orbit knows lives in one folder on your PC, **`%APPDATA%\Universal Library`**: the library database, settings (including your API keys), store logins (`connections.json`), artwork, logs and backups. orbit has no account and no server of its own, so none of it is uploaded, and it doesn't send usage data or crash reports. It only looks for new versions on its GitHub page if you turn on **Update orbit automatically** (Settings → Automation, off by default) or press **Check now**.
 
 - **Settings → Backup & data → Export** writes one zip with the library, artwork, settings and save-game snapshots. It leaves out your API keys unless you tick the box, and never holds store logins. Restoring it brings your settings back without blanking keys the backup doesn't have.
 - Uninstalling removes the program and leaves that folder alone. Delete the folder and orbit forgets everything.

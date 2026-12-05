@@ -1,5 +1,28 @@
 [
   {
+    "version": "3.58.1",
+    "date": "2026-12-06",
+    "title": "Tidier tick boxes",
+    "intro": "Tick boxes in Settings and in a game's Launch options now sit beside their words, and the words read in order.",
+    "notes": [
+      "Fixed: Some settings split their text into two columns side by side, for example **Minimize to the tray when I launch a game** in Settings → Automation. The words now read in one run, and a long line wraps underneath itself.",
+      "Fixed: In a game's **Launch options**, the tick boxes sat above their words in the middle of the window. They now sit beside them, like everywhere else."
+    ]
+  },
+  {
+    "version": "3.58.0",
+    "date": "2026-12-05",
+    "title": "orbit can keep itself up to date",
+    "intro": "Turn on one switch, and new versions of orbit download by themselves and install when you close it.",
+    "notes": [
+      "New: **Update orbit automatically** in Settings → Automation → Updates. It stays off until you turn it on. While it's on, orbit looks for a new version on its GitHub page every few hours, downloads it in the background and installs it when you close orbit, so it never gets in the way of a game.",
+      "New: When a new version is ready, a notice says so. Click it and choose **Restart and update**: orbit closes, installs the new version and opens again by itself.",
+      "New: **Check now** in the same place looks for a new version whenever you like, with the switch on or off.",
+      "New: The welcome screen for new users offers the same switch on its last step, unticked.",
+      "Note: Before anything is installed, the download is checked against the fingerprint GitHub publishes for it. Your library and settings are never touched by an update."
+    ]
+  },
+  {
     "version": "3.57.1",
     "date": "2026-12-05",
     "title": "A more honest Store",

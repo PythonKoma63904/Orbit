@@ -242,6 +242,10 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
     # the desktop wallpaper by itself — inert while both switches are off (default)
     wallpaper_auto = app.config["WALLPAPER_AUTO"]
     wallpaper_auto.start()
+    # orbit's own updates from GitHub — asks nothing while the switch
+    # is off, and its first look is minutes after the window is up
+    updater = app.config["UPDATER"]
+    updater.start()
 
     # Discord "Now Playing": mirrors the watcher's active game to the
     # local Discord app. Off by default (settings.discord.enabled); silently
@@ -507,6 +511,12 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
         scan_scheduler.stop()
         achievement_poller.stop()
         wallpaper_auto.stop()               # the last pictures stay up
+        updater.stop()
+        # LAST, once the session is filed and every worker has stopped: a
+        # downloaded, checked update installs now that the user has closed orbit
+        # (switch on, not a Windows shutdown). The installer waits for this
+        # process to be gone before it touches a file (`/afterquit=1`).
+        updater.install_on_exit()
 
 
 if __name__ == "__main__":
