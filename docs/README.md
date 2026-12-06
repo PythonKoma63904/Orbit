@@ -87,3 +87,6 @@ tests/                 pytest files, tests/js Node suites, CDP driver
   short notes, each starting `New:`, `Changed:`, `Fixed:` or `Note:`;
   `**bold**` marks a button or setting to find (`tests/test_changelog.py`).
 - Run the whole suite, with Node and Edge installed, before sending a change.
+- Working with Claude Code? Optional skills that teach an agent how orbit
+  is verified live in the [orbit-skills](https://github.com/PythonKoma63904/orbit-skills)
+  submodule at `.claude/skills`; fetch them with `git submodule update --init`.
