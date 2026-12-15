@@ -1,4 +1,4 @@
-"""Is this PC a Windows gaming handheld? (r35)
+"""Is this PC a Windows gaming handheld?
 
 One cheap question, asked once per session: the SMBIOS strings Windows keeps
 under `HKLM\\HARDWARE\\DESCRIPTION\\System\\BIOS` — the very values WMI's
@@ -9,8 +9,10 @@ read with stdlib `winreg` in well under a millisecond instead of starting WMI
 It answers from a list of KNOWN devices, never from "has a battery and a
 touchscreen": every handheld here reports chassis type 30 (Tablet), which a
 Surface does too, and a laptop has a battery. A device this list does not know
-is a desktop until the user says otherwise — Settings → Automation → Couch
-mode, `handheld: auto | handheld | desktop` (a THIS-PC setting a restore keeps).
+is a desktop until the user says otherwise — Settings → Automation → Couch mode,
+`handheld: auto | handheld | desktop` (a THIS-PC setting a restore keeps).
+
+The strings, and where each came from, are listed below.
 """
 from __future__ import annotations
 
@@ -118,6 +120,17 @@ def is_handheld(setting, device) -> bool:
     if setting == "desktop":
         return False
     return bool(device)
+
+
+def starts_in_couch(settings, device) -> bool:
+    """Does orbit open straight in couch mode on this PC? A
+    handheld (the user's `handheld` override wins), the user's `display.couch.handheldStart`
+    switch on, and the first-run wizard done — the wizard always comes first."""
+    settings = settings or {}
+    couch = (settings.get("display") or {}).get("couch") or {}
+    return (is_handheld(settings.get("handheld"), device)
+            and bool(couch.get("handheldStart", True))
+            and bool(settings.get("onboarded")))
 
 
 def extras(device) -> dict | None:

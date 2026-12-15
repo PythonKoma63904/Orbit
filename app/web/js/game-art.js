@@ -2,8 +2,8 @@
 // (tests/js/game-art.test.mjs). No DOM, no imports, so the test loader can
 // pull it off disk as a data: URL (mirrors looks.js / nav-folders.js).
 //
-// The requirement (knobs-artwork): a background may be wanted only on the
-// game's own page, or for example only on its Home row.
+// Users asked to pick a different picture for each place (the game page, a big
+// Home card, a small one) instead of one picture everywhere.
 // So a game's art is per SURFACE, not one picture used everywhere.
 //
 // The five surfaces, and what each is for:
@@ -13,9 +13,10 @@
 //   cover — the library wall: box art, portrait
 //   thumb — sidebar / list rows: a few pixels wide
 //
-// `home` and `card` are separate because exactly that was asked for (check-69):
-// Home rows have big cards and small cards, and the only choice used to be
-// between the big card and the game's page itself. A landscape still that reads well at
+// `home` and `card` are separate because users asked for exactly that: the big
+// Home cards and the small ones each need their own picture, and the choice
+// used to be only between the big card and the game card itself. A landscape
+// still that reads well at
 // 320px is often unusable cropped into a 140px portrait, which is the same
 // complaint that split `hero` from `home` in the first place.
 //
@@ -34,9 +35,8 @@ export const SURFACES = ["hero", "home", "card", "cover", "thumb"];
 // caching. The originals are nothing like these: covers average 592 KB at
 // 600x900, backgrounds 1.7 MB at 3840x1240, and logos run to 15113px wide for
 // a picture drawn at 198px. Home alone pulled ~114 MB of art per launch, which
-// the WebView then had to hold as ~705 MB of decoded bitmaps — 124 of its 125
+// the WebView then had to hold as ~705 MB of decoded bitmaps — most of the
 // images were decoded at 2x or more the width they were painted at
-// (measured 2026-08-26).
 //
 // Bumping one of these numbers is free: `/media/thumb/<w>/` resizes once and
 // caches on disk, and Pillow only ever shrinks, so asking for more than the
@@ -163,6 +163,127 @@ export function setArt(overrides, gameId, surface, path) {
   if (Object.keys(entry).length) next[key] = entry;
   else delete next[key];
   return next;
+}
+
+// ---- which part of a picture shows (migration 0038) ----
+//
+// Every place that crops a picture used to keep its middle (or a guess like
+// "center 28%"). On a 3:1 banner cut to 16:9 that is a lot of lost art. The user
+// drags a point once in the art chooser and EVERY crop of that picture uses it:
+// `object-position` on an <img>, `background-position` on a backdrop. The point
+// belongs to the PICTURE (keyed by its media path in `game.art_focus`), so a
+// banner's point follows it to Home, couch and the game page, and a second
+// picture of the same game keeps its own.
+//
+// x/y in percent is the right unit for both properties: with `cover`, a
+// position of p% puts the picture's p% point at the box's p% point, so the
+// point the user chose is always inside the crop — in the middle when the user chose the
+// middle, at the edge when the user chose an edge.
+
+const _focusCache = new Map();   // the raw column -> its parsed map
+
+function focusMap(game) {
+  const raw = game && game.art_focus;
+  if (!raw) return null;
+  if (typeof raw === "object") return raw;
+  if (!_focusCache.has(raw)) {
+    let parsed = null;
+    try { parsed = JSON.parse(raw); } catch { /* a broken column centres */ }
+    _focusCache.set(raw, parsed && typeof parsed === "object" ? parsed : null);
+  }
+  return _focusCache.get(raw);
+}
+
+/** The saved point of one picture as `[x, y]` (percent), or null. */
+export function focusPoint(game, path) {
+  const map = focusMap(game);
+  if (!map || !path) return null;
+  const p = map[String(path).replace(/^\/+/, "")];
+  if (!Array.isArray(p) || p.length !== 2) return null;
+  const [x, y] = p.map(Number);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const clamp = (v) => Math.min(100, Math.max(0, v));
+  return [clamp(x), clamp(y)];
+}
+
+/**
+ * THE focus helper: where to anchor a crop of `path` (a picture of `game`),
+ * as a CSS position (`"62.5% 40%"`) — or "" when the user never chose one, so the
+ * surface's own default stays in charge.
+ */
+export function focusOf(game, path) {
+  const p = focusPoint(game, path);
+  return p ? `${p[0]}% ${p[1]}%` : "";
+}
+
+/** `focusOf` for the picture a SURFACE shows (see `artFor`). */
+export function focusFor(game, surface, overrides = {}) {
+  return focusOf(game, artFor(game, surface, overrides));
+}
+
+/**
+ * The declaration to put in a `style="…"`: `object-position:62.5% 40%` for an
+ * <img>, or pass `"background-position"` for a backdrop. "" when there is no
+ * point — never a declaration that would override the surface's own default.
+ */
+export function focusStyle(game, path, prop = "object-position") {
+  const f = focusOf(game, path);
+  return f ? `${prop}:${f}` : "";
+}
+
+/** `focusStyle` for the picture a SURFACE shows — pairs with `artSrc`. */
+export function focusStyleFor(game, surface, overrides = {}, prop = "object-position") {
+  return focusStyle(game, artFor(game, surface, overrides), prop);
+}
+
+// ---- the "Choose the focus" step's arithmetic (art-focus.js draws it) ----
+
+const pct = (v) => Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
+
+/**
+ * The point under the pointer, in percent of the picture's painted box
+ * (`rect` = its getBoundingClientRect()). Clamped, so a drag that leaves the
+ * picture pins the point to its edge instead of losing it.
+ */
+export function pointAt(rect, clientX, clientY) {
+  if (!rect || !rect.width || !rect.height) return [50, 50];
+  return [pct(((clientX - rect.left) / rect.width) * 100),
+          pct(((clientY - rect.top) / rect.height) * 100)];
+}
+
+/** The preset buttons: each moves only the axis it names ("Left" keeps the height). */
+export const FOCUS_PRESETS = [
+  ["Middle", () => [50, 50]],
+  ["Left", ([, y]) => [0, y]],
+  ["Right", ([, y]) => [100, y]],
+  ["Top", ([x]) => [x, 0]],
+  ["Bottom", ([x]) => [x, 100]],
+];
+
+/** One arrow-key step: 1% (5% with Shift), clamped. */
+export function nudge([x, y], key, big = false) {
+  const d = big ? 5 : 1;
+  const move = { ArrowLeft: [-d, 0], ArrowRight: [d, 0],
+                 ArrowUp: [0, -d], ArrowDown: [0, d] }[key];
+  return move ? [pct(x + move[0]), pct(y + move[1])] : [x, y];
+}
+
+/**
+ * Which part of a `iw`×`ih` picture a `fw`×`fh` frame keeps when it crops
+ * (object-fit: cover) around point `[x, y]` — as percent of the picture,
+ * `{left, top, width, height}`. The same arithmetic the browser does for
+ * `object-position: x% y%`, so the box drawn on the chooser is exactly the
+ * crop the couch screen will show.
+ */
+export function cropBox(iw, ih, fw, fh, [x, y] = [50, 50]) {
+  if (!iw || !ih || !fw || !fh) return { left: 0, top: 0, width: 100, height: 100 };
+  const pic = iw / ih, frame = fw / fh;
+  if (pic > frame) {                     // too wide: keep all of the height
+    const w = (frame / pic) * 100;
+    return { left: pct((100 - w) * x / 100), top: 0, width: pct(w), height: 100 };
+  }
+  const h = (pic / frame) * 100;         // too tall (or exact): keep the width
+  return { left: 0, top: pct((100 - h) * y / 100), width: 100, height: pct(h) };
 }
 
 /** A picture on the artwork site (https://…) rather than a file under media/. */

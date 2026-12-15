@@ -39,6 +39,11 @@ GRACE_SECS = 10 * 60
 # it is play — the session ends at its last sighting and a new one starts.
 SLEEP_GAP_SECS = 3 * POLL_INTERVAL_SECS
 HEARTBEAT_SECS = 60             # open sessions are written to disk this often
+# orbit's own chores (the scan cycle, install-size walks, closing a launcher it
+# started) stay out of a game's way: they wait while one is REALLY played — seen
+# for HANDOFF_MAX_SECS, which a launcher stub never is — and for this long after
+# it was last seen, so they catch up about a minute after the user quits.
+QUIET_AFTER_SECS = 60
 MAX_SAVE_ATTEMPTS = 8           # a failing save is retried with back-off, then dropped
 RETRY_MAX_SECS = 10 * 60
 
@@ -137,6 +142,7 @@ class PlaytimeWatcher:
         self._unsaved: list[_Closed] = []
         self._last_tick: tuple[datetime, float] | None = None
         self._last_beat: float | None = None
+        self._last_play: float | None = None   # mono: a game last seen REALLY played
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
@@ -168,6 +174,16 @@ class PlaytimeWatcher:
                     if t.kind == "game" and t.started_at is not None
                     and not t.held]
 
+    def open_game_ids(self) -> list[int]:
+        """Every game with a session open right now, of ANY kind — a launcher
+        stub still awaiting its game and a client lobby included.
+        `active_game_ids` answers "what is being played"; this answers "would
+        ending Windows now cut a session short?", which the couch power menu
+        asks before it sleeps, restarts or shuts the PC down."""
+        with self._lock:
+            return list(dict.fromkeys(t.game_id for t in self._tracked.values()
+                                      if t.started_at is not None))
+
     def session_started_at(self, game_id: int):
         """When the running session began (UTC), or None. Read by the tray's
         "● Playing: X — 2 h 14 min" line."""
@@ -186,6 +202,29 @@ class PlaytimeWatcher:
             if live is None or live.started_at is None or live.held:
                 return None
             return live.duration()
+
+    def secs_since_play(self) -> float | None:
+        """0 while a game is REALLY being played (a session seen for at least
+        HANDOFF_MAX_SECS — the hand-off rule), else the seconds since one was
+        last seen, or None when none has been this run."""
+        with self._lock:
+            if any(self._really_played(t) for t in self._tracked.values()):
+                return 0.0
+            if self._last_play is None:
+                return None
+            return max(0.0, self._mono() - self._last_play)
+
+    def chores_may_run(self) -> bool:
+        """May orbit's own background chores run now? Not while a game is
+        really played, nor for QUIET_AFTER_SECS after it was last seen.
+        Playtime itself never asks this: it is never held."""
+        since = self.secs_since_play()
+        return since is None or since >= QUIET_AFTER_SECS
+
+    @staticmethod
+    def _really_played(t: "_Tracking") -> bool:
+        return (t.kind == "game" and t.started_at is not None and not t.held
+                and t.duration() >= HANDOFF_MAX_SECS)
 
     def tick(self) -> None:
         """One polling pass. Public so tests can drive it without threads."""
@@ -237,6 +276,8 @@ class PlaytimeWatcher:
                         # the store client's login/patch time is never play.
                         t.started_at, t.start_mono, t.held = now, m, False
                     t.seen_at, t.seen_mono = now, m
+                    if self._really_played(t):
+                        self._last_play = m
                 elif t.started_at is None:
                     if m > t.watch_until:
                         del self._tracked[key]            # nothing came (back)

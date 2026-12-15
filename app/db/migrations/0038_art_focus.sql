@@ -1,0 +1,16 @@
+-- 0038: games.art_focus — which part of a picture shows.
+--
+-- Every place that crops a picture (Home's hero, couch mode, the game page, a
+-- cover cut to a different shape) used to keep the middle. The user drags a point
+-- once in the art chooser, and every crop of THAT picture uses it as its
+-- object-position / background-position (js/game-art.js `focusOf`).
+--
+-- JSON keyed by the picture's media path, so the point belongs to the PICTURE,
+-- not to the place it shows in:
+--   {"backgrounds/12.jpg": [62.5, 40], "covers/12-custom.png": [50, 20]}
+-- x and y are percent, 0-100. NULL = every picture of this game is centred.
+--
+-- It is the user's edit: nothing a scan or a fetch runs writes it. A picture that is
+-- REPLACED at the same path (a new pick, a Fix match) drops its point
+-- (games_repo.drop_focus); "Reset to fetched data" forgets them all.
+ALTER TABLE games ADD COLUMN art_focus TEXT;

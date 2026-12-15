@@ -100,9 +100,9 @@ t("daysBetween tolerates junk without throwing", () => {
   assert.equal(Math.round(daysBetween(ago(7), NOW)), 7);
 });
 
-t("playSeconds takes the larger of local and account", () => {
-  assert.equal(playSeconds({ total_playtime_secs: 10, account_playtime_secs: 99 }), 99);
-  assert.equal(playSeconds({ total_playtime_secs: 99, account_playtime_secs: 10 }), 99);
+t("playSeconds adds local and account (the one definition, effectiveSecs)", () => {
+  assert.equal(playSeconds({ total_playtime_secs: 10, account_playtime_secs: 99 }), 109);
+  assert.equal(playSeconds({ total_playtime_secs: 99, account_playtime_secs: 10 }), 109);
   assert.equal(playSeconds({}), 0);
   assert.equal(playSeconds(null), 0);
 });

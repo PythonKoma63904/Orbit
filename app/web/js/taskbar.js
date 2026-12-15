@@ -4,12 +4,13 @@
 //    with a real done/total progress bar + the title being processed
 //  - in-flight promises (e.g. launcher scan): indeterminate sliding bar,
 //    registered via beginTask()/endTask()
-// Design round 3 (approved): the NOW-PLAYING game floats in its own dock —
+// The NOW-PLAYING game floats in its own dock —
 // a compact mini-player centered above the bottom edge (cover · pulsing
 // title · session minutes · End) — and the running game's cards breathe a
 // neon glow via window.__nowPlayingId. The strip only carries real tasks.
-import { mediaUrl, WIDTHS } from "./game-art.js";
-import { getGame, getNowPlaying, endNowPlaying, getSettings, metadataStatus,
+import { mediaUrl, WIDTHS, focusStyle } from "./game-art.js";
+import { getGame, getNowPlaying, getJustEnded, endNowPlaying, getSettings,
+         metadataStatus,
          notifyNative } from "./api.js";
 import { effectiveSecs } from "./game-signals.js";
 import { isAsleep, onSleepChange } from "./idle.js";
@@ -22,8 +23,22 @@ let baseDone = null;     // status.done accumulates across runs; remember run st
 let nowPlaying = null;   // {id, title, cover_path} | null
 let playingSince = null; // Date.now() when we first saw THIS game running
 let dockHidden = false;  // ✕ hides the dock until the next game
+const playSubs = new Set();
+
+/** The id of the game orbit sees running, or null. */
+export function nowPlayingId() { return nowPlaying?.id ?? null; }
+
+/** Call `fn(id | null)` whenever the running game changes. Module-level
+ *  callers only, once — like idle.js's onSleepChange (moving-covers.js). */
+export function onNowPlaying(fn) { playSubs.add(fn); }
+
+// Subscribers to the task list (couch's chrome shows the running task as a
+// progress chip). Module-level callers only, once — every render calls them.
+const taskSubs = new Set();
+export function onTasks(fn) { taskSubs.add(fn); }
 
 function render() {
+  for (const fn of taskSubs) fn(taskSnapshot());
   const bar = document.getElementById("taskbar");
   bar.hidden = tasks.size === 0;
   if (bar.hidden) { bar.replaceChildren(); return; }
@@ -69,15 +84,15 @@ function renderDock() {
   }
   // orbit's own tip, opening UPWARD — the dock sits on the bottom edge, and a
   // tip below it would fall off the window. This used to be `dock.title`, the
-  // Windows tooltip, which is what "the Pop up on Hover looks bad and janky"
-  // was about; its own buttons had to set their own or they inherited it and
-  // “End session” claimed it would open a page (round 9).
+  // Windows tooltip, which made the hover pop-up look bad; its own buttons had to set their own or they inherited it and
+  // “End session” claimed it would open a page.
   dock.dataset.tip = `Open ${nowPlaying.title}'s page`;
   dock.dataset.tipSide = "up";
   dock.removeAttribute("title");
   dock.innerHTML = `
     ${nowPlaying.cover_path
-      ? `<img class="np-cover" src="${esc(mediaUrl(nowPlaying.cover_path, WIDTHS.thumb))}" alt="">` : ""}
+      ? `<img class="np-cover" src="${esc(mediaUrl(nowPlaying.cover_path, WIDTHS.thumb))}"
+          style="${focusStyle(nowPlaying, nowPlaying.cover_path)}" alt="">` : ""}
     <div class="np-t">
       <b><span class="np-dot"></span>${esc(nowPlaying.title)}</b>
       <span>${esc(sessionLabel())}</span>
@@ -178,22 +193,41 @@ async function pollNowPlaying() {
     const ended = changed ? nowPlaying : null;
     const since = playingSince;
     nowPlaying = game ? { id: game.id, title: game.title,
-                          cover_path: game.cover_path } : null;
+                          cover_path: game.cover_path,
+                          art_focus: game.art_focus } : null;
     window.__nowPlayingId = nowPlaying?.id ?? null;
     if (changed) {
       dockHidden = false;               // a new game un-hides the dock
       if (ended) announceSession(ended, since);
       playingSince = nowPlaying ? Date.now() : null;
+      for (const fn of playSubs) {
+        try { fn(nowPlayingId()); } catch { /* one must not stop the rest */ }
+      }
     }
     // The REQUEST keeps running while hidden on purpose (you are usually in
     // the game when a session ends). The repaint does not: rendering the dock
-    // and sweeping hundreds of posters for the running-game glow, every 5 s, into a
+    // and sweeping ~300 posters for the running-game glow, every 5 s, into a
     // window nobody is looking at, is the one thing here that costs anything.
     if (document.hidden && !changed) return;
     renderDock();                        // refreshes the minute label too
     paintRunningCards();
   } catch { /* transient */ }
 }
+
+// "Close the hidden window while I play" (Settings → Automation): orbit let
+// go of this window during the game and made it again once the session was
+// filed. This page never saw the game running, so it asks the server — once;
+// the answer is cleared, so a reload can't announce it twice — and says
+// "2 h added to …" exactly as a page that had watched it would.
+function announceEndedWhileAway() {
+  getJustEnded()
+    .then(({ game: g }) => g && announceSession(
+      { id: g.id, title: g.title, cover_path: g.cover_path }, null))
+    .catch(() => {});
+}
+
+/** The labels of the tasks running now — couch's Quick access reads them. */
+export function runningTasks() { return [...tasks.values()].map((t) => t.label); }
 
 /** Show an indeterminate bar until endTask(id) is called. */
 export function beginTask(label) {
@@ -231,18 +265,27 @@ async function poll() {
   catch { /* transient — next poll will catch up */ }
 }
 
+/** The running tasks, as the strip shows them — for a surface that draws its own
+ *  line (couch's Rail panel). Plain copies: nothing here can change a task. */
+export function taskSnapshot() {
+  return [...tasks.values()].map(({ label, detail = null, done = null, total = null }) =>
+    ({ label, detail, done, total }));
+}
+
 export function startTaskbar() {
   setInterval(poll, 2000);
   // keeps polling while hidden: you are usually IN the game (window behind
   // it, or minimized to the tray) exactly when the session ends, and that
   // is the moment worth reporting
-  setInterval(pollNowPlaying, 5000);   // requirement: react within ~5 s
+  setInterval(pollNowPlaying, 5000);   // react within ~5 s
   // resume immediately when somebody is looking again (idle.js)
   onSleepChange((asleep) => { if (!asleep) { poll(); pollNowPlaying(); } });
   poll();
   pollNowPlaying();
+  announceEndedWhileAway();
 }
 
 // used by debug probe pages and tests/test_ui_shell_infra.py only — the
 // session-toast cases drive a poll by hand instead of waiting out the 5 s timer
-export const _testHooks = { applyMetaStatus, pollNowPlaying };
+export const _testHooks = { applyMetaStatus, pollNowPlaying,
+                            announceEndedWhileAway };

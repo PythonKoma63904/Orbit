@@ -1,4 +1,4 @@
-// Orbit-styled dialogs (feedback round): NATIVE alert()/confirm()/
+// Orbit-styled dialogs: NATIVE alert()/confirm()/
 // prompt() ARE BANNED app-wide — they render as raw browser chrome
 // ("127.0.0.1 says…") and broke the look twice. These are the one true
 // replacement: promise-based, Esc/backdrop cancels, Enter confirms, and
@@ -8,12 +8,11 @@ import { icon } from "./icons.js";
 import { esc } from "./text.js";
 
 /**
- * The games a dialog is ABOUT, shown as cover + title (requested: a picture of
- * the game, the title next to it, and the general description below, a little
- * separated).
+ * The games a dialog is ABOUT, shown as cover + title, with the explanation
+ * under them.
  *
- * A confirm that is only prose makes the user check the names against a wall
- * of covers they were just looking at; the artwork is what they recognise. Capped,
+ * A confirm that is only prose makes the user check the names against a wall of
+ * covers they were just looking at; the artwork is what the user recognises. Capped,
  * because this is a dialog and not a list view — the rest are counted.
  *
  * @param items [{ title, cover }] — `cover` a media URL, or null for a game
@@ -44,7 +43,7 @@ let settleOpen = null;
  * Moves the keyboard into a window that has just opened, and returns the way
  * back: call it when the window closes and focus goes where it was. Without it
  * focus drops to <body> and Tab starts again from the top of the page — or,
- * for a window that never took focus (the version window, QA r31 P13), Tab
+ * for a window that never took focus (the version window), Tab
  * walks the page UNDER the scrim and Enter acts on it.
  */
 export function focusInto(target) {
@@ -78,8 +77,23 @@ export function keepTabIn(root, ev) {
     : (i + step + stops.length) % stops.length].focus();
 }
 
+// The dialog HOST. While couch mode is up, every question
+// in this file is asked inside couch — `couch/ask.js` draws it as a layer on
+// the couch stack — and never as the desktop overlay, which sits under couch
+// (`--z-modal` 150 < `.fs2` 500). The host is a function taking the request
+// and returning the same promise a desktop dialog would: a value, or null.
+// `null` removes the host (couch's teardown). One host at a time.
+let dialogHost = null;
+export function setDialogHost(host) {
+  dialogHost = typeof host === "function" ? host : null;
+}
+
 function open({ title, bodyHTML, buttons, focusSel, previewSrc,
                 previewTall = false, items = [], modalClass = "" }) {
+  if (dialogHost) {
+    return dialogHost({ kind: "panel", title, bodyHTML, buttons, focusSel,
+                        previewSrc, previewTall, items, modalClass });
+  }
   return new Promise((resolve) => {
     // One dialog at a time: a second one REPLACES the first. But the first
     // one's caller is awaiting it, so it is answered "cancelled" (null — what
@@ -149,7 +163,7 @@ function open({ title, bodyHTML, buttons, focusSel, previewSrc,
 // Every dialog states its button kinds EXPLICITLY. They used to rely on a
 // generic "first button in a .row is the primary" CSS rule, which also
 // outranked `.dlg-row button.danger` — so `danger: true` never painted
-// anything red in ten delete/remove/replace flows (round 7).
+// anything red in ten delete/remove/replace flows.
 // appAlert("message") — fire-and-forget is fine.
 export function appAlert(message, { title = "orbit" } = {}) {
   return open({
@@ -161,8 +175,8 @@ export function appAlert(message, { title = "orbit" } = {}) {
 
 // await appConfirm("question") -> true/false
 // `items` ([{title, cover}]) puts the games being decided about at the TOP of
-// the dialog as cover + name, with the explanation under them — a round-24
-// note on the amnesty confirm. Everything else about the dialog is unchanged,
+// the dialog as cover + name, with the explanation under them — as on the
+// amnesty confirm. Everything else about the dialog is unchanged,
 // so no existing confirm moves.
 export async function appConfirm(message, { title = "Are you sure?",
                                             yes = "Yes", no = "Cancel",
@@ -219,7 +233,7 @@ export function appChoice({ title = "orbit", message = "", options = [],
 // await appPanel({title, bodyHTML, buttons, modalClass}) -> value | null
 //
 // A dialog whose body a caller draws itself — the wallpaper picker's map of
-// the user's screens. Everything else is the one dialog: Esc, the backdrop and the
+// the screens. Everything else is the one dialog: Esc, the backdrop and the
 // global Esc handler all resolve it, focus comes back where it was, and any
 // element in `bodyHTML` carrying `data-v` is an answer just like a button in
 // the row (a screen on the map is a `<button data-v="<screen id>">`). The
@@ -245,9 +259,10 @@ export function appPanel({ title = "orbit", bodyHTML = "", buttons = [],
 // Windows colour dialog inside WebView2 — the last OS dialog left in the app,
 // against the standing rule that every user-facing surface is orbit's own
 // (alert/confirm/prompt were removed for the same reason), and a user hit a
-// state where the app stopped taking clicks after using it (round 9,
-// r8t-accent). Three sliders and a hex field, all in-page.
+// state where the app stopped taking clicks after using it. Three sliders and a hex field, all in-page.
 export function appColor({ title = "Pick a colour", value = "#8c6bdf" } = {}) {
+  // couch's host draws a swatch grid instead of these sliders (couch/ask.js)
+  if (dialogHost) return dialogHost({ kind: "color", title, value });
   const [h0, s0, l0] = hexToHsl(value) || [258, 62, 65];
   const p = open({
     title,

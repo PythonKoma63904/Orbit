@@ -1,22 +1,22 @@
-/* wave 9 pill — round 4: its own line at the very bottom of the footer,
-   right-aligned, clearly clickable (the round-3 corner overlapped Settings
+/* version pill: its own line at the very bottom of the footer,
+   right-aligned, clearly clickable (a corner position overlapped Settings
    and couldn't be hit). Small + quiet, brightens on hover. */
-#sidebar-footer #version-pill { align-self: flex-end; display: block;
+#sidebar-footer #version-pill, #navbar-tools #version-pill { align-self: flex-end; display: block;
   margin: 8px 2px 0; width: fit-content;
   border: 1px solid var(--line); background: transparent;
   color: var(--text-faint); font: 600 10px Inter, system-ui;
   letter-spacing: .04em; padding: 3px 10px; border-radius: 99px;
   opacity: .7; cursor: pointer;
   transition: color .15s, border-color .15s, opacity .15s; }
-#sidebar-footer #version-pill:hover { opacity: 1; color: var(--accent-hover);
+#sidebar-footer #version-pill:hover, #navbar-tools #version-pill:hover { opacity: 1; color: var(--accent-hover);
   border-color: var(--accent); }
-/* "What's new" — two-pane (layout B was the pick) with the "touch warmer"
-   finish (round 6): coloured icon badges + soft tinted bands + a summary
+/* "What's new" — two-pane with the "touch warmer"
+   finish: coloured icon badges + soft tinted bands + a summary
    row. Muted green/blue/amber — tasteful, not neon. */
-/* Round 9: this was 860x640 inside a 1400x900 window — one and a half
+/* This was 860x640 inside a 1400x900 window — one and a half
    bullets of a four-bullet release before you had to scroll, with 42 versions
-   of history behind it, and the version log was reported as hard to read.
-   Same two-pane layout picked in round 4, just given room to be read. */
+   of history behind it. The same two-pane layout, just given
+   room to be read. */
 .changelog-modal { width: min(1180px, 94vw); max-width: none; height: 88vh;
   max-height: 900px; display: flex; flex-direction: column;
   padding: 0; gap: 0; overflow: hidden; }
@@ -52,7 +52,7 @@
   border-radius: 99px; padding: 1px 7px; vertical-align: 1px; }
 .cl-notes { overflow-y: auto; padding: 26px 34px 34px; }
 .cl-notes h3 { margin: 0 0 5px; font-size: 1.55rem; letter-spacing: -.02em; }
-/* r37 announcement style: the one line under the headline that says what the
+/* Announcement style: the one line under the headline that says what the
    update brings — muted and italic so it reads as the lede, not a note */
 .cl-intro { margin: 0 0 8px; color: var(--text-dim); font-style: italic;
   font-size: 1.05rem; line-height: 1.5; max-width: 78ch; }

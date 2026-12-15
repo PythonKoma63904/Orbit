@@ -89,7 +89,7 @@ def test_missing_flag_only_touches_own_provider(tmp_path):
     games_repo.upsert_detected(
         conn, "steam", [DetectedGame("620", "Portal 2", "C:\\X")])
     games_repo.upsert_detected(
-        conn, "epic", [DetectedGame("sk", "Skyward", "C:\\F")])
+        conn, "epic", [DetectedGame("fn", "Lanternfall", "C:\\F")])
     games_repo.upsert_detected(conn, "epic", [])
     by_provider = {g["provider"]: g for g in games_repo.list_games(conn)}
     assert by_provider["steam"]["installed"] == 1
@@ -327,28 +327,28 @@ def _set_franchises(conn, gid, franchises):
 def test_list_collections_threshold_and_hidden(tmp_path):
     conn = make_conn(tmp_path)
     games_repo.upsert_detected(conn, "steam", [
-        DetectedGame("1", "Brickworks Galaxy", "C:\\A"),
-        DetectedGame("2", "Brickworks City", "C:\\B"),
+        DetectedGame("1", "LEGO Star Wars", "C:\\A"),
+        DetectedGame("2", "LEGO City", "C:\\B"),
         DetectedGame("3", "Portal 2", "C:\\C")])
-    shared = [{"id": 1, "name": "Brickworks", "kind": "franchise"}]
-    _set_franchises(conn, 1, shared)
-    _set_franchises(conn, 2, shared)
+    lego = [{"id": 1, "name": "LEGO", "kind": "franchise"}]
+    _set_franchises(conn, 1, lego)
+    _set_franchises(conn, 2, lego)
     _set_franchises(conn, 3, [{"id": 7, "name": "Portal", "kind": "franchise"}])
     cols = games_repo.list_collections(conn)
-    # only Brickworks qualifies (>=2); Portal has a single owned game. A normal
+    # only LEGO qualifies (>=2); Portal has a single owned game. A normal
     # (non-merged) collection carries a single-element `keys` list plus the
     # back-compat kind/id of that one key.
     assert cols == [{"keys": [{"kind": "franchise", "id": 1}],
-                     "kind": "franchise", "id": 1, "name": "Brickworks", "count": 2}]
-    # hiding one Brickworks game drops it below threshold
+                     "kind": "franchise", "id": 1, "name": "LEGO", "count": 2}]
+    # hiding one LEGO drops it below threshold
     games_repo.set_hidden(conn, 2, True)
     assert games_repo.list_collections(conn) == []
 
 
-def test_sessions_are_bucketed_by_the_users_local_day_not_utc(tmp_path):
+def test_sessions_are_bucketed_by_local_day_not_utc(tmp_path):
     """A session that ends after local midnight was filed under the previous
     UTC day: on a real history that swallowed a whole active day and cut a
-    streak short."""
+    7-day streak down to 5."""
     import os
     import time as _time
     conn = make_conn(tmp_path)
@@ -363,8 +363,8 @@ def test_sessions_are_bucketed_by_the_users_local_day_not_utc(tmp_path):
     days = [d["date"] for d in games_repo.compute_stats(conn)["daily"]]
     local_first = games_repo._local_day("2026-07-31T22:23:00+00:00")
     assert local_first in days
-    # whatever the local offset is, the two sessions must land on the days the
-    # local clock showed — never on a day computed from the UTC prefix by accident
+    # whatever the offset is, the two sessions must land on the days the
+    # clock showed — never on a day computed from the UTC prefix by accident
     assert days == sorted({local_first,
                            games_repo._local_day("2026-08-01T10:00:00+00:00")})
 
@@ -407,14 +407,14 @@ def test_one_game_owned_twice_is_not_a_collection(tmp_path):
 
 
 def test_identical_franchises_merge_into_one(tmp_path):
-    """Two games each in BOTH 'Starfall' and 'Iron Vanguard' → ONE merged
-    collection (the same game set), not two duplicate ones (screenshot 1)."""
+    """Two games each in BOTH 'Total War' and 'Warhammer' → ONE merged
+    collection (the same game set), not two duplicate ones."""
     conn = make_conn(tmp_path)
     games_repo.upsert_detected(conn, "epic", [
-        DetectedGame("1", "Starfall: IRON VANGUARD", "C:\\A"),
-        DetectedGame("2", "Starfall: IRON VANGUARD III", "C:\\B")])
-    both = [{"id": 10, "name": "Starfall", "kind": "franchise"},
-            {"id": 20, "name": "Iron Vanguard", "kind": "franchise"}]
+        DetectedGame("1", "Iron Crown: Ashfall", "C:\\A"),
+        DetectedGame("2", "Iron Crown: Ashfall III", "C:\\B")])
+    both = [{"id": 10, "name": "Total War", "kind": "franchise"},
+            {"id": 20, "name": "Warhammer", "kind": "franchise"}]
     _set_franchises(conn, 1, both)
     _set_franchises(conn, 2, both)
     cols = games_repo.list_collections(conn)
@@ -424,7 +424,7 @@ def test_identical_franchises_merge_into_one(tmp_path):
     assert sorted((k["kind"], k["id"]) for k in c["keys"]) == \
         [("franchise", 10), ("franchise", 20)]
     # combined, human-readable label carries both franchise names
-    assert c["name"] == "Iron Vanguard · Starfall"
+    assert c["name"] == "Total War · Warhammer"
 
 
 def test_subset_collections_do_not_merge(tmp_path):
@@ -447,27 +447,27 @@ def test_subset_collections_do_not_merge(tmp_path):
 def test_games_in_collection_single_key(tmp_path):
     conn = make_conn(tmp_path)
     games_repo.upsert_detected(conn, "steam", [
-        DetectedGame("1", "Brickworks Galaxy", "C:\\A"),
-        DetectedGame("2", "Brickworks City", "C:\\B")])
-    shared = [{"id": 1, "name": "Brickworks", "kind": "franchise"}]
-    _set_franchises(conn, 1, shared)
-    _set_franchises(conn, 2, shared)
+        DetectedGame("1", "LEGO Star Wars", "C:\\A"),
+        DetectedGame("2", "LEGO City", "C:\\B")])
+    lego = [{"id": 1, "name": "LEGO", "kind": "franchise"}]
+    _set_franchises(conn, 1, lego)
+    _set_franchises(conn, 2, lego)
     got = games_repo.games_in_collection(conn, [{"kind": "franchise", "id": 1}])
-    assert sorted(g["title"] for g in got) == ["Brickworks City", "Brickworks Galaxy"]
+    assert sorted(g["title"] for g in got) == ["LEGO City", "LEGO Star Wars"]
 
 
 def test_games_in_collection_union_of_keys(tmp_path):
     """A merged collection's detail returns the union of all its keys, deduped."""
     conn = make_conn(tmp_path)
     games_repo.upsert_detected(conn, "epic", [
-        DetectedGame("1", "Starfall: IRON VANGUARD", "C:\\A"),
-        DetectedGame("2", "Starfall: IRON VANGUARD III", "C:\\B")])
-    _set_franchises(conn, 1, [{"id": 10, "name": "Starfall", "kind": "franchise"}])
-    _set_franchises(conn, 2, [{"id": 20, "name": "Iron Vanguard", "kind": "franchise"}])
+        DetectedGame("1", "Iron Crown: Ashfall", "C:\\A"),
+        DetectedGame("2", "Iron Crown: Ashfall III", "C:\\B")])
+    _set_franchises(conn, 1, [{"id": 10, "name": "Total War", "kind": "franchise"}])
+    _set_franchises(conn, 2, [{"id": 20, "name": "Warhammer", "kind": "franchise"}])
     got = games_repo.games_in_collection(
         conn, [{"kind": "franchise", "id": 10}, {"kind": "franchise", "id": 20}])
     assert sorted(g["title"] for g in got) == \
-        ["Starfall: IRON VANGUARD", "Starfall: IRON VANGUARD III"]
+        ["Iron Crown: Ashfall", "Iron Crown: Ashfall III"]
 
 
 def test_compute_stats_empty(tmp_path):
@@ -480,14 +480,14 @@ def test_compute_stats_empty(tmp_path):
     assert s["by_provider"] == [] and s["by_genre"] == []
 
 
-def test_compute_stats_counts_the_library_the_user_sees_but_keeps_the_users_history(tmp_path):
-    """A hidden game is out of the LIBRARY, not out of the user's past.
+def test_compute_stats_counts_the_library_the_user_sees_but_keeps_history(tmp_path):
+    """A hidden game is out of the LIBRARY, not out of the past.
 
-    The Stats deck said "120 worlds collected" and "120 games · 7 stores" over a
-    sidebar reading 118, and its own store split added up to 118 — two of the
-    rows were hidden (a stray "Battle.net title 1300000042" and a game the user
+    The Stats deck said "9 worlds collected" and "9 games · 3 stores" over a
+    sidebar reading 7, and its own store split added up to 7 — two of the
+    rows are hidden (a stray "Battle.net title 1234567890" and a game that was
     put away). How many games there are is a display question and answers with
-    the games the user can see; when and how long they played stays whole,
+    the games the user can see; when and how long it was played stays whole,
     because the hours happened.
     """
     conn = make_conn(tmp_path)
@@ -592,10 +592,10 @@ def test_a_zero_second_launch_is_not_a_day_you_played(tmp_path):
     Riot/Ubisoft/Epic take the process over and orbit's watcher sees its own
     child die instantly, writing a row whose start and end are the same moment.
     Counting that row as a day made the Stats deck contradict itself one chapter
-    apart: "Your rhythm" printed `t.active_days` — "14 days you've played on" —
+    apart: "Your rhythm" printed `t.active_days` — "N days you've played on" —
     and "A year of playing", the very next chapter, drew `yearGrid`'s own count
-    of the same days as 12, because the grid drops a 0-second day and this
-    didn't. Such rows turned up in a real library (2026-09-08).
+    of the same days as one fewer, because the grid drops a 0-second day and this
+    didn't. Three such rows on a real library.
     """
     conn = make_conn(tmp_path)
     games_repo.upsert_detected(conn, "steam", [DetectedGame("1", "G", "C:\\A")])
@@ -667,10 +667,11 @@ def test_every_session_carries_the_same_local_day_the_grid_uses(tmp_path):
         "a session's day must agree with the daily grid's day")
 
 
-def test_compute_stats_counts_account_playtime_without_double_counting(tmp_path):
+def test_compute_stats_adds_account_playtime_to_what_orbit_timed(tmp_path):
     conn = make_conn(tmp_path)
-    # game 1: tracked locally (1h) AND synced from the account (5h). The account
-    # total already includes the local hour, so effective playtime is 5h, not 6h.
+    # game 1: tracked locally (1h) AND synced from the account (5h). Hours
+    # ADD every launcher: the account total often already holds the local hour,
+    # so 6h, not the old MAX of 5h.
     games_repo.upsert_detected(conn, "steam", [DetectedGame("1", "Both", "C:\\A")])
     games_repo.record_session(conn, 1, "2026-06-10T10:00:00+00:00",
                               "2026-06-10T11:00:00+00:00", 3600)
@@ -679,16 +680,16 @@ def test_compute_stats_counts_account_playtime_without_double_counting(tmp_path)
     games_repo.upsert_owned(conn, "steam", [OwnedGame("2", "Account Only", playtime_secs=10 * 3600)])
 
     s = games_repo.compute_stats(conn)
-    assert s["totals"]["playtime_secs"] == 5 * 3600 + 10 * 3600   # MAX per game, no sum
+    assert s["totals"]["playtime_secs"] == 6 * 3600 + 10 * 3600   # summed per game
     titles = [t["title"] for t in s["top_games"]]
-    assert titles[:2] == ["Account Only", "Both"]                 # 10h then 5h
+    assert titles[:2] == ["Account Only", "Both"]                 # 10h then 6h
     both = next(t for t in s["top_games"] if t["title"] == "Both")
-    assert both["playtime_secs"] == 5 * 3600                      # not 6h
+    assert both["playtime_secs"] == 6 * 3600                      # 1h orbit + 5h Steam
 
 
 def test_effective_playtime_and_last_played_helpers():
     assert games_repo.effective_playtime(
-        {"total_playtime_secs": 100, "account_playtime_secs": 250}) == 250
+        {"total_playtime_secs": 100, "account_playtime_secs": 250}) == 350   # added
     assert games_repo.effective_playtime(
         {"total_playtime_secs": 900, "account_playtime_secs": None}) == 900
     assert games_repo.effective_playtime({}) == 0

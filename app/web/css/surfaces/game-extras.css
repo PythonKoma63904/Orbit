@@ -1,10 +1,10 @@
-/* --- Wave 2 / 2b: launch options + play actions --- */
+/* --- Launch options + play actions --- */
 /* `.wp-btn` ("Set as wallpaper", wallpaper.css) wears the same secondary look */
 .play-action, .wp-btn { height: 46px; padding: 0 16px; border-radius: 12px; cursor: pointer;
   font-size: 14px; color: var(--text, #fff); background: var(--surface-2, #ffffff14);
   border: 1px solid var(--line-strong); transition: background .12s; }
 .play-action:hover, .wp-btn:hover { background: var(--surface-3, #ffffff26); }
-/* launch-options editors: one card per action/sidekick (S15 — the old
+/* launch-options editors: one card per action/sidekick (the old
    single cramped row with a tiny folder icon-button was unusable) */
 .lo-card { display: grid; gap: 8px; margin-bottom: 10px; padding: 12px;
   background: var(--bg-inset); border: 1px solid var(--line);
@@ -13,12 +13,12 @@
 .lo-line input { flex: 1; min-width: 0; box-sizing: border-box; }
 .lo-line .ghost { flex: none; }
 
-/* --- Wave 2 / 2c: how long to beat --- */
+/* --- How long to beat --- */
 .hltb-row { display: flex; justify-content: space-between; padding: 4px 0;
   font-size: 13px; color: var(--text-dim, #cbd5e1); }
 .hltb-row b { color: var(--accent-hover, #fff); }
 
-/* --- Wave 3 / 3b: save-game backups --- */
+/* --- Save-game backups --- */
 .sb-list { list-style: none; margin: 12px 0 0; padding: 0; }
 .sb-list li { display: flex; justify-content: space-between; align-items: center;
   gap: 10px; padding: 7px 10px; border-radius: 8px; font-size: 13px;
@@ -29,8 +29,13 @@
 .save-bk-panel code { font-size: 12px; color: var(--accent-hover, #cbd5e1);
   word-break: break-all; }
 
-/* --- Wave 3 / 3c: first-run welcome wizard --- */
-.welcome { min-height: 100vh; display: flex; align-items: center;
+/* --- First-run welcome wizard --- */
+/* `flex-shrink: 0`: `.welcome` is a flex item of `#view` (a 100vh column), so
+   it SHRANK to the window's height while centring a taller card — which then
+   overflowed upward, off the top where no scroll reaches (the keys step at
+   1024x720: the card's top at -11px, 2026-12-08). Not shrinking, it grows with
+   its card and #view scrolls; `min-height` still centres a short one. */
+.welcome { min-height: 100vh; display: flex; align-items: center; flex-shrink: 0;
   justify-content: center; padding: 40px; background: var(--bg-grad, #0d0e14); }
 .welcome-card { width: 100%; max-width: 520px; padding: 36px 40px;
   border-radius: 18px; background: var(--surface-1, #16181f);
@@ -55,8 +60,8 @@
   text-decoration: underline; }
 
 /* ---------- "Use it" — where a chosen background applies -----------------
-   (knobs-artwork): a picture wanted on the Home card is not necessarily
-   the one wanted behind the game's own title. The segment is
+   A picture the user wants on the Home card is not
+   necessarily the one the user wants behind the game's own title. The segment is
    shown for BACKGROUNDS only; a cover is the same picture wherever it appears,
    so asking there would be a question with one answer.
    Explicit px on the segment, and it wraps rather than scrolling — the modal
@@ -73,3 +78,59 @@
   padding: 5px 11px; white-space: nowrap; transition: background .14s, color .14s; }
 .art-where .aw-opt:hover { color: var(--text); background: var(--surface-2); }
 .art-where .aw-opt.active { background: var(--accent); color: #fff; }
+
+/* ---- Your mods ---------------------------------------------
+   The mods the user switched on, read from the game's own list (app/mods.py). One
+   quiet chip each, in the order the game loads them; a long name wraps inside
+   its chip rather than being cut (there is no tooltip to recover it). */
+.mods-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0;
+  padding: 0; list-style: none; }
+.mod-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%;
+  padding: 6px 12px 6px 10px; border-radius: 999px; background: var(--surface-2);
+  border: 1px solid var(--line); color: var(--text); font-size: 13px; line-height: 1.3; }
+.mod-chip .icon { flex: none; color: var(--text-dim); }
+.mod-name { min-width: 0; overflow-wrap: anywhere; }
+.mod-ver { flex: none; font-size: 11.5px; color: var(--text-faint);
+  font-variant-numeric: tabular-nums; }
+
+/* "Choose the focus" — the chooser's second step, drawn by
+   js/art-focus.js. The picture keeps its OWN shape: width/height auto inside a
+   pixel box, so the dot's percentages are the picture's. It is
+   the one child of the dialog that gives way to the dialog's height budget
+   (css-rules, "A dialog's max-height is a budget"): 380px is everything else
+   in the step — title, lead, presets, the crops row and the buttons. */
+#art-row .art-focus-open { margin-left: auto; }
+.art-focus { display: flex; flex-direction: column; gap: 12px;
+  flex: 0 1 auto; min-height: 0; }
+.art-focus .af-lead { margin: 0; }
+.af-stage { position: relative; align-self: center; flex: 0 1 auto;
+  min-height: 0; line-height: 0; cursor: crosshair; touch-action: none;
+  user-select: none; }
+/* the dimming clips to the picture; the dot must NOT — a point on an edge
+   puts half the dot outside the picture, and clipped it read as a sliver */
+.af-clip { display: block; position: relative; overflow: hidden; border-radius: 8px; }
+.af-pic { display: block; width: auto; height: auto; max-width: 616px;
+  max-height: min(340px, calc(80 * var(--zvh, 1vh) - 380px)); }
+/* what couch mode's 16:9 screen keeps of it, the rest dimmed */
+.af-crop { position: absolute; pointer-events: none; border: 2px solid #fffc;
+  border-radius: 4px; box-shadow: 0 0 0 999px #0008; }
+.af-dot { position: absolute; width: 22px; height: 22px; padding: 0;
+  transform: translate(-50%, -50%); border-radius: 50%; cursor: grab;
+  border: 3px solid #fff; background: var(--accent);
+  box-shadow: 0 0 0 2px #0009, 0 2px 8px #000a; }
+.af-dot:active { cursor: grabbing; }
+.af-presets { display: flex; gap: 3px; padding: 3px; align-self: center;
+  flex-wrap: wrap; justify-content: center; background: var(--bg-inset);
+  border: 1px solid var(--line); border-radius: 9px; }
+.af-preset { font: inherit; font-size: .84rem; cursor: pointer;
+  color: var(--text-dim); background: none; border: 0; border-radius: 6px;
+  padding: 5px 11px; white-space: nowrap; transition: background .14s, color .14s; }
+.af-preset:hover { color: var(--text); background: var(--surface-2); }
+.af-previews { display: flex; gap: 14px; justify-content: center;
+  align-items: flex-end; flex-wrap: wrap; }
+.af-prev { margin: 0; display: flex; flex-direction: column;
+  align-items: center; gap: 5px; }
+.af-frame { display: block; overflow: hidden; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--bg-inset); }
+.af-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.af-prev figcaption { font-size: .74rem; color: var(--text-faint); }

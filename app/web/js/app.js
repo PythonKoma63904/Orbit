@@ -7,11 +7,15 @@ import { applyDisplay } from "./display-apply.js";
 import { watchSelects } from "./select.js";
 import { attachTipCard } from "./hover-card.js";
 import { applyNav } from "./theme.js";
+import { placeChrome } from "./topbar.js";
 import { getSettings, patchSettings, getRegion } from "./api.js";
 import { setRegion, fmtMoney } from "./money.js";
 import { loadPrefs, pref } from "./couch-prefs.js";
 import { registerSources } from "./labels.js";
 import { startTaskbar } from "./taskbar.js";
+// Ctrl+V of a CD key outside a text field opens "Redeem a key" ;
+// the module binds its one paste listener when it loads
+import "./key-redeem.js";
 import { watchIdle } from "./idle.js";
 import { initAddGame } from "./add-game.js";
 import { focusInto, keepTabIn } from "./dialogs.js";
@@ -99,7 +103,7 @@ route("wallpaper", renderWallpaper);
               || (display.nav ?? {}).home === false)
       && ["", "#", "#/"].includes(location.hash)) {
     // Home switched off also means "don't start me there" — otherwise the
-    // first thing the user sees every launch is the page they turned off.
+    // first thing the user sees every launch is the page the user turned off.
     location.hash = "#/library";
   }
   // Name the screen actually being built — a first run opens the wizard, not
@@ -131,7 +135,7 @@ route("wallpaper", renderWallpaper);
   watchSelects();
   // Every [data-tip] in the app, drawn by the one card that cannot be
   // clipped. Delegated from <body>, so views that render later are covered
-  // without each of them having to remember (round 18).
+  // without each of them having to remember.
   attachTipCard(document.body);
   applyNav(display.nav);
   startDropWatch();
@@ -139,7 +143,7 @@ route("wallpaper", renderWallpaper);
   try { initBell(); } catch { /* the bell is a convenience — never the boot */ }
 })();
 
-// Version pill + changelog (wave 9): the pill under the brand
+// Version pill + changelog: the pill under the brand
 // shows the current version; clicking it opens the WHOLE story — every
 // version back to day one, all on one page. Single source of truth:
 // /changelog.json (the installer reads the same file).
@@ -150,14 +154,14 @@ async function initChangelog() {
   const pill = document.getElementById("version-pill");
   pill.textContent = `v${log[0].version}`;
   pill.hidden = false;
-  // Round 4: the bottom corner sat ON the Settings row (unclickable).
+  // The bottom corner sat ON the Settings row (unclickable).
   // Move the pill to be the LAST line of the sidebar footer — its own space,
   // right under Settings, with clear click room.
-  document.getElementById("sidebar-footer")?.append(pill);
+  placeChrome();                     // the rail's footer, or the top bar's tools
   const modal = document.getElementById("changelog-modal");
   // Notes sorted into New / Changed / Fixed cards: changelog-derive.js.
-  // Two-pane window (layout B, picked in round 4) with the "touch warmer"
-  // finish (round 6): soft tinted bands + coloured icon badges + a small
+  // Two-pane window with the "touch warmer"
+  // finish: soft tinted bands + coloured icon badges + a small
   // "N new · N changed · N fixed" summary. Tasteful colour, not overdone.
   const rail = document.getElementById("cl-rail");
   const notesPane = document.getElementById("cl-notes");
@@ -178,7 +182,7 @@ async function initChangelog() {
         <ul>${groups[i].map((n) => `<li>${rich(n)}</li>`).join("")}</ul>
       </div>`;
     }).join("");
-    // Announcement style (r37): a headline, ONE line saying what the update
+    // Announcement style: a headline, ONE line saying what the update
     // brings, then the cards. Text goes through rich() — escaped, then **bold**.
     notesPane.innerHTML = `
       <h3>${rich(v.title || `Version ${v.version}`)}</h3>
@@ -209,7 +213,7 @@ async function initChangelog() {
     showVersion(log[0]);
     modal.hidden = false;
     // The keyboard goes in with it, and back to the pill when it closes —
-    // it used to stay on the page under the scrim (QA r31 P13).
+    // it used to stay on the page under the scrim.
     giveBack = focusInto(document.getElementById("cl-close"));
   });
   let giveBack = () => {};
@@ -225,7 +229,7 @@ async function initChangelog() {
 // Wishlist price-drop toasts — app-wide, wherever you are. The feed
 // route is DB-only (the ITAD check runs on the scan cycle), so polling is
 // cheap; each drop toasts once (ack) and re-toasts only on a NEW lower price.
-// Round 2: the notification STYLE is a setting —
+// The notification STYLE is a setting —
 //   "toast" (in-app, default) · "windows" (tray balloon) · "silent"
 //   (nothing pops; the sidebar bell collects them unread).
 function startDropWatch() {
@@ -265,8 +269,8 @@ function startDropWatch() {
           && it.notified_price_cents <= it.alert_below_cents;
         deliver({
           // the note belongs to the TITLE. Written `icon: "bell" + (below…)` it
-          // was concatenated onto the icon name instead, so the alert that was
-          // asked for lost its headline and `icon()` fell back to a gamepad (r23).
+          // was concatenated onto the icon name instead, so the alert the user asked
+          // for lost its headline and `icon()` fell back to a gamepad.
           title: `${it.title} — ${price}`
             + (below ? ` (below your ${fmtMoney(it.alert_below_cents, it.currency, { whole: true })})` : ""),
           icon: "bell",
@@ -276,11 +280,16 @@ function startDropWatch() {
           onClick: () => { openExternal(it.last_price_url).catch(() => {}); },
         }, () => ackWishlistDrop(it.id).catch(() => {}));
       }
-      // wave 2: generic one-shot notices (release day / freebies /
+      // generic one-shot notices (release day / freebies /
       // free-right-now / bundle matches) share the same tick + budget
       const { getNotices, ackNotice } = await import("./api.js");
       const feed = await getNotices();
-      for (const n of (feed.unseen || []).slice(0, 3)) {
+      // QUIET kinds never pop: they wait in the bell, unread (the bell's badge
+      // counts them). "Out of Early Access" is news for when the user looks, not an
+      // interruption — filtered BEFORE the three-toast budget,
+      // or one would eat a slot and never be shown.
+      const QUIET = new Set(["early_access"]);
+      for (const n of (feed.unseen || []).filter((x) => !QUIET.has(x.kind)).slice(0, 3)) {
         deliver({
           title: noticeTitle(n.title), body: n.body, img: n.image || null,
           // a renamed game folder is a QUESTION, asked in orbit itself — and
@@ -422,7 +431,7 @@ window.__orbitPad = (mask) => {
   }
   offerCouchMode();                                        // otherwise raise the offer
 };
-// P1/R5: surface the couch offer when a controller connects, AND keep the pad
+// Surface the couch offer when a controller connects, AND keep the pad
 // usable on the desktop afterwards — pressing ANY button while on the desktop
 // re-offers couch (so the controller never feels "dead" after you exit couch).
 // A short cooldown after exiting couch stops the offer popping the instant you

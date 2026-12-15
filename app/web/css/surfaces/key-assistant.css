@@ -1,0 +1,72 @@
+/* ---------- the API key assistant (Settings → General, the welcome wizard) ----------
+   js/key-assistant.js: a card per service — name + the `.ds` pill, one line of
+   what it brings, its boxes, one button, one status line. Calm and art-free,
+   so it reads as part of the panel around it (the inset look of `.folder-row`).
+   Flex that wraps, never a grid track: the same cards sit in Settings' 720px
+   column and in the wizard's 520px card at every window width and height.
+   Light: nothing is lit. One effect per element —
+     · a box a key just landed in flashes green ONCE (`ka-got`, finite), the
+       green of `.ds.on`;
+     · the listening dot breathes with the now-playing dock's `nr-pulse`
+       (now-playing.css: opacity + scale, compositor only; held
+       by idle.js like every infinite animation). Its resting pose is opacity
+       1, so reduce-motion leaves a still dot.
+   Every selector is (0,2,0) so it states one look on both surfaces:
+   `.settings label` is a 14px-margined column and `.welcome-card label` a
+   block, and both reach these boxes. The button's colours are not here — it
+   is in the accent family (icons.css, `.ka-go:not(.ghost)`) until the service
+   is set up or listening, then `.ghost`. */
+.ka { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 4px; }
+.ka .ka-card {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.ka .ka-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ka .ka-name { font-weight: 600; font-size: .95rem; color: var(--text); }
+.ka .ka-head .ds { font-size: .8rem; }
+.ka .ka-what { margin: 3px 0 0; font-size: .84rem; line-height: 1.5; color: var(--text-dim); }
+.ka .ka-fields { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 12px; }
+.ka .ka-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  font-size: .82rem;
+  color: var(--text-dim);
+}
+.ka .ka-field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.ka .ka-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.ka .ka-go { max-width: 100%; text-align: left; }
+.ka .ka-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: .84rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.ka .ka-status:empty { display: none; }
+.ka .ka-card.armed .ka-status { color: var(--text); }
+.ka .ka-status.warn { color: var(--warn); }
+.ka .ka-card.armed .ka-status::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: .5em;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 1;
+  animation: nr-pulse 1.4s ease-in-out infinite;
+}
+.ka .ka-field input.ka-got { animation: ka-got 1.6s ease-out; }
+@keyframes ka-got {
+  from { border-color: #54d68a;
+         background-color: color-mix(in srgb, #54d68a 16%, var(--bg-inset)); }
+}

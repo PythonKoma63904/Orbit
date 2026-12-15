@@ -30,7 +30,7 @@ from app.sync.base import (ConnectorError, TRANSIENT_ERRORS, empty_library,
 # `OFFLINE_ERRORS` used to live here as a second name for the same idea, and a
 # narrower one (ConnectionError/Timeout only). It is gone: "the store is having
 # a bad day" is judged once, in app.sync.base, and the API routes catch the
-# same tuple — they had no equivalent at all until 2026-09-01.
+# same tuple — they had no equivalent at all before that.
 
 
 logger = logging.getLogger(__name__)
@@ -83,13 +83,14 @@ def scan_installed(conn: Connection, providers, only: str | None = None) -> dict
     return results
 
 
-# What a row holds that the USER put there. A row with all of these at rest and
-# no child row anywhere (tags, sessions, collections, achievements...) has
-# nothing of the user's in it; anything else does and is never deleted.
-_USER_FIELDS = ("favorite", "hidden", "notes", "user_rating", "completion_status",
+# What a row holds that the user put there. A row with all of these at rest and no
+# child row anywhere (tags, sessions, collections, achievements...) has nothing
+# of the user's in it; anything else does and is never deleted.
+_USER_DATA = ("favorite", "hidden", "notes", "user_rating", "completion_status",
         "launch_args", "play_actions", "sidekicks", "sort_as", "no_splash",
         "user_locked", "total_playtime_secs", "manual_playtime_secs",
-        "last_played_at")
+        "last_played_at", "playtime_pick",
+        "players_typed", "art_focus")
 _AT_REST = (None, "", 0, "[]", "unset")
 
 
@@ -113,7 +114,7 @@ def _tables_pointing_at_games(conn: Connection) -> list[tuple[str, str]]:
 
 
 def _has_user_data(conn: Connection, row: dict, children) -> bool:
-    if any(row[c] not in _AT_REST for c in _USER_FIELDS if c in row):
+    if any(row[c] not in _AT_REST for c in _USER_DATA if c in row):
         return True
     return any(conn.execute(f'SELECT 1 FROM "{table}" WHERE "{column}" = ? LIMIT 1',
                             (row["id"],)).fetchone() for table, column in children)
@@ -186,13 +187,13 @@ def refresh_folder_games(conn: Connection, roots, *, scan_root,
     """Re-scan each ENABLED linked folder. Games already in the library are
     refreshed (present -> installed=1, vanished -> installed=0, never deleted);
     games NOT yet in the library are returned as `new` candidates and are NOT
-    added — the user approves them through the review pop-up first. This
+    added. The user approves them through the review pop-up first. This
     keeps approved folder games current automatically while gating new ones.
 
     Per root: {"new": [candidate dict, …], "refreshed": n, "missing": n}.
 
-    A new candidate that is probably one of the library's folder games whose
-    folder is gone (renamed or moved) carries `same_as` — the old entry — so the
+    A new candidate that is probably one of the user's folder games whose folder is
+    gone (the user renamed or moved it) carries `same_as` — the old entry — so the
     review can ask "Is this the same game?" (`folder_moves`). Paired across
     every root in this call, so one old game is offered once.
     """
@@ -239,7 +240,7 @@ def unexpected_message(name: str) -> str:
 
 def _flag_reconnect(base, c, results: dict, reason: str) -> None:
     """The user's sign-in needs attention: flag it, keep WHY for the Connections card
-    (it used to say "Needs reconnect" and nothing else — S11), and report it."""
+    (it used to say "Needs reconnect" and nothing else), and report it."""
     connections_repo.update(base, c.id, {"needs_reconnect": True,
                                          "reconnect_reason": reason})
     results[c.id] = {"error": reason}
@@ -249,14 +250,14 @@ def sync_owned(conn: Connection, connectors, base) -> tuple[dict, list[int]]:
     """Re-pull owned libraries from every CONNECTED connector. A failed sync
     flags `needs_reconnect` and is skipped. Returns (results, new game ids).
 
-    Three failure shapes, because round 12 measured what happens when they are
+    Three failure shapes, because they are
     treated as one:
-      * **the platform is having a bad day** — not the login's fault. A dead
+      * **the platform is having a bad day** — not the user's login's fault. A dead
         network, a timeout, a 5xx, an HTML maintenance page, a JSON shape the
         parse never expected: all of it arrives as `TransientError` or a raw
         `requests` failure (`TRANSIENT_ERRORS`, judged once in `app.sync.base`).
         No `needs_reconnect`, no "Disconnect and reconnect", no traceback in
-        the log (a Steam URL carries the user's API key in the query string).
+        the log (a Steam URL carries the API key in the query string).
         Severing every socket used to put four "Needs reconnect" badges on the
         Connections page; so did one 500 from a store.
       * **an empty library from a platform the user owns games on** — no connector
@@ -297,7 +298,7 @@ def sync_owned(conn: Connection, connectors, base) -> tuple[dict, list[int]]:
                 _flag_reconnect(base, c, results, str(exc))
                 continue
             except Exception:  # something nobody foresaw — never a crashed cycle
-                # It says nothing about the login (that is a ConnectorError), so
+                # It says nothing about the user's login (that is a ConnectorError), so
                 # it may not name one: report it, don't flag the account.
                 logger.exception("sync failed for %s", c.id)
                 results[c.id] = {"error": unexpected_message(c.display_name)}

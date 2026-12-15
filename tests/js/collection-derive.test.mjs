@@ -41,8 +41,8 @@ t("featureColumns: 1->1, 2->2, 3->3, 4->2 (2x2)", () => {
   assert.equal(featureColumns(4), 2);
 });
 
-t("effHours = round(max(local, account)/3600), never summed", () => {
-  assert.equal(effHours({ total_playtime_secs: 100 * H, account_playtime_secs: 60 * H }), 100);
+t("effHours = round((local + account)/3600) — every launcher added", () => {
+  assert.equal(effHours({ total_playtime_secs: 100 * H, account_playtime_secs: 60 * H }), 160);
   assert.equal(effHours({ account_playtime_secs: 90 * 60 }), 2);   // 1.5h -> 2
   assert.equal(effHours({}), 0);
 });

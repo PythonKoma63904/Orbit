@@ -116,3 +116,13 @@ class SteamProvider(Provider):
                     updated_at=info["last_updated"],
                 ))
         return games
+
+    def art_finder(self):
+        """`appid -> {"cover"|"hero"|"logo": Path}` over the pictures Steam
+        keeps on this PC (`appcache/librarycache`), or None without Steam.
+        Read by `app.local_art.fill_from_providers` — the keyless day-one wall."""
+        root = self._find_root()
+        if root is None:
+            return None
+        from app import local_art
+        return lambda appid: local_art.steam_pictures(root, appid)

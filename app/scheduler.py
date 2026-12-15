@@ -8,6 +8,11 @@ nothing in the loop — a failed read, a hand-edited interval — can end it.
 Mirrors the PlaytimeWatcher thread shape; `run_once()` is public so tests drive
 a cycle without the thread, and it is the ONE door every caller uses (schedule,
 tray "Scan"): a cycle that starts while another runs is skipped, not stacked.
+
+The schedule's own cycles stay out of a game's way before every step
+they ask `quiet()` - the playtime watcher's `chores_may_run`, false while a game
+is REALLY played and for a minute after it was last seen - and wait while it
+says no. A Scan the user starts by hand (the tray's) never waits.
 """
 from __future__ import annotations
 
@@ -15,22 +20,29 @@ import logging
 import threading
 import time
 
-from app import config, db, scan_service
+from app import config, db, galaxy_hours, scan_service
 
 logger = logging.getLogger(__name__)
 
 STARTUP_DELAY_SECS = 3   # let the server settle before the first scan
 IDLE_RECHECK_SECS = 60   # how often to re-read settings when the interval is off
+HOLD_POLL_SECS = 5       # how often a cycle waiting out a game asks again
 # Thirty days. A hand-edited 100000 hours is "rarely", not an error — but Event.wait
 # refuses a timeout beyond threading.TIMEOUT_MAX (49.7 days on Windows), and the
 # OverflowError that followed was retried every minute for the rest of the session.
 MAX_INTERVAL_HOURS = 24 * 30
 
 
+class _Stopped(Exception):
+    """orbit is quitting while a cycle waited out a game."""
+
+
 class ScanScheduler:
     def __init__(self, db_path, base, providers, connectors, metadata_worker,
                  has_keys, settings_loader=None, sleep=time.sleep,
-                 scan_root=None, notices_check=None):
+                 scan_root=None, notices_check=None, galaxy_db=None,
+                 quiet=None, hold_poll=HOLD_POLL_SECS,
+                 early_access_check=None):
         self._db_path = db_path
         self._base = base
         self._providers = providers
@@ -43,10 +55,21 @@ class ScanScheduler:
         # fetchers in server.py — injected like providers/connectors so tests
         # never touch the network
         self._notices_check = notices_check
+        # early_access_check(conn, hold) -> counts dict: which
+        # owned/played Steam games are still Early Access, and which reached
+        # 1.0 — wired with Steam's appdetails in server.py, injected so tests
+        # never touch the network
+        self._early_access_check = early_access_check
+        # quiet() -> may chores run now? (watcher.chores_may_run in the app)
+        self._quiet = quiet or (lambda: True)
+        self._hold_poll = hold_poll
         if scan_root is None:
             from app import scanner
             scan_root = scanner.scan_root
         self._scan_root = scan_root
+        # where GOG Galaxy's library file is (a callable, so the app's one
+        # setting is read at each cycle and a test can point it elsewhere)
+        self._galaxy_db = galaxy_db or (lambda: galaxy_hours.GALAXY_DB)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._running = threading.Lock()    # one cycle at a time (run_once)
@@ -67,8 +90,12 @@ class ScanScheduler:
             return 0.0
         return min(hours, MAX_INTERVAL_HOURS) if hours > 0 else 0.0
 
-    def run_once(self) -> dict:
+    def run_once(self, *, wait_for_play: bool = False) -> dict:
         """One scan (+ optional account sync) cycle. Public for tests.
+
+        `wait_for_play` (the schedule's own cycles): every step first waits
+        while a game is played, so nothing walks a disk or the network under
+        it; {"stopped": True} if orbit quits meanwhile.
 
         One at a time, for every caller (the schedule, the tray's Scan, a test):
         a cycle that arrives while another runs is folded into it and returns
@@ -79,21 +106,60 @@ class ScanScheduler:
             logger.info("scheduled scan: a cycle is already running — skipped")
             return {"skipped": "a scan is already running"}
         try:
-            return self._cycle()
+            return self._cycle(self._hold if wait_for_play else (lambda: None))
+        except _Stopped:
+            logger.info("scheduled scan: orbit is quitting — the waiting "
+                        "cycle was dropped")
+            return {"stopped": True}
         finally:
             self._running.release()
 
-    def _cycle(self) -> dict:
+    def _hold(self) -> None:
+        """Wait while a game is played (and a minute after). Playtime is
+        never held — this only delays orbit's own chores."""
+        waited = False
+        while not self._quiet():
+            if not waited:
+                logger.info("scheduled scan: a game is running — waiting "
+                            "until it is over")
+                waited = True
+            if self._stop.wait(self._hold_poll):
+                raise _Stopped()
+
+    def _cycle(self, hold) -> dict:
         conn = db.connect(self._db_path)
         new_ids: list[int] = []
         try:
+            hold()
             results = {"scan": scan_service.scan_installed(conn, self._providers)}
             if self._auto().get("include_account_sync"):
+                hold()
                 sync, new_ids = scan_service.sync_owned(
                     conn, self._connectors, self._base)
                 results["sync"] = sync
+            # the pictures the launchers keep on this PC, into every game that
+            # has none yet the keyless day-one wall, kept topped up
+            # for games that arrive later. Fail-soft; only EMPTY columns.
+            from app import local_art
+            # a game launched while the sync talked to the network must not get
+            # the first run's ~83 MB of copies under it
+            hold()
+            results["local_art"] = local_art.fill_from_providers(
+                conn, self._base, self._providers)
+            hold()
+            # hours from GOG Galaxy two `stat` calls unless the user has
+            # imported before AND Galaxy's file changed since — then a re-read
+            try:
+                hours = galaxy_hours.refresh_if_changed(conn, self._galaxy_db())
+                if hours:
+                    results["galaxy_hours"] = {"games": hours["games"],
+                                               "added": hours["added"]}
+                    new_ids += hours["new_ids"]
+            except Exception:
+                logger.exception("bringing in GOG Galaxy's hours failed")
             roots = self._load().get("scan_roots", [])
             if roots:
+                hold()
                 # refresh keeps approved folder games current; new finds are NOT
                 # auto-added (they wait for the user's review pop-up)
                 results["folders"] = scan_service.refresh_folder_games(
@@ -112,6 +178,7 @@ class ScanScheduler:
             # new timer exists; fail-soft and skipped without an ITAD key
             itad_key = self._load().get("itad_api_key", "")
             if itad_key:
+                hold()
                 try:
                     from app import region, wishlist_prices
                     cfg = self._load()
@@ -125,7 +192,7 @@ class ScanScheduler:
                     logger.exception("wishlist price check failed")
                 try:
                     # top up the charted year of prices for rows that are due
-                    # (w3-price-history) — its own try, so a slow history
+                    # — its own try, so a slow history
                     # fetch can't cost the cycle its price snapshots
                     from app import region, wishlist_prices
                     results["wishlist_history"] = \
@@ -134,31 +201,49 @@ class ScanScheduler:
                             country=region.current(self._load())["country"])
                 except Exception:
                     logger.exception("wishlist price history sync failed")
-            # wave 1: pull the connected Steam/GOG wishlists in with each
+            # pull the connected Steam/GOG wishlists in with each
             # cycle — run() itself skips sides that aren't connected
+            hold()
             try:
                 from app import wishlist_import
                 results["wishlist_import"] = wishlist_import.run(
                     conn, base=self._base)
             except Exception:
                 logger.exception("wishlist import failed")
-            # wave 2: one-shot notices (release day, freebies, free-now,
+            # one-shot notices (release day, freebies, free-now,
             # bundle matches) — every feed inside fails soft alone
             if self._notices_check:
+                hold()
                 try:
                     results["notices"] = self._notices_check(conn, self._load())
                 except Exception:
                     logger.exception("notices check failed")
-            # wave 8: measure install sizes for new/stale rows (cheap once
+            # "Out of Early Access": asks Steam only about what is
+            # due (an Early Access game once a day, a batch of never-answered
+            # ones), and waits out a game before every request
+            if self._early_access_check:
+                hold()
+                try:
+                    results["early_access"] = self._early_access_check(conn, hold)
+                except _Stopped:      # its own hold(): orbit is quitting, not a failure
+                    raise
+                except Exception:
+                    logger.exception("Early Access check failed")
+            # measure install sizes for new/stale rows (cheap once
             # warm — only unmeasured games walk their folders)
+            hold()
             try:
                 from app import storage
-                results["storage"] = storage.measure_missing(conn)
+                # and before EVERY folder: one game's walk can be 155 GB
+                results["storage"] = storage.measure_missing(conn, hold=hold)
+            except _Stopped:          # the walk's own hold(): orbit is quitting
+                raise
             except Exception:
                 logger.exception("storage measure failed")
         finally:
             conn.close()
         if self._has_keys():
+            hold()
             if new_ids:
                 self._worker.enqueue(new_ids)
             # respect strikes: skip games benched after STRIKE_LIMIT failed
@@ -205,7 +290,7 @@ class ScanScheduler:
 
     def _safe_run(self) -> None:
         try:
-            self.run_once()
+            self.run_once(wait_for_play=True)
         except Exception:
             logger.exception("scheduled scan failed")
 

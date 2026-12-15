@@ -4,21 +4,25 @@
 // model = {
 //   providers: [id…], tags: [tagId…], completion: [status…],
 //   multiplayer: [value…], genres: [name…],
+//   players: ["2"|"3"|"4"|"5"|"9"|"unknown"…],   // "how many of you" (players-derive)
 //   installed: null | true | false,   // tri-state (null = any)
 //   favorite:  null | true,           // null = any, true = favorites only
 //   text: "free text (may contain field:value handled by search.js)"
 // }
 // Facets combine with AND across facets, OR within a facet (GOG-style).
 import { searchGames } from "./search.js";
+import { playerBuckets } from "./players-derive.js";
 
 export function emptyModel() {
   return { providers: [], tags: [], completion: [], multiplayer: [],
-           genres: [], controller: [], installed: null, favorite: null, text: "" };
+           genres: [], controller: [], players: [], installed: null, favorite: null,
+           text: "" };
 }
 
 export function isEmpty(m) {
   return !(m.providers?.length || m.tags?.length || m.completion?.length
     || m.multiplayer?.length || m.genres?.length || m.controller?.length
+    || m.players?.length
     || m.installed != null || m.favorite != null
     || (m.text && m.text.trim()));
 }
@@ -39,7 +43,7 @@ function genreList(g) {
 // Every store a game is owned on. A library tile can stand for the same game
 // on several stores (backlog-derive mergeCopies, `_providers`), and its own
 // `provider` is only the copy it launches — asking that alone hid every Steam
-// game that happens to be installed from Epic from "Source: Steam".
+// game the user happens to have installed from Epic from "Source: Steam".
 const storesOf = (game) => game._providers ?? [game.provider];
 
 export function matchModel(game, m) {
@@ -57,6 +61,12 @@ export function matchModel(game, m) {
   }
   if (m.controller?.length
       && !m.controller.includes(game.controller_support ?? "unknown")) return false;
+  // "4" = takes at least four; OR within the facet like every other one, so
+  // ticking "4" and "Not known yet" shows the fours AND the ones to fill in
+  if (m.players?.length) {
+    const has = playerBuckets(game);
+    if (!m.players.some((b) => has.includes(String(b)))) return false;
+  }
   if (m.installed === true && !game.installed) return false;
   if (m.installed === false && game.installed) return false;
   if (m.favorite === true && !game.favorite) return false;
@@ -80,12 +90,13 @@ function facetValues(game, facet) {
     case "multiplayer": return [game.multiplayer];
     case "genres":      return genreList(game);          // already lowercased
     case "controller":  return [game.controller_support ?? "unknown"];
+    case "players":     return playerBuckets(game);
     default:            return [];
   }
 }
 
 // How many games each option would put on the wall — the number shown beside
-// every checkbox (round 9, F113).
+// every checkbox.
 //
 // A facet is counted against every OTHER active facet but NEVER against
 // itself. That is the whole trick: options inside one facet OR together, so
@@ -97,7 +108,7 @@ function facetValues(game, facet) {
 // text applied); this only reasons about the structured facets.
 export function facetCounts(games, model) {
   const out = { providers: {}, tags: {}, completion: {}, multiplayer: {},
-                genres: {}, controller: {},
+                genres: {}, controller: {}, players: {},
                 installed: { yes: 0, no: 0 }, favorite: { yes: 0 } };
   const bump = (bucket, key) => { bucket[key] = (bucket[key] ?? 0) + 1; };
   for (const facet of Object.keys(out)) {
@@ -127,6 +138,7 @@ export function activeChips(model, labeller = (f, v) => `${f}: ${v}`) {
   for (const mp of model.multiplayer ?? []) push("multiplayer", mp);
   for (const g of model.genres ?? []) push("genres", g);
   for (const c of model.controller ?? []) push("controller", c);
+  for (const n of model.players ?? []) push("players", n);
   if (model.installed != null) {
     chips.push({ facet: "installed", value: model.installed,
                  label: model.installed ? "Installed" : "Not installed" });

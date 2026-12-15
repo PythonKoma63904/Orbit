@@ -2,7 +2,7 @@
 //
 // dedupeGames: one card per distinct game in a shelf. The same title owned on
 // several stores (shared igdb_id) — or duplicate editions — used to show 2-4×
-// in a couch row (the "Pocket Comet ×4" report). Collapse by igdb_id, falling back to a
+// in a couch row (the "ARK ×4" report). Collapse by igdb_id, falling back to a
 // normalized title so edition dupes without a shared id still merge. Order is
 // preserved (first occurrence wins).
 export function dedupeGames(list) {
@@ -25,7 +25,7 @@ function hashSeed(s) {
   return h >>> 0;
 }
 
-// attractSlides (couch screensaver): the slideshow deck — games that have
+// attractSlides: the slideshow deck — games that have
 // hero art, deduped, seeded-shuffled (stable per session), capped. Each slide
 // carries the art plus a logo (or the title as a caption fallback).
 /**
@@ -44,6 +44,9 @@ export function attractSlides(games, seed = "attract", cap = 40, pool = "all") {
   const withArt = dedupeGames(picked.length ? picked : arted);
   return shuffleSeeded(withArt, seed).slice(0, cap).map((g) => ({
     art: g.background_path, logo: g.logo_path || null, title: g.title || "",
+    // the point the user chose on that picture rides along, so `focusOf(slide,
+    // slide.art)` (game-art.js) crops the slideshow the way it crops the rest
+    art_focus: g.art_focus || null,
   }));
 }
 

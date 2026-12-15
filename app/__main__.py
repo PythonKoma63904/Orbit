@@ -246,6 +246,15 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
     # is off, and its first look is minutes after the window is up
     updater = app.config["UPDATER"]
     updater.start()
+    # close a launcher orbit had to start, a minute after the game —
+    # built unarmed by create_app; the packaged build's smoke test acts on nothing
+    if not args.headless:
+        app.config["LAUNCHER_CLOSER"].arm()
+        # couch coming back after a game may put orbit in front (foreground.py)
+        app.config["FOREGROUND"].arm()
+    # what became of each Play (launch_outcome.py): asleep until a Play
+    launch_outcomes = app.config["LAUNCH_OUTCOMES"]
+    launch_outcomes.start()
 
     # Discord "Now Playing": mirrors the watcher's active game to the
     # local Discord app. Off by default (settings.discord.enabled); silently
@@ -290,19 +299,68 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
                              name="http-server").start()
             import webview
             from app.sync.login_window import make_webview_opener
-            window = webview.create_window(
-                APP_NAME, url,
-                width=1280, height=800, min_size=(960, 600),
-                # The window exists before WebView2 has painted anything, and
-                # its default fill is WHITE — a flash of blank white before the
-                # start-up screen appears, on a black-themed app. This is the
-                # app's own --bg, so the frame is already orbit-coloured when
-                # the first pixel of the page lands.
-                background_color="#131417",
-                hidden=bool(args.minimized))   # autostart waits in the tray
-            app.config["WEBVIEW_WINDOW"] = window  # native file dialogs
+            from app.window_host import WindowHost, WinFormsKeepAlive
+
+            def _make_main_window(page_url, *, hidden=False, x=None, y=None,
+                                  width=1280, height=800, maximized=False,
+                                  fullscreen=False):
+                return webview.create_window(
+                    APP_NAME, page_url, x=x, y=y,
+                    width=width, height=height, min_size=(960, 600),
+                    # The window exists before WebView2 has painted anything,
+                    # and its default fill is WHITE — a flash of blank white
+                    # before the start-up screen appears, on a black-themed
+                    # app. This is the app's own --bg, so the frame is already
+                    # orbit-coloured when the first pixel of the page lands.
+                    background_color="#131417",
+                    maximized=maximized, fullscreen=fullscreen,
+                    hidden=hidden)
+
+            def _really_playing():
+                """The game REALLY played now (the hand-off rule), or None."""
+                if watcher.secs_since_play() != 0:
+                    return None
+                return (watcher.active_game_ids() or [None])[0]
+
+            def _couch_geometry():
+                return (app.config.get("_WIN_GEOM") or {"w": 1280, "h": 800}
+                        if app.config.get("_FULLSCREEN") else None)
+
+            def _window_error(message):
+                notify = app.config.get("TRAY_NOTIFY")
+                if notify is not None:
+                    notify("orbit", message)
+
+            # THE main window, whichever pywebview window that is right now:
+            # with "Close the hidden window while I play" on, it is let go
+            # while a game is played and made again after (window_host.py).
+            # Everything below talks to the host, never to one window.
+            # a handheld opens straight in couch — on the
+            # URL itself, so there is no desktop flash and no extra request.
+            # Autostart (hidden in the tray) instead enters couch on the
+            # first Show: a hidden window is never put in OS fullscreen.
+            from app import handheld
+            from app.couch_return import bring_couch_forward
+            couch_start = handheld.starts_in_couch(
+                config.load_settings(base), handheld.detect())
+            start_url = (url + "#/fullscreen"
+                         if couch_start and not args.minimized else url)
+            host = WindowHost(
+                # autostart waits in the tray
+                _make_main_window(start_url, hidden=bool(args.minimized)),
+                make_window=_make_main_window,
+                gui=WinFormsKeepAlive(),   # asks available() before each use
+                switched_on=lambda: bool(config.load_settings(base).get(
+                    "tray", {}).get("release_while_playing")),
+                playing=_really_playing, couch_geometry=_couch_geometry,
+                on_error=_window_error, hidden=bool(args.minimized),
+                # the remade page asks once (POST /api/window/just-ended)
+                on_game_ended=lambda gid: app.config.__setitem__(
+                    "JUST_ENDED", gid))
+            window = host
+            app.config["WEBVIEW_WINDOW"] = host  # native file dialogs
             app.config["LOGIN_WINDOW_OPENER"] = make_webview_opener()
-            app.config["QUIT_APP"] = window.destroy   # the tray's Quit, too
+            app.config["QUIT_APP"] = host.destroy   # the tray's Quit, too
 
             # Launch splash: a frameless, on-top art window that covers
             # the store client's "preparing to launch" popups; closes when the
@@ -321,7 +379,8 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
             icon = Path(__file__).parent / "web" / "favicon.ico"
             start_kwargs = _webview_start_kwargs(webview.start, base, icon)
             # System tray — drop to tray while gaming (reliable hide/show).
-            from app.tray import TrayController, make_tray_icon
+            from app.tray import (RECENT_LIMIT, TrayController,
+                                  launch_through_orbit, make_tray_icon)
 
             def _tray_now_playing():
                 """(title, seconds so far) for the tray's live first line."""
@@ -336,12 +395,35 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
                         if started else 0)
                 return (title, secs)
 
+            def _tray_recent():
+                """The last five games for the tray (read when it opens)."""
+                conn = _db.connect(base / "library.db")
+                try:
+                    return [(g["id"], g["title"]) for g in
+                            _games_repo.recently_played(conn, RECENT_LIMIT)]
+                finally:
+                    conn.close()
+
+            first_show = [bool(couch_start and args.minimized)]
+
+            def _tray_show():
+                if first_show[0]:
+                    first_show[0] = False
+                    bring_couch_forward(host)
+                else:
+                    host.show()
+
             tray = TrayController(
-                show_window=window.show, hide_window=window.hide,
+                show_window=_tray_show, hide_window=host.hide,
                 run_scan=lambda: threading.Thread(
                     target=scan_scheduler.run_once, daemon=True).start(),
-                quit_app=window.destroy,
-                now_playing=_tray_now_playing)
+                quit_app=host.destroy,
+                now_playing=_tray_now_playing,
+                recent_games=_tray_recent,
+                # the app's own Play route, off the tray's thread
+                launch_game=lambda gid: threading.Thread(
+                    target=launch_through_orbit, args=(gid, port),
+                    daemon=True, name="tray-launch").start())
             if icon.exists():
                 try:
                     tray_icon = make_tray_icon(tray, str(icon))
@@ -393,14 +475,10 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
                     # Windows refuses SetForegroundWindow from a background
                     # process, so the popup opened without keyboard focus
                     # (Esc/typing only worked after a click). The
-                    # documented workaround: a no-op Alt press unlocks it.
+                    # documented workaround — a no-op Alt press — lives in
+                    # app/foreground.py now.
                     try:
-                        import ctypes
-                        hwnd = int(win.native.Handle)
-                        user32 = ctypes.windll.user32
-                        user32.keybd_event(0x12, 0, 0, 0)        # Alt down
-                        user32.SetForegroundWindow(hwnd)
-                        user32.keybd_event(0x12, 0, 0x2, 0)      # Alt up
+                        app.config["FOREGROUND"].bring(win.native.Handle)
                     except Exception:
                         log.debug("popup focus nudge failed", exc_info=True)
 
@@ -435,20 +513,13 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
                         self._each_popup(lambda w: w.show())
 
                 def _open_couch():
-                    # r35: "open couch mode" from anywhere — over a game, from
+                    # "open couch mode" from anywhere — over a game, from
                     # the tray. The key a handheld's back button is mapped to
                     # in its maker's app.
                     # Already in couch, it only brings the window forward.
-                    try:
-                        window.show()      # Show()+Activate(), like the pad wake
-                    except Exception:
-                        log.debug("window.show() failed", exc_info=True)
-                    try:
-                        window.evaluate_js(
-                            "if (!location.hash.startsWith('#/fullscreen'))"
-                            " location.hash = '#/fullscreen'")
-                    except Exception:
-                        log.debug("couch hotkey evaluate failed", exc_info=True)
+                    # THE same function couch's return after a game uses;
+                    # no nudge: the key press already grants the foreground.
+                    bring_couch_forward(window)
 
                 HotkeyListener({
                     "journal": (hk_settings.get("journal", "ctrl+alt+j"),
@@ -496,6 +567,10 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
         # workers' joins, and a Windows logoff can end the process before
         # those return.
         watcher.flush_all()
+        # quit while couch mode was open (the tray's Quit, a Windows logoff):
+        # the sound goes back to the previous device if the user asked for that —
+        # the window it had moved is gone with orbit, so only the sound
+        app.config["COUCH_DEVICES"].leave(None)
         _stop_serving(server)
         if tray_icon is not None:          # no ghost icon in the tray (RT-22)
             try:
@@ -506,6 +581,7 @@ def _serve(args, base: Path, sock: socket.socket, port: int) -> None:
         if pad_watcher is not None:
             pad_watcher.stop()
         presence_updater.stop()
+        launch_outcomes.stop()
         watcher.stop()
         metadata_worker.stop()
         scan_scheduler.stop()

@@ -1,8 +1,5 @@
-/* the idling orbit mark used as the app-wide loading indicator */
-.orbit-load .ol-ring { stroke: var(--accent-hover, #a78bfa);
-  stroke-width: 2.5; opacity: .8; }
-.orbit-load .ol-planet { fill: var(--accent, #8b5cf6); }
-.orbit-load .ol-core { fill: var(--text, #e5e7eb); opacity: .9; }
+/* the app-wide loading indicator is the orbit mark itself (orbitSpinner(),
+   surfaces/orbit-mark.css) — one drawing, so it has no rules of its own here */
 .load-pane { display: grid; place-items: center; gap: 10px; padding: 12vh 0; }
 
 /* orbit-styled dialogs (native alert/confirm/prompt are banned) */
@@ -17,7 +14,7 @@
   padding: 10px 13px; font: inherit; margin-bottom: 10px; }
 .dlg-input:focus { outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-/* uniform dialog buttons (S3: mismatched shapes/colors looked bad):
+/* uniform dialog buttons (mismatched shapes/colors looked bad):
    options are quiet surface chips; primary = accent, danger = red,
    Cancel = ghost. One height, one radius, no odd outlines. */
 .dlg-row { justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
@@ -35,11 +32,9 @@
 .dlg-row button.ghost { background: transparent; border-color: var(--line);
   color: var(--text-dim); }
 /* The games a confirm is ABOUT — cover, then the name beside it, then the
-   explanation below with a rule between them, and the final buttons centred
-   (the requested layout: picture of the game, title next to it, the general
-   description below and a little separated).
+   explanation below with a rule between them, and the final buttons centred.
 
-   Flex, not grid: the list is filled by JS, and the grid rule bans `auto` rows
+   Flex, not grid: the list is filled by JS, and the layout rule bans `auto` rows
    in a JS-populated grid (WebView2 mispaints them). The art is a stated 40x60
    box (a cover is 2:3) — never `aspect-ratio`, never left to the image. */
 .dlg-items {
@@ -81,11 +76,11 @@
 .dlg-item-more { margin: 2px 0 0; color: var(--text-faint); font-size: 12.5px; }
 /* …and with that header on it, the buttons are centred under the whole thing
    rather than pushed into the right corner. Scoped to `has-items` on purpose:
-   every other dialog in the app keeps the right-aligned row that was already
-   approved (additive, not replacing). */
+   every other dialog in the app keeps the right-aligned row it already
+   approved (additive: nothing else moves). */
 .modal.dlg.has-items .dlg-row { justify-content: center; }
 
-/* big media preview inside a dialog (requested: "see the screenshot in big") */
+/* big media preview inside a dialog */
 .modal.dlg.has-preview { max-width: 760px; }
 .dlg-preview { display: block; width: 100%; max-height: 400px;
   object-fit: contain; border-radius: 10px; margin: 0 0 14px;

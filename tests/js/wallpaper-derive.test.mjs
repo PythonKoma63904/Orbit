@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 // app's own sort/merge helpers by relative path
 const { screenMap, artPreview, qualityPill, hintText, spanHint, doneTitle, doneBody,
         mapHeight, WALL_FILTERS, wallGames, wallCounts, firstFilter, nowLabel,
-        screenMarks } =
+        screenMarks, screenLines } =
   await import(pathToFileURL(join(here, "../../app/web/js/wallpaper-derive.js")).href);
 
 let failed = 0;
@@ -169,6 +169,27 @@ t("screenMarks: which picture on the wall is on which screen right now", () => {
   assert.equal(screenMarks(desk(5, 5, 5)).get(5).label, "All screens");
   assert.equal(screenMarks(null).size, 0);
 });
+
+
+// The "Set as wallpaper" lines, one per screen plus "across" when there are
+// several — ONE list for the couch menu and the couch Wallpaper page.
+{
+  const one = { screens: [{ id: "a", name: "Panel", primary: true, fit: { soft: false } }] };
+  const two = { screens: [
+    { id: "a", name: "Left", primary: true, fit: { soft: false }, span: { soft: true, upscale: 1.6 } },
+    { id: "b", name: "Right", primary: false, fit: { soft: false } }] };
+  const picked = [], spanned = [];
+  const lines1 = screenLines(one, { pick: (s) => picked.push(s.id), span: () => spanned.push(1) });
+  assert.equal(lines1.length, 1, "one screen: no 'across' line");
+  assert.match(lines1[0].label, /^On screen 1 · Panel \(main\) · sharp$/);
+  lines1[0].do();
+  assert.deepEqual(picked, ["a"]);
+  const lines2 = screenLines(two, { pick: (s) => picked.push(s.id), span: () => spanned.push(2) });
+  assert.equal(lines2.length, 3, "two screens: each, then across");
+  assert.match(lines2[2].label, /^Across both screens · a little soft \(1\.6× upscale\)$/);
+  lines2[2].do();
+  assert.deepEqual(spanned, [2]);
+}
 
 if (failed) { console.error(`${failed} test(s) failed`); process.exit(1); }
 console.log("all wallpaper-derive tests passed");

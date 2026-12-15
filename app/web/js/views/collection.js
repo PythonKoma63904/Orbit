@@ -15,13 +15,14 @@ import { collectionLayout, featureColumns, collectionGenres, COLLECTION_SORTS,
          leadGame, moreLikeThis, seriesWall,
          sortCollectionGames } from "../collection-derive.js";
 import { effectiveSecs } from "../game-signals.js";
-import { mediaUrl, WIDTHS } from "../game-art.js";
+import { mediaUrl, WIDTHS, focusStyle } from "../game-art.js";
 
 function ownedTile(g) {
   const el = document.createElement("article");
   el.className = "mini-poster";
   el.innerHTML = (g.cover_path
-    ? `<img loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.cover)}" alt="">`
+    ? `<img loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.cover)}"
+        style="${focusStyle(g, g.cover_path)}" alt="">`
     : `<div class="ph"><span>${esc(g.title)}</span></div>`)
     + sourceBadge(g.provider)
     + cardActionsHTML(g);
@@ -35,7 +36,8 @@ function ownedCell(g) {
   const el = document.createElement("article");
   el.className = "sw-cell own";
   el.innerHTML = (g.cover_path
-      ? `<img loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.cover)}" alt="">`
+      ? `<img loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.cover)}"
+          style="${focusStyle(g, g.cover_path)}" alt="">`
       : `<div class="ph"><span>${esc(g.title)}</span></div>`)
     + `<span class="sw-ck">${icon("check", { size: 12 })}</span>`;
   el.addEventListener("click", () => { location.hash = `#/game/${g.id}`; });
@@ -71,7 +73,7 @@ function featureCard(g, caption) {
   const el = document.createElement("article");
   el.className = "coll-feature";
   const bg = g.background_path || g.cover_path;
-  const played = formatPlaytime(effectiveSecs(g));   // one house style (round 7)
+  const played = formatPlaytime(effectiveSecs(g));   // one house style
   const status = [
     g.installed ? "Installed" : (g.owned ? "Not installed" : ""),
     cap(g.completion_status),
@@ -85,7 +87,8 @@ function featureCard(g, caption) {
       ? `<button class="card-install" data-tip="Install">${icon("download", { size: 15 })} Install</button>`
       : "";
   el.innerHTML = `
-    <div class="cf-art${bg ? "" : " ph"}"${bg ? ` style="background-image:url('${cssUrl(mediaUrl(bg, WIDTHS.home))}')"` : ""}></div>
+    <div class="cf-art${bg ? "" : " ph"}"${bg ? ` style="background-image:url('${cssUrl(mediaUrl(bg, WIDTHS.home))}');${
+      focusStyle(g, bg, "background-position")}"` : ""}></div>
     <div class="cf-shade"></div>
     <button class="card-fav${g.favorite ? " on" : ""}" data-tip="Favorite" aria-label="Favorite">${icon("heart", { fill: !!g.favorite, size: 15 })}</button>
     <div class="cf-body">
@@ -123,8 +126,8 @@ export async function renderCollection(view, params) {
   }
 
   // …and a hand-made one opens in the order IT remembers (0027). The server
-  // sends "" when you have never chosen, which sorts by title — the order the
-  // query already returned, so nothing moves for a collection you never touched.
+  // sends "" when the user has never chosen, which sorts by title — the order the
+  // query already returned, so nothing moves for a collection the user never touched.
   // Franchise collections have no row to remember anything in and keep their
   // release order, which is the whole point of a series page.
   let sortKey = isUser ? (data.sort || "title") : "";
@@ -132,7 +135,7 @@ export async function renderCollection(view, params) {
 
   getGames().then(async (games) => {
     const hidden = await getGames(true).catch(() => []);
-    if (!view.isConnected) return;     // you left before it landed (V12)
+    if (!view.isConnected) return;     // the user left before it landed
     renderSidebarNav({
       games, hiddenGames: hidden, active: { kind: "collection", key: keyspec },
       goLibrary: (next) => {
@@ -144,7 +147,7 @@ export async function renderCollection(view, params) {
   // hero = a nice wide banner: the polished key-art (background_path) of the
   // most-played game in the set (its art is the most recognisable). Title is the
   // collection name (no game logo). Falls back to a cover, then the gradient.
-  // Wave 8: the user's own pick (settings.collection_covers[keyspec]) wins.
+  // The user's own pick (settings.collection_covers[keyspec]) wins.
   let coverOverrides = {};
   try { coverOverrides = (await getSettings()).collection_covers ?? {}; }
   catch { /* defaults */ }
@@ -158,7 +161,7 @@ export async function renderCollection(view, params) {
       ? mediaUrl(heroGame.background_path || heroGame.cover_path,
                  WIDTHS.hero) : null;
 
-  // R4: richer hero facts — installed count, the release-year span, hours played.
+  // Richer hero facts — installed count, the release-year span, hours played.
   const installed = data.owned.filter((g) => g.installed).length;
   const years = data.owned.map((g) => g.release_date
     ? new Date(g.release_date).getFullYear() : null).filter(Boolean);
@@ -179,7 +182,9 @@ export async function renderCollection(view, params) {
   view.innerHTML = `
     <div class="collection">
       <div class="coll-hero">
-        <div class="coll-hero-bg"${heroBg ? ` style="background-image:url('${cssUrl(heroBg)}')"` : ""}></div>
+        <div class="coll-hero-bg"${heroBg ? ` style="background-image:url('${cssUrl(heroBg)}');${
+          !ov && heroGame ? focusStyle(heroGame, heroGame.background_path || heroGame.cover_path,
+                                       "background-position") : ""}"` : ""}></div>
         <div class="coll-hero-shade"></div>
         <button id="back" class="icon-btn coll-back">${icon("back")}</button>
         <div class="coll-hero-content">
@@ -219,7 +224,7 @@ export async function renderCollection(view, params) {
   view.querySelector("#back").addEventListener("click", () => { history.back(); });
 
   // Pin/unpin this hand-made collection as its own top-level sidebar section
-  // (e.g. "Games with Friends"). The ids live in
+  // ("Games with Friends"). The ids live in
   // display.pinned_collections; nav.js renders pinned ones under the frame.
   const pinBtn = view.querySelector("#coll-pin");
   if (pinBtn) {
@@ -243,17 +248,17 @@ export async function renderCollection(view, params) {
           return { pinned_collections: [...ids] };
         });
         paintPin(pinnedNow);
-        refreshSidebarNav();       // the pinned rows ARE the sidebar (QA r31 P11)
+        refreshSidebarNav();       // the pinned rows ARE the sidebar 
       } catch (e) { appAlert(e.message); }
     });
   }
 
-  // Round 4: add games to a hand-made collection FROM the collection
+  // Add games to a hand-made collection FROM the collection
   // page (before, the only way in was the per-game dropdown — users expected a
   // button here). A searchable checkbox list; toggling saves immediately.
   // Two buttons open it: the hero's hover row, and — for an EMPTY collection,
-  // where a hover-only button is the one thing you cannot find — the empty
-  // state's own (V10).
+  // where a hover-only button is the one thing a user cannot find — the empty
+  // state's own.
   const addBtn = view.querySelector("#coll-addgames");
   const openAddGames = async () => {
     const collId = Number(keyspec.slice(5));
@@ -306,7 +311,7 @@ export async function renderCollection(view, params) {
   };
   addBtn?.addEventListener("click", openAddGames);
 
-  // Design round 3 (approved): the hero banner AND the lead cover are both
+  // The hero banner AND the lead cover are both
   // pickable — from the members' own art, with an explicit "find more art"
   // fetch (SGDB) that only runs on click. Stored in settings
   // (collection_covers / collection_leads) keyed by keyspec; refetch-proof
@@ -352,7 +357,7 @@ export async function renderCollection(view, params) {
   });
 
   function buildGames(mount, owned, kind) {
-    // V10: a collection with nothing in it — the sidebar's ＋ lands here the
+    // A collection with nothing in it — the sidebar's ＋ lands here the
     // moment one is created. It used to say "0 games" over an empty shelf whose
     // only Add button appeared on hover. Say so, and put the button in sight.
     if (kind === "empty") {
@@ -409,10 +414,10 @@ export async function renderCollection(view, params) {
     // the app does it. A shelf is a horizontal scroller (it clips), and the
     // armed state translates each card 18px down: armed cards hang 8px past
     // the scroll port, so they render sliced and the shelf grows a phantom
-    // 8px of vertical scroll for the length of the reveal (round 8).
+    // 8px of vertical scroll for the length of the reveal.
     //
     // Arming happens in `mountStrip` AFTER the section is in the document
-    // (round 9). Arming a detached node meant the observer fired in the same
+    // Arming a detached node meant the observer fired in the same
     // paint as the insert, so the opacity-0 frame was never rendered and the
     // row just appeared — while "More like this", which is armed in place,
     // faded in properly. Same page, two behaviours.
@@ -451,9 +456,9 @@ export async function renderCollection(view, params) {
     const sec = view.querySelector("#series-section");
     const wall = view.querySelector("#series-wall");
     let wished = new Set();
-    // V17: the missing games are drawn only once the page knows what is ALREADY
-    // on the wishlist. Both fetches used to race, and when the series list won,
-    // a game already wished for drew a "+" — and a click added it twice.
+    // The missing games are drawn only once the user knows what is ALREADY on
+    // the wishlist. Both fetches used to race, and when the series list won,
+    // a game the user had wished for drew a "+" — and a click added it twice.
     const wishlist = getWishlist()
       .then((w) => new Set(w.map((x) => String(x.title || "").toLowerCase())))
       .catch(() => new Set());

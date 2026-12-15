@@ -14,28 +14,28 @@
      downstream of the very wait it exists to cover, so a JS-built version
      would first appear once the waiting was already over.
      boot-splash.js names the step and takes it away; surfaces/boot.css styles
-     it. The mark is the brand logo at 132px, wearing the same `ol-*` classes
-     the sidebar mark and orbitSpinner() do. -->
+     it. The mark is the orbit mark (js/orbit-mark.js) at 168px — the same
+     drawing as the sidebar and orbitSpinner(). -->
 <div id="boot" role="status" aria-live="polite">
   <span class="boot-halo">
     <!-- `boot-mark` only, NOT `brand-mark`: #boot is the first element in the
          body, so wearing the sidebar's class made every
          `querySelector('.brand-mark')` in the app find THIS one instead of the
          sidebar logo — and once this screen is hidden it measures 0px. It also
-         picked up the sidebar's own sizing rules. Same drawing, own name. -->
-    <svg class="boot-mark" viewBox="0 0 80 80" fill="none" aria-hidden="true">
-      <g transform="rotate(18 40 40)">
-        <ellipse class="ol-ring ol-ring-out" cx="40" cy="40" rx="32" ry="11"/>
-        <ellipse class="ol-ring ol-ring-in" cx="40" cy="40" rx="19" ry="7"/>
-        <circle class="ol-planet" r="5.5">
-          <animateMotion dur="3.4s" repeatCount="indefinite" path="M8,40 a32,11 0 1,0 64,0 a32,11 0 1,0 -64,0"/>
-        </circle>
-        <circle class="ol-planet ol-planet-in" r="4.3">
-          <animateMotion dur="2.1s" begin="-0.7s" repeatCount="indefinite" path="M21,40 a19,7 0 1,0 38,0 a19,7 0 1,0 -38,0"/>
-        </circle>
-      </g>
-      <circle class="ol-core" cx="40" cy="40" r="5"/>
-    </svg>
+         picked up the sidebar's own sizing rules. Same drawing, own name.
+         This is `orbitMark({ id: "boot-mark", cls: "boot-mark", busy: true })`
+         (js/orbit-mark.js) written out for the first paint — a LOADING mark,
+         so "orbit logo: Still" leaves it moving. tests/test_orbit_mark.py
+         keeps it equal to the function; regenerate it, never hand-edit it. -->
+    <span id="boot-mark" class="orbit-mark om-busy boot-mark" aria-hidden="true">
+      <svg class="om-l" viewBox="0 0 100 100" fill="none"><defs><linearGradient id="boot-mark-r0" gradientUnits="userSpaceOnUse" x1="50" y1="36.25" x2="50" y2="63.75"><stop offset="0" stop-color="currentColor" stop-opacity="0.26"/><stop offset="1" stop-color="currentColor" stop-opacity="0.85"/></linearGradient><linearGradient id="boot-mark-r1" gradientUnits="userSpaceOnUse" x1="50" y1="41.25" x2="50" y2="58.75"><stop offset="0" stop-color="currentColor" stop-opacity="0.38"/><stop offset="1" stop-color="currentColor" stop-opacity="0.95"/></linearGradient></defs><g transform="rotate(18 50 50)"><path d="M10 50A40 13.75 0 0 1 90 50" stroke="url(#boot-mark-r0)" stroke-width="2.8"/><path d="M26.25 50A23.75 8.75 0 0 1 73.75 50" stroke="url(#boot-mark-r1)" stroke-width="2.6"/></g></svg>
+      <span class="om-orb om-p1" style="transform:rotate(18deg) scaleY(0.34375) rotate(110deg)"><span class="om-mv om-turn"><span style="transform:translateX(calc(var(--om-size) * 0.4))"><span class="om-mv om-unturn"><i class="om-mv om-pl om-far" style="width:calc(var(--om-size) * 0.096);height:calc(var(--om-size) * 0.096);left:calc(var(--om-size) * -0.048);top:calc(var(--om-size) * -0.048);transform:rotate(-110deg) scaleY(2.909091) rotate(-18deg)"></i></span></span></span></span>
+      <span class="om-orb om-p2" style="transform:rotate(18deg) scaleY(0.368421) rotate(-70deg)"><span class="om-mv om-turn"><span style="transform:translateX(calc(var(--om-size) * 0.2375))"><span class="om-mv om-unturn"><i class="om-mv om-pl om-far" style="width:calc(var(--om-size) * 0.068);height:calc(var(--om-size) * 0.068);left:calc(var(--om-size) * -0.034);top:calc(var(--om-size) * -0.034);transform:rotate(70deg) scaleY(2.714286) rotate(-18deg)"></i></span></span></span></span>
+      <i class="om-core" style="left:44.4%;top:44.4%;width:11.2%;height:11.2%"></i>
+      <svg class="om-l" viewBox="0 0 100 100" fill="none"><g transform="rotate(18 50 50)"><path d="M90 50A40 13.75 0 0 1 10 50" stroke="url(#boot-mark-r0)" stroke-width="2.8"/><path d="M73.75 50A23.75 8.75 0 0 1 26.25 50" stroke="url(#boot-mark-r1)" stroke-width="2.6"/></g></svg>
+      <span class="om-orb om-p1" style="transform:rotate(18deg) scaleY(0.34375) rotate(110deg)"><span class="om-mv om-turn"><span style="transform:translateX(calc(var(--om-size) * 0.4))"><span class="om-mv om-unturn"><i class="om-mv om-pl om-near" style="width:calc(var(--om-size) * 0.096);height:calc(var(--om-size) * 0.096);left:calc(var(--om-size) * -0.048);top:calc(var(--om-size) * -0.048);transform:rotate(-110deg) scaleY(2.909091) rotate(-18deg)"></i></span></span></span></span>
+      <span class="om-orb om-p2" style="transform:rotate(18deg) scaleY(0.368421) rotate(-70deg)"><span class="om-mv om-turn"><span style="transform:translateX(calc(var(--om-size) * 0.2375))"><span class="om-mv om-unturn"><i class="om-mv om-pl om-near" style="width:calc(var(--om-size) * 0.068);height:calc(var(--om-size) * 0.068);left:calc(var(--om-size) * -0.034);top:calc(var(--om-size) * -0.034);transform:rotate(70deg) scaleY(2.714286) rotate(-18deg)"></i></span></span></span></span>
+    </span>
   </span>
   <p class="boot-word">orbit</p>
   <p class="boot-step" id="boot-step">Starting up…</p>
@@ -55,8 +55,8 @@
   /* Life on the screen, from the first byte — and deliberately NOT a module,
      for the same reason the failsafe below isn't: the wait this covers IS the
      module graph arriving, so anything that waits for a module shows up after
-     the wait is over. The brief: like an AI assistant while you wait for its
-     response — "Cooking…", "Thinking…", "Deliberating…" and so on. */
+     the wait is over. The words are the ones an AI assistant shows while it works
+     (Cooking, Thinking, Deliberating). */
   (function () {
     var line = document.getElementById("boot-flavour");
     var words = ["Cooking…", "Thinking…", "Deliberating…", "Pondering…",
@@ -88,33 +88,58 @@
   }, 30000);
 </script>
 <div id="nav-progress" aria-hidden="true"></div>
+<!-- The top bar (topbar-nav, js/topbar.js): hidden unless Settings →
+     Appearance → Navigation says "Top bar". Its places are painted by nav.js
+     from the same model as the rail; the tools on the right are ordinary links
+     and two buttons. The bell and the version pill are MOVED in here when the
+     bar is on (placeChrome), never copied. -->
+<header id="navbar" hidden>
+  <a id="navbar-brand" href="#/" aria-label="orbit home">
+    <span id="navbar-logo" aria-hidden="true"></span><span class="nb-wm">orbit</span>
+  </a>
+  <nav id="navbar-places" class="nb-places" aria-label="Places"></nav>
+  <button id="navbar-more" class="nb-place nb-more" type="button" aria-haspopup="menu"
+    aria-expanded="false" hidden>More<span class="nb-caret" data-icon="chevronDown"
+    data-icon-size="13"></span></button>
+  <div id="navbar-tools" class="nb-tools">
+    <button id="navbar-search" class="nb-search" type="button" aria-label="Search (Ctrl+K)">
+      <span class="nb-search-ico" data-icon="search" data-icon-size="16"></span>
+      <span class="nb-search-ph">Search your games</span><kbd>Ctrl K</kbd>
+    </button>
+    <a class="nb-ib" href="#/achievements" data-tip="Achievements" aria-label="Achievements"
+      data-icon="trophy" data-icon-size="18"></a>
+    <a class="nb-ib" href="#/wallpaper" data-tip="Wallpaper" aria-label="Wallpaper"
+      data-icon="monitor" data-icon-size="18"></a>
+    <a class="nb-ib" href="#/fullscreen" data-tip="Couch mode" aria-label="Couch mode"
+      data-icon="gamepad" data-icon-size="18"></a>
+    <span id="navbar-bell-slot" aria-hidden="true"></span>
+    <a class="nb-ib" href="#/settings" data-tip="Settings" aria-label="Settings"
+      data-icon="settings" data-icon-size="18"></a>
+    <button id="navbar-add" class="nb-add" type="button" data-tip="Add a game"
+      data-icon="plus" data-icon-size="16"><span class="nb-add-txt">Add game</span></button>
+  </div>
+</header>
 <aside id="sidebar">
   <a id="brand" href="#/">
-    <!-- The same drawing as the start-up mark, but its planets are HTML riding
-         CSS transforms, not SVG `animateMotion`. SMIL runs on the page's
-         main thread: every frame repainted the mark and re-layered the whole
-         page under it, which on a big All games wall (well over a thousand
-         layers) was 70% of a core with nobody touching anything. A
-         transform animation runs on the compositor and costs the page
-         nothing. Rings below, planets over them, the core on top: the paint
-         order of the old SVG. Geometry:
-         surfaces/sidebar.css; motion: motion.css. -->
-    <span id="brand-logo" class="brand-mark" aria-hidden="true">
-      <svg class="ol-rings" viewBox="0 0 80 80" fill="none">
-        <g transform="rotate(18 40 40)">
-          <ellipse class="ol-ring ol-ring-out" cx="40" cy="40" rx="32" ry="11"/>
-          <ellipse class="ol-ring ol-ring-in" cx="40" cy="40" rx="19" ry="7"/>
-        </g>
-      </svg>
-      <span class="ol-orbit">
-        <span class="ol-x ol-x-out"><span class="ol-y"><i class="ol-dot"></i></span></span>
-        <span class="ol-x ol-x-in"><span class="ol-y"><i class="ol-dot"></i></span></span>
-      </span>
-      <i class="ol-core-dot"></i>
+    <!-- `orbitMark({ id: "brand-logo", cls: "brand-mark" })` (js/orbit-mark.js),
+         written out for the first paint and kept equal to the function by
+         tests/test_orbit_mark.py — regenerate it, never hand-edit it. Its
+         planets are HTML riding CSS transforms on the compositor, never SVG
+         `animateMotion` (SMIL repainted the page under it every frame,
+         70% of a core on the All games wall). Size: surfaces/sidebar.css;
+         motion: motion.css. -->
+    <span id="brand-logo" class="orbit-mark brand-mark" aria-hidden="true">
+      <svg class="om-l" viewBox="0 0 100 100" fill="none"><defs><linearGradient id="brand-logo-r0" gradientUnits="userSpaceOnUse" x1="50" y1="36.25" x2="50" y2="63.75"><stop offset="0" stop-color="currentColor" stop-opacity="0.26"/><stop offset="1" stop-color="currentColor" stop-opacity="0.85"/></linearGradient><linearGradient id="brand-logo-r1" gradientUnits="userSpaceOnUse" x1="50" y1="41.25" x2="50" y2="58.75"><stop offset="0" stop-color="currentColor" stop-opacity="0.38"/><stop offset="1" stop-color="currentColor" stop-opacity="0.95"/></linearGradient></defs><g transform="rotate(18 50 50)"><path d="M10 50A40 13.75 0 0 1 90 50" stroke="url(#brand-logo-r0)" stroke-width="2.8"/><path d="M26.25 50A23.75 8.75 0 0 1 73.75 50" stroke="url(#brand-logo-r1)" stroke-width="2.6"/></g></svg>
+      <span class="om-orb om-p1" style="transform:rotate(18deg) scaleY(0.34375) rotate(110deg)"><span class="om-mv om-turn"><span style="transform:translateX(calc(var(--om-size) * 0.4))"><span class="om-mv om-unturn"><i class="om-mv om-pl om-far" style="width:calc(var(--om-size) * 0.096);height:calc(var(--om-size) * 0.096);left:calc(var(--om-size) * -0.048);top:calc(var(--om-size) * -0.048);transform:rotate(-110deg) scaleY(2.909091) rotate(-18deg)"></i></span></span></span></span>
+      <span class="om-orb om-p2" style="transform:rotate(18deg) scaleY(0.368421) rotate(-70deg)"><span class="om-mv om-turn"><span style="transform:translateX(calc(var(--om-size) * 0.2375))"><span class="om-mv om-unturn"><i class="om-mv om-pl om-far" style="width:calc(var(--om-size) * 0.068);height:calc(var(--om-size) * 0.068);left:calc(var(--om-size) * -0.034);top:calc(var(--om-size) * -0.034);transform:rotate(70deg) scaleY(2.714286) rotate(-18deg)"></i></span></span></span></span>
+      <i class="om-core" style="left:44.4%;top:44.4%;width:11.2%;height:11.2%"></i>
+      <svg class="om-l" viewBox="0 0 100 100" fill="none"><g transform="rotate(18 50 50)"><path d="M90 50A40 13.75 0 0 1 10 50" stroke="url(#brand-logo-r0)" stroke-width="2.8"/><path d="M73.75 50A23.75 8.75 0 0 1 26.25 50" stroke="url(#brand-logo-r1)" stroke-width="2.6"/></g></svg>
+      <span class="om-orb om-p1" style="transform:rotate(18deg) scaleY(0.34375) rotate(110deg)"><span class="om-mv om-turn"><span style="transform:translateX(calc(var(--om-size) * 0.4))"><span class="om-mv om-unturn"><i class="om-mv om-pl om-near" style="width:calc(var(--om-size) * 0.096);height:calc(var(--om-size) * 0.096);left:calc(var(--om-size) * -0.048);top:calc(var(--om-size) * -0.048);transform:rotate(-110deg) scaleY(2.909091) rotate(-18deg)"></i></span></span></span></span>
+      <span class="om-orb om-p2" style="transform:rotate(18deg) scaleY(0.368421) rotate(-70deg)"><span class="om-mv om-turn"><span style="transform:translateX(calc(var(--om-size) * 0.2375))"><span class="om-mv om-unturn"><i class="om-mv om-pl om-near" style="width:calc(var(--om-size) * 0.068);height:calc(var(--om-size) * 0.068);left:calc(var(--om-size) * -0.034);top:calc(var(--om-size) * -0.034);transform:rotate(70deg) scaleY(2.714286) rotate(-18deg)"></i></span></span></span></span>
     </span>
     <h1>orbit</h1>
   </a>
-  <!-- data-tip, never title= (no native OS tooltip). This pill kept the Windows
+  <!-- data-tip, never title= (the native tooltip). This pill kept the Windows
        tooltip through two sweeps that both reported themselves finished,
        because the guard only walked app/web/js. It walks .html now.
        "up": the pill sits on the bottom edge of the sidebar. -->

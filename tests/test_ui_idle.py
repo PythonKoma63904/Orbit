@@ -1,7 +1,7 @@
 """Idle: orbit rests while nobody is looking, and lets go of what it no longer
-shows.
+shows .
 
-Measured on a real library before this change: with the window on screen
+Measured on a copy of a library before the change: with the window on screen
 and nobody touching it, the renderer used a quarter of a core on Home (70% on
 All games) and the GPU process another eighth, and the renderer grew from
 380 MB to 1.4 GB in ten minutes. Each guard here is one cause, asserted as a
@@ -33,6 +33,7 @@ import time
 import pytest
 
 from tests.cdp_driver import Browser, find_edge
+from tests.couch_shell_net import open_couch
 
 EDGE = find_edge()
 
@@ -44,11 +45,12 @@ pytestmark = pytest.mark.skipif(EDGE is None, reason=(
     "orbit; Task Manager must show orbit's WebView near 0% CPU while it rests."))
 
 # orbit's own delays, shortened for the test: a setTimeout of exactly AWAY_MS
-# (idle.js) and the banner's 12 s auto-advance (home.js)
+# (idle.js), the banner's 12 s auto-advance (home.js) and the couch chrome's
+# 60 s battery and PC-battery reads (chrome.js)
 _FAST = """(() => {
   const st = window.setTimeout, si = window.setInterval;
   window.setTimeout = (f, ms, ...a) => st(f, ms === 60000 ? 300 : ms, ...a);
-  window.setInterval = (f, ms, ...a) => si(f, ms === 12000 ? 400 : ms, ...a);
+  window.setInterval = (f, ms, ...a) => si(f, ms === 12000 ? 400 : ms === 60000 ? 300 : ms, ...a);
 })();"""
 
 
@@ -118,16 +120,22 @@ def _open(browser, url, ready):
 
 
 def _leave(browser):
-    """The user clicks into another app: the window blurs and keeps no focus."""
+    """The user clicks into another app: the window blurs and keeps no focus.
+
+    `document.hasFocus()` with focus emulation off is the OS foreground, which
+    a headless Edge does not control: these four tests passed or failed by
+    which window Windows had in front (the same test failed alone and passed
+    after another file, on master too). So the page answers "no focus" itself
+    — the state the user is in — and gets the blur that arms AWAY_MS."""
     browser.ws.call("Emulation.setFocusEmulationEnabled", {"enabled": False})
-    browser.eval("window.dispatchEvent(new Event('blur')); 1")
+    browser.eval("document.hasFocus = () => false; window.dispatchEvent(new Event('blur')); 1")
     _until(browser, "document.documentElement.hasAttribute('data-asleep')", 5,
            "a window left in the background for AWAY_MS never went to sleep")
 
 
 def _come_back(browser):
     browser.ws.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
-    browser.eval("window.dispatchEvent(new Event('focus')); 1")
+    browser.eval("delete document.hasFocus; window.dispatchEvent(new Event('focus')); 1")
     _until(browser, "!document.documentElement.hasAttribute('data-asleep')", 5,
            "focus came back and orbit stayed asleep")
 
@@ -153,7 +161,7 @@ def test_an_idle_page_recalculates_nothing_per_frame(browser, app_url, route, re
 
     The sidebar mark's SVG `animateMotion` cost a style recalc AND a layout on
     every frame of every page (60/s measured here and in the real window), and
-    on a big library wall the repaint under it was 70% of a core.
+    on the 1,600-layer library wall the repaint under it was 70% of a core.
     Its planets now ride compositor transforms. Home's below-the-fold skeleton
     shimmer was the other per-frame painter (it holds until it comes near)."""
     _open(browser, f"{app_url}/{route}", ready)
@@ -174,53 +182,79 @@ def test_an_idle_page_recalculates_nothing_per_frame(browser, app_url, route, re
         f"{browser.eval('document.getAnimations().filter(a => a.playState === `running`).map(a => a.animationName).join()')}")
 
 
-def test_the_sidebar_planets_ride_the_old_orbits_without_smil(browser, app_url):
-    """Same drawing, same motion — on the compositor.
+def test_the_sidebar_planets_ride_their_rings_without_smil(browser, app_url):
+    """The one drawing (orbit-mark.js MARK), moving — on the compositor.
 
-    The planets were SVG `animateMotion` along `M8,40 a32,11 …` (16 s) and
-    `M21,40 a19,7 …` (9 s, begun 5 s in) inside `rotate(18 40 40)`. Seek the
-    CSS animations to a dozen moments and each planet must sit where the SVG
-    path put it then — on its ring, at its phase."""
+    Seek the CSS animations to a dozen moments: each planet must sit on its
+    ring at its phase (16 s and 9 s a lap, backwards, from 110° and −70°
+    inside the 18° tilt), and exactly ONE of its two copies may show — the far
+    copy (under the core) while it is on the far half, the near one otherwise.
+    That is "the small planet passes BEHIND the core" (the chosen drawing)."""
     _open(browser, f"{app_url}/#/settings", "document.getElementById('brand-logo')")
     assert not browser.eval(
         "!!document.querySelector('#brand animate, #brand animateMotion, "
         "#brand animateTransform')"), (
         "the sidebar mark animates with SMIL again — main-thread work every frame")
 
-    def smil(t, period, begin, rx, ry):
-        th = 2 * math.pi * (t - begin) / period
-        x, y = -rx * math.cos(th), ry * math.sin(th)
+    rings = [(40, 13.75, 110, 16), (23.75, 8.75, -70, 9)]
+
+    def want(t, rx, ry, a0, period):
+        th = math.radians(a0 - 360 * t / period)
+        x, y = rx * math.cos(th), ry * math.sin(th)
         a = math.radians(18)
-        return (40 + x * math.cos(a) - y * math.sin(a),
-                40 + x * math.sin(a) + y * math.cos(a))
+        return (50 + x * math.cos(a) - y * math.sin(a),
+                50 + x * math.sin(a) + y * math.cos(a)), math.sin(th) < 0
 
     probe = r"""(t) => {
       const mark = document.getElementById('brand-logo');
       const anims = mark.getAnimations({ subtree: true });
       anims.forEach(a => { a.pause(); a.currentTime = t * 1000; });
       const m = mark.getBoundingClientRect();
-      const out = [...mark.querySelectorAll('.ol-dot')].map(el => {
+      const out = ['om-p1', 'om-p2'].map(p => ['om-far', 'om-near'].map(side => {
+        const el = mark.querySelector(`.${p} .${side}`);
         const r = el.getBoundingClientRect();
-        return [(r.left + r.width / 2 - m.left) / m.width * 80,
-                (r.top + r.height / 2 - m.top) / m.height * 80]; });
+        return [(r.left + r.width / 2 - m.left) / m.width * 100,
+                (r.top + r.height / 2 - m.top) / m.height * 100,
+                +getComputedStyle(el).opacity]; }));
       anims.forEach(a => a.play());
       return JSON.stringify({ out, size: m.width, n: anims.length });
     }"""
     worst = 0.0
     for t in [0, 1, 2.25, 3.3, 4, 5.5, 7, 8, 9.9, 12, 13.7, 15.2]:
         got = json.loads(browser.eval(f"({probe})({t})"))
-        assert got["n"] == 4 and len(got["out"]) == 2, got
-        want = [smil(t, 16, 0, 32, 11), smil(t, 9, -5, 19, 7)]
-        for (gx, gy), (wx, wy) in zip(got["out"], want):
-            worst = max(worst, math.hypot(gx - wx, gy - wy) * got["size"] / 80)
+        assert got["n"] == 12, got          # turn, unturn, depth × 4 copies
+        for (far, near), ring in zip(got["out"], rings):
+            (wx, wy), behind = want(t, *ring)
+            shown = far if behind else near
+            hidden = near if behind else far
+            assert shown[2] == 1 and hidden[2] == 0, (
+                f"t={t}s: the {'far' if behind else 'near'} copy should show alone "
+                f"— got far {far[2]}, near {near[2]}")
+            worst = max(worst, math.hypot(shown[0] - wx, shown[1] - wy) * got["size"] / 100)
     assert worst < 0.75, (
-        f"a planet strays {worst:.2f}px from where the old orbit had it")
+        f"a planet strays {worst:.2f}px from its ring in the approved drawing")
+
+
+def test_the_mark_is_held_while_asleep(browser, app_url):
+    """Asleep, the sidebar mark's planets HOLD (idle.js `holdLoops`) — the
+    SMIL path that paused the marks by hand is gone, so the mark must be
+    reached by the same hold as every other loop — and carry on awake."""
+    _open(browser, f"{app_url}/#/settings", "document.getElementById('brand-logo')")
+    running = ("document.getElementById('brand-logo').getAnimations({ subtree: true })"
+               ".filter(a => a.playState === 'running').length")
+    assert browser.eval(running) == 12, "precondition: the sidebar mark is not turning"
+    _leave(browser)
+    time.sleep(0.3)                       # the hold lands at the next style pass
+    assert browser.eval(running) == 0, "asleep, and the orbit mark kept turning"
+    _come_back(browser)
+    time.sleep(0.3)
+    assert browser.eval(running) == 12, "awake again, and the orbit mark stayed still"
 
 
 # ------------------------------------------------------------------ asleep
 
 def test_asleep_every_loop_holds_and_waking_carries_on(browser, app_url):
-    """Asleep: no infinite animation runs, SMIL marks pause — and a FINITE one
+    """Asleep: no infinite animation runs — and a FINITE one
     (a toast sliding in) still plays, or a window on screen would show a toast
     frozen at its first frame. Awake: the loops carry on from the frame they
     held, not from the start and not jumped ahead by the time asleep."""
@@ -230,8 +264,6 @@ def test_asleep_every_loop_holds_and_waking_carries_on(browser, app_url):
     assert browser.eval(f"{_RUNNING_LOOPS}.length") == 0, (
         "asleep, and still looping: "
         + browser.eval(f"{_RUNNING_LOOPS}.map(a => a.animationName).join()"))
-    assert browser.eval("[...document.querySelectorAll('.boot-mark, .orbit-load')]"
-                        ".every(s => s.animationsPaused())"), "a SMIL mark kept turning"
     aura = ("document.getAnimations().find(a => a.animationName === 'ambient-breathe')")
     time.sleep(0.3)                       # the hold lands at the next style pass
     held = browser.eval(f"{aura}.currentTime")
@@ -298,8 +330,8 @@ _CLIP = """(async () => {
   const { playTrailer } = await import('/js/trailer.js');
   const box = document.createElement('div'); box.id = 'idle-box';
   document.body.append(box);
-  window.__clip = await playTrailer(box, { owner: 'games/424242', className: 'idle-trailer' });
-  return !!window.__clip;
+  window.__idleTrailer = await playTrailer(box, { owner: 'games/424242', className: 'idle-trailer' });
+  return !!window.__idleTrailer;
 })()"""
 
 
@@ -307,14 +339,14 @@ def test_a_trailer_that_leaves_the_page_is_let_go(browser, app_url):
     """Gone from the page — whichever surface took it out — a trailer's source
     is emptied, so the engine lets the player go.
 
-    Before this fix it never did. A looping HLS <video> that has left the
-    page is still loading, which the engine counts as a pending activity — a
-    GC root — so every banner slide's trailer lived on (56 of them after ten
-    minutes on Home, the renderer at 1.4 GB) and held the whole detached page
+    Before this fix it never did. A looping HLS <video> that has left the page is
+    still loading, which the engine counts as a pending activity — a GC root
+    — so every banner slide's trailer lived on (56 of them after ten minutes
+    on the Home page, the renderer at 1.4 GB) and held the whole detached page
     under it: leaving Home kept all of Home."""
     _open(browser, f"{app_url}/#/settings", "document.querySelector('#view .panel, #view .settings')")
     assert browser.eval(_CLIP, await_promise=True), "precondition: the clip never played"
-    v = "window.__clip"
+    v = "window.__idleTrailer"
     _until(browser, f"!{v}.paused && {v}.currentTime > 0", 5, "precondition: not playing")
     browser.eval("document.getElementById('idle-box').remove(); 1")
     _until(browser, f"!{v}.hasAttribute('src')", 3,
@@ -327,7 +359,7 @@ def test_an_ambient_trailer_rests_while_asleep(browser, app_url):
     when the user is back — none of it decoding for an empty room."""
     _open(browser, f"{app_url}/#/settings", "document.querySelector('#view .panel, #view .settings')")
     assert browser.eval(_CLIP, await_promise=True), "precondition: the clip never played"
-    v = "window.__clip"
+    v = "window.__idleTrailer"
     _until(browser, f"!{v}.paused && {v}.currentTime > 0", 5, "precondition: not playing")
     _leave(browser)
     assert browser.eval(f"{v}.paused"), "an ambient trailer kept playing while asleep"
@@ -368,3 +400,55 @@ def test_leaving_the_library_keeps_no_more_than_its_last_wall(browser, app_url):
     assert walls <= 1, (
         f"{walls} detached library walls survived a GC after two visits — a "
         f"closure is holding a wall it no longer shows")
+
+
+# ------------------------------------------------------------ couch, asleep
+
+_BATTERY_READS = ("performance.getEntriesByType('resource')"
+                  ".filter(e => e.name.includes('/api/controller/battery')).length")
+
+
+def _poll_count(browser, _path=None):
+    return browser.eval(_BATTERY_READS)
+
+
+@pytest.mark.parametrize("shell", ["rail", "bands", "guide"])
+def test_couch_idles_in_every_shell(browser, app_url, shell):
+    """Asleep, each couch shell holds what it animates and what it polls
+    (every infinite loop holds, the controller
+    battery is not read (it feeds only the screen), and the attract slideshow
+    does not move on for nobody. Awake, the battery is read again. Per shell,
+    because each one builds its own chrome. Red-checked by file copy: before
+    the fix the battery and the slideshow both ran asleep."""
+    browser.goto(f"{app_url}/?t={time.time():.6f}#/")
+    _until(browser, "!!document.querySelector('#view')", 12, "the app never rendered")
+    browser.eval("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'},"
+                 " body: JSON.stringify({display: {couch: {attractIdleMins: 0.001}}})}).then(() => true)",
+                 await_promise=True)
+    browser.ws.call("Emulation.setFocusEmulationEnabled", {"enabled": True})
+    open_couch(browser, app_url, shell, "1920x1080", False)
+    browser.eval("performance.setResourceTimingBufferSize(10000); 1")
+    _until(browser, "document.querySelector('.fs-attract .fs-att-slide')", 12,
+           f"{shell}: the attract slideshow never started while awake (precondition)")
+    # The user clicks into another app. document.hasFocus() is the OS foreground,
+    # which a headless Edge does not control (it flaked either way), so this
+    # test answers "no focus" itself and sends the blur that arms AWAY_MS.
+    browser.eval("document.hasFocus = () => false; window.dispatchEvent(new Event('blur')); 1")
+    _until(browser, "document.documentElement.hasAttribute('data-asleep')", 5,
+           f"{shell}: a window left in the background never went to sleep")
+    time.sleep(0.3)                       # the hold lands at the next style pass
+    assert browser.eval(f"{_RUNNING_LOOPS}.length") == 0, (
+        f"{shell}: asleep, and still looping: "
+        + browser.eval(f"{_RUNNING_LOOPS}.map(a => a.animationName).join()"))
+    browser.eval("window.__attractLast = document.querySelector("
+                 "'.fs-attract .fs-att-slide:last-child'); 1")
+    polls = _poll_count(browser)
+    time.sleep(7.5)                       # past ATTRACT_SLIDE_MS (6.5 s) and the 5 s attract check
+    assert browser.eval("document.querySelector('.fs-attract .fs-att-slide:last-child')"
+                        " === window.__attractLast") is True, (
+        f"{shell}: asleep, and the attract slideshow moved on to a new slide")
+    now = _poll_count(browser)
+    assert now == polls, f"{shell}: asleep, and the controller battery was read {now - polls}x"
+    _come_back(browser)
+    _until(browser, f"{_BATTERY_READS} > {now}", 4,
+           f"{shell}: waking did not resume the controller battery read")

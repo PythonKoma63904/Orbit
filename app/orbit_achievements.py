@@ -10,8 +10,8 @@ a plain `facts` mapping. That keeps `evaluate()` pure — the whole rule set is
 testable without a database and without the clock — and adding a rule is one
 entry, not a new branch somewhere.
 
-Icons are names from `app/web/js/icons.js`. A Windows emoji is never
-allowed, and `test_orbit_achievements.py` fails if a rule names an icon
+Icons are names from `app/web/js/icons.js`. A Windows emoji is never allowed
+and `test_orbit_achievements.py` fails if a rule names an icon
 that module doesn't define.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ ICONS_JS = (pathlib.Path(__file__).resolve().parent
 # A session that ENDS in these local hours counts as late-night. Local, not
 # UTC — the same reason games_repo._local_day exists: a 01:00 CEST finish
 # is 23:00 UTC the day before, and filing it under Greenwich's clock is wrong
-# about the player's evening.
+# about the user's evening.
 LATE_HOURS = range(0, 5)
 
 HOUR = 3600
@@ -100,9 +100,13 @@ def gather_facts(conn: Connection) -> dict:
     Deliberately NOT games_repo.compute_stats — that feeds the Stats deck and
     is shaped for it. This asks for exactly nine numbers and nothing else.
     """
+    from app.db.games_repo import (PLAYTIME_SQL, _local_day, _longest_streak,
+                                   effective_playtime, is_play)
+
+    # every column the one playtime definition reads (imported hours, the user's
+    # per-game pick), so a badge counts what the Stats deck counts
     games = [dict(r) for r in conn.execute(
-        "SELECT owned, genres, completion_status, total_playtime_secs,"
-        " account_playtime_secs FROM games")]
+        f"SELECT owned, genres, completion_status, {PLAYTIME_SQL} FROM games")]
     genres: set[str] = set()
     for g in games:
         if not g["owned"]:
@@ -111,9 +115,6 @@ def gather_facts(conn: Connection) -> dict:
             genres.update(str(x).lower() for x in json.loads(g["genres"] or "[]"))
         except (TypeError, ValueError):
             pass
-
-    from app.db.games_repo import (_local_day, _longest_streak,
-                                   effective_playtime, is_play)
 
     sessions = conn.execute(
         "SELECT ended_at, duration_secs FROM counted_sessions").fetchall()
@@ -136,11 +137,12 @@ def gather_facts(conn: Connection) -> dict:
 
     return {
         # THE total the Stats deck prints (`compute_stats.totals.playtime_secs`):
-        # per game the larger of what orbit watched and what the account says,
-        # over every game the user owns, hidden ones included. This used to sum
-        # `play_sessions` alone — a few dozen hours on a real library against
-        # the deck's thousands — so "A hundred hours" stayed locked beside a
-        # deck that said many times that. One question, one derivation.
+        # per game the one definition (`effective_playtime`: every launcher
+        # added up, each once, or the source the user picked), over
+        # every game the user owns, hidden ones included. This used to sum
+        # `play_sessions` alone — a fraction of the deck's total, so
+        # "A hundred hours" stayed locked beside a deck that
+        # said many times that. One question, one derivation.
         "playtime_secs": sum(effective_playtime(g) for g in games),
         "sessions": len(sessions),
         "active_days": len(by_day),

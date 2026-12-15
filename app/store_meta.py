@@ -14,8 +14,10 @@ from urllib.request import Request, urlopen
 
 PLAYERS_URL = ("https://api.steampowered.com/ISteamUserStats/"
                "GetNumberOfCurrentPlayers/v1/?appid={appid}")
-REVIEWS_URL = ("https://store.steampowered.com/appreviews/{appid}"
-               "?json=1&language=all&purchase_type=all&num_per_page=0")
+# Steam's old store.steampowered.com/appreviews address now answers 302 to the
+# front page (HTML). Its replacement is the keyless IUserReviewsService.
+REVIEWS_URL = ("https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/"
+               "?appid={appid}&language=all&purchase_type=all&num_per_page=0")
 DETAILS_URL = ("https://store.steampowered.com/api/appdetails"
                "?appids={appid}&l=en&cc=us")
 MOVIES_URL = ("https://store.steampowered.com/api/appdetails"
@@ -39,9 +41,11 @@ def parse_players(payload: dict) -> int | None:
 
 
 def parse_reviews(payload: dict) -> dict | None:
-    if not payload or payload.get("success") != 1:
+    """The review summary from GetAppReviews' reply (summary under `response`)."""
+    response = (payload or {}).get("response")
+    if not isinstance(response, dict):
         return None
-    q = payload.get("query_summary") or {}
+    q = response.get("query_summary") or {}
     total = q.get("total_reviews") or 0
     if not total:
         return None
@@ -119,7 +123,13 @@ def _default_players(appid):
 
 
 def _default_reviews(appid):
-    return _http_get_json(REVIEWS_URL.format(appid=appid))
+    # Anything that is not the service's JSON object (an HTML page from a
+    # redirect, an empty body, a changed shape) RAISES: _safe turns that into
+    # None, so a failed call is never cached as "no reviews".
+    payload = _http_get_json(REVIEWS_URL.format(appid=appid))
+    if not isinstance(payload, dict) or not isinstance(payload.get("response"), dict):
+        raise ValueError("reviews reply has no response object")
+    return payload
 
 
 def _default_details(appid):
@@ -128,6 +138,13 @@ def _default_details(appid):
 
 def _default_movies(appid):
     return _http_get_json(MOVIES_URL.format(appid=appid))
+
+
+def appdetails(appid) -> dict:
+    """One raw, UNCACHED appdetails reply — raises on any failure. The Early
+    Access check (app/early_access.py) reads its genre list, and must be able
+    to tell a failed request from an answer, so nothing here swallows one."""
+    return _default_details(appid)
 
 
 def fetch_trailer(appid, *, get=_default_movies, now=time.time) -> dict:
@@ -176,7 +193,7 @@ def parse_dlc_detail(payload: dict, appid) -> dict | None:
 
 def demo_appid(appid, *, get=_default_details, now=time.time):
     """The appid of a game's free demo from its (cached) basic appdetails —
-    None when there is none (most games). Wave 3's 'Try the demo' chip."""
+    None when there is none (most games). The 'Try the demo' chip."""
     key = f"demo:{appid}"
     hit = _CACHE.get(key)
     if hit and (now() - hit["at"]) < CACHE_TTL:

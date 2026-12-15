@@ -1,23 +1,27 @@
 """Steam live store-extras: parsers + cached, fail-soft fetch (keyless public
-endpoints). Shapes match what was verified live against a real appid."""
+endpoints). Shapes match what we verified live against appid 7341082."""
 from app import store_meta
 
 PLAYERS = {"response": {"player_count": 3717, "result": 1}}
 
-REVIEWS = {"success": 1, "query_summary": {
-    "review_score": 9, "review_score_desc": "Overwhelmingly Positive",
-    "total_positive": 119167, "total_negative": 5137, "total_reviews": 124304}}
+# Steam's replacement reviews service (IUserReviewsService/GetAppReviews/v1):
+# the summary sits under "response", and there is no "success" flag any more.
+REVIEWS = {"response": {"query_summary": {
+    "num_reviews": 20, "review_score": 9,
+    "review_score_desc": "Overwhelmingly Positive",
+    "total_positive": 119167, "total_negative": 5137, "total_reviews": 124304},
+    "reviews": []}}
 
-DETAILS = {"9131314": {"success": True, "data": {
-    "name": "Pocket Comet",
+DETAILS = {"7341082": {"success": True, "data": {
+    "name": "Celeste",
     "metacritic": {"score": 82, "url": "https://metacritic/x"},
     "recommendations": {"total": 107382},
     "screenshots": [
         {"id": 0, "path_thumbnail": "t0.jpg", "path_full": "f0.jpg"},
         {"id": 1, "path_thumbnail": "t1.jpg", "path_full": "f1.jpg"}],
     "movies": [{"id": 1, "name": "Trailer", "thumbnail": "th.jpg"}],
-    "dlc": [9384005, 9289019],
-    "release_date": {"coming_soon": False, "date": "Mar 14, 2023"},
+    "dlc": [3840050, 2890190],
+    "release_date": {"coming_soon": False, "date": "Aug 11, 2022"},
 }}}
 
 
@@ -33,20 +37,41 @@ def test_parse_reviews():
     assert r["total"] == 124304
     assert r["positive"] == 119167
     assert r["percent"] == 96  # round(119167/124304*100)
-    assert store_meta.parse_reviews({"success": 0}) is None
-    assert store_meta.parse_reviews({"success": 1,
-        "query_summary": {"total_reviews": 0}}) is None  # no reviews → nothing
+    # garbage, empty or zero-review replies mean "no summary", never a crash
+    assert store_meta.parse_reviews({"response": {}}) is None
+    assert store_meta.parse_reviews({"response": {"query_summary":
+        {"total_reviews": 0}}}) is None  # no reviews → nothing
+    assert store_meta.parse_reviews({}) is None
+    assert store_meta.parse_reviews(None) is None
+
+
+def test_default_reviews_rejects_html_and_empty_replies(monkeypatch):
+    """The old appreviews address answers 302 → the store front page (HTML).
+    A reply that is not a JSON object with a response object is a FAILURE
+    (raised, so _safe turns it into None and nothing caches it as 'no reviews')."""
+    import io
+    import pytest
+
+    def fake_urlopen(html_body):
+        return lambda req, timeout=8: io.BytesIO(html_body)
+
+    for body in (b"<!DOCTYPE html><html><body>Steam</body></html>",
+                 b'{"response": "oops"}', b""):
+        monkeypatch.setattr(store_meta, "urlopen", fake_urlopen(body))
+        with pytest.raises(Exception):
+            store_meta._default_reviews(620)
+        assert store_meta._safe(store_meta._default_reviews, 620) is None
 
 
 def test_parse_appdetails():
-    d = store_meta.parse_appdetails(DETAILS, 9131314)
+    d = store_meta.parse_appdetails(DETAILS, 7341082)
     assert d["metacritic"] == 82
     assert d["recommendations"] == 107382
     assert d["screenshots"] == ["f0.jpg", "f1.jpg"]
-    assert d["dlc_appids"] == [9384005, 9289019]
-    assert d["release_date"] == "Mar 14, 2023"
-    assert store_meta.parse_appdetails({"9131314": {"success": False}}, 9131314) == {}
-    assert store_meta.parse_appdetails({}, 9131314) == {}
+    assert d["dlc_appids"] == [3840050, 2890190]
+    assert d["release_date"] == "Aug 11, 2022"
+    assert store_meta.parse_appdetails({"7341082": {"success": False}}, 7341082) == {}
+    assert store_meta.parse_appdetails({}, 7341082) == {}
 
 
 def test_fetch_assembles_and_caches():
@@ -66,16 +91,16 @@ def test_fetch_assembles_and_caches():
 
     store_meta.reset_cache()
     e = store_meta.fetch_store_extras(
-        9131314, players_get=players_get, reviews_get=reviews_get,
+        7341082, players_get=players_get, reviews_get=reviews_get,
         details_get=details_get)
     assert e["players"] == 3717
     assert e["review"]["percent"] == 96
     assert e["metacritic"] == 82
     assert e["screenshots"] == ["f0.jpg", "f1.jpg"]
-    assert e["dlc_appids"] == [9384005, 9289019]
+    assert e["dlc_appids"] == [3840050, 2890190]
     # cached within TTL: a second call does not re-fetch
     store_meta.fetch_store_extras(
-        9131314, players_get=players_get, reviews_get=reviews_get,
+        7341082, players_get=players_get, reviews_get=reviews_get,
         details_get=details_get)
     assert calls == {"p": 1, "r": 1, "d": 1}
 
@@ -204,7 +229,7 @@ def test_fetch_controller_support_failsoft():
     assert store_meta.fetch_controller_support(570, get=boom) is None
 
 
-# ---- stores audit S21 / S24 -------------------------------------------------
+# ---- stores audit -------------------------------------------------
 
 def test_a_failed_appdetails_call_is_not_cached_as_no_demo():
     """`demo_appid` cached "no demo" for 30 minutes even when the call FAILED, so
@@ -253,7 +278,7 @@ def test_the_three_extras_are_fetched_at_the_same_time():
 
     store_meta.reset_cache()
     e = store_meta.fetch_store_extras(
-        9131314, players_get=meet(PLAYERS), reviews_get=meet(REVIEWS),
+        7341082, players_get=meet(PLAYERS), reviews_get=meet(REVIEWS),
         details_get=meet(DETAILS))
     assert e["players"] == 3717 and e["review"]["percent"] == 96
     assert e["metacritic"] == 82

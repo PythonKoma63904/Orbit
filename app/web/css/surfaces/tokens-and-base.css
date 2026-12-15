@@ -1,7 +1,7 @@
 /* orbit — dark, cinematic game-library theme.
    Layout rule learned the hard way: WebView2 mis-sizes intrinsic grid rows
    for JS-inserted content, so every grid track is explicit pixels and
-   aspect-ratio is banned (docs/web-ui.md, CSS section). */
+   aspect-ratio is banned (WebView2 mispaints intrinsic rows). */
 
 /* Bundled, offline. Inter = UI/body, Space Grotesk = display/headings. */
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 400;
@@ -25,7 +25,7 @@
   --panel-solid: #1f2126;
   --line: rgba(255, 255, 255, .08);
   --line-strong: rgba(255, 255, 255, .16);
-  /* surface scale used by the W1–3 UI (chips, panels, menus); theme presets
+  /* surface scale used by the UI (chips, panels, menus); theme presets
      override these so those elements recolour with the rest of the app. */
   --surface-1: #1b1d24;
   --surface-2: rgba(255, 255, 255, .055);
@@ -35,7 +35,7 @@
   --text-faint: #6d7079;
   --accent: #8c6bdf;
   /* the theme's OWN accent, never overridden inline: what the Default dot in
-     Settings shows (it was a hard-coded #8c6bdf on every theme — S13) */
+     Settings shows (it was a hard-coded #8c6bdf on every theme) */
   --accent-default: #8c6bdf;
   --accent-hover: #9d7ff0;
   --accent-glow: rgba(140, 107, 223, .45);
@@ -44,7 +44,7 @@
   --sidebar-w: 230px;
   /* the one left/right inset every page's content shares — headers, toolbars,
      shelves, walls and lists all start here, so nothing is a few pixels off
-     from its own heading (round 7). Home/Store/Backlog/Discover were already
+     from its own heading. Home/Store/Backlog/Discover were already
      28px; the library toolbar was 24, its filter bar 18, and its poster wall
      was CENTRED, so four neighbouring blocks had four different left edges. */
   --page-pad: 28px;
@@ -65,7 +65,7 @@
      halo (`0 18px 50px -12px var(--accent-glow)`) and the running-game bloom.
      --card-lift covers the card BOX moving; this covers what it paints outside
      itself. A shelf is a horizontal scroller, so overflow-y computes to auto
-     and clips: round 8 measured the same halo reaching 54px under a library
+     and clips: measured, the same halo reaches 54px under a library
      poster and dying at 9px under a Home shelf card — cut flat, with no
      falloff at all. The equal negative margin keeps the shelf exactly where it
      was, the same trick --card-lift already uses on top. 18px offset + half of
@@ -79,12 +79,15 @@
      paints over it opaquely at z-index 5 — so an unreserved lift reads as a
      crop rather than a slice, which is how it survived the redesign. */
   --bl-tile-lift: 15px;
-  /* THE hover halo — one value, every card shape (round 9, r9g-hover →
-     "Medium"). Six families had six slightly different geometries and the
-     series-wall cell had none at all; they now all read this. It was judged
-     at real size with the game's TITLE underneath: anything wider than this
+  /* The Library's sticky group heading (Group by — library-groups.css).
+     A token because #view's scroll-padding has to know how much of the top
+     edge a stuck heading covers, or a row scrolled to sits under it. */
+  --lib-group-h: 46px;
+  /* THE hover halo — one value, every card shape (the "Medium" value). Six families had six slightly different geometries and the
+     series-wall cell had none at all; they now all read this. The user judged
+     it at real size with the game's TITLE underneath: anything wider than this
      washes over the title and shifts its colour, which is the complaint that
-     started round 9. 84% of --accent-glow lands on the chosen .38 alpha
+     started it. 84% of --accent-glow lands on the .38 alpha the user picked
      while still tracking whatever accent colour the user sets. */
   --card-glow: 0 12px 30px -12px
     color-mix(in srgb, var(--accent-glow) 84%, transparent);
@@ -94,7 +97,7 @@
      morphed --shadow-1 into the glow: the -12px spread swallowed the blur for
      the first half of the 0.18 s, so the hairline lit first and the glow came
      after it — "the first border line gets drawn first and then the second
-     thicker line" (stop 82, round 25). Second, not last: the themes
+     thicker line" (the user). Second, not last: the themes
      give --shadow-1 one layer or two, and a layer count can't line up across
      both. Guarded by test_every_card_glow_fades_in_place. */
   --card-glow-rest: 0 12px 30px -12px transparent;
@@ -185,7 +188,7 @@ body:not(.fs-active):has(.bulk-bar) { --float-bar: calc(var(--bulk-bar-h) + var(
    room; Medium has 4.4). `--fs-ch` is the card height fullscreen.js writes on
    `.fs2` from the card-size setting, so the budget is derived where it is
    written. ANCHORED AT MEDIUM — 26px exactly — because every shelf and wall
-   that reads this token reserves it as padding, and Medium is what was signed
+   that reads this token reserves it as padding, and Medium is what the user signed
    off: Small and Medium lay out as they always did and Large gets Medium's
    room, no less. (The 30% halo beyond the outline is trimmed by ~2px at the top
    of a shelf at EVERY size, as it always was — only the solid outline is the
@@ -227,24 +230,24 @@ button { cursor: pointer; }
 /* Every native control the app still uses — tick boxes, radios, the select
    drop-down, scrollbars, the search box's clear cross — was being painted by
    Windows in LIGHT mode, because nothing ever declared a colour scheme. On a
-   black app that is 33 white squares down one panel. `accent-color` (round 7)
+   black app that is 33 white squares down one panel. `accent-color`
    only ever fixed the CHECKED state, which is why this survived so long. */
 html { color-scheme: dark; }
 html[data-theme="light"] { color-scheme: light; }
 /* Tick boxes are the accent colour EVERYWHERE. Six places set this one at a
    time and the seventh ("Official stores only" in Settings → General) missed
    its scoped rule and painted a raw white Windows checkbox in the middle of a
-   dark page (round 7). */
+   dark page. */
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
-/* `hidden` MEANS hidden — the one line that ends this bug family.
+/* `hidden` MEANS hidden — the one line that ends that bug family.
    `el.hidden = true` sets an attribute the UA stylesheet honours at the very
    bottom of the cascade, so ANY component rule that sets `display` beats it
    and the "hidden" element keeps painting. That has now shipped six times:
    the command palette wouldn't close, the couch quick menu "sat in the face",
-   `#sync-all` showed with nothing connected, and round 13 found three more at
+   `#sync-all` showed with nothing connected, and three more turned up at
    once — the library's filter POPOVER painting an empty 288px bordered box
-   under the Filter button on the main screen, the active-filters bar, and the
+   under the Filter button on the user's main screen, the active-filters bar, and the
    game page's journal ribbon.
    Five of the six fixes were a per-component `[hidden] { display: none }`
    written after the fact. This is the rule those were each re-deriving, and
@@ -263,7 +266,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* dark thin scrollbars instead of the stock Windows ones.
    --scroll-thumb is a THEME token: the thumb used to be a hardcoded white wash,
    which disappears on the light theme's near-white page and is far too faint
-   for the high-contrast one (round 7). Each preset overrides it. */
+   for the high-contrast one. Each preset overrides it. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb {
@@ -280,7 +283,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 /* Card shelves are one component with one scroll treatment: no bar, a fade at
    the overflowing edge, and the hover arrows (js/strip-nav.js) to page them.
-   Round 7 found three treatments in the app — Home/couch/"More like this" hid
+   Three treatments in the app — Home/couch/"More like this" hid
    the bar while Backlog's four rows and the game page's filmstrip showed a fat
    10px one, two of them 600px apart on the SAME page. */
 .home-strip, .fs-row, #similar-strip, .gallery-film {

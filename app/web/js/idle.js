@@ -1,7 +1,8 @@
 // Is anybody looking? — the ONE app-wide answer.
 //
 // orbit is left open all day: behind a game, minimised, on a second monitor.
-// Measured on a real library: with the window on screen and nobody
+// Measured on a copy of a real library,
+// with the window on screen and nobody
 // touching it, the WebView's renderer used a quarter of a core on Home (70% on
 // All games) and its GPU process another eighth, because everything that loops
 // asks for a new frame sixty times a second whether or not anyone sees it.
@@ -14,9 +15,9 @@
 //   · every INFINITE animation — its element gets `.idle-hold`, which pauses
 //     it (motion.css). Only the endless ones: a toast sliding in or a page
 //     fading up ends by itself, and freezing one at its first frame would
-//     hide it from a window that is still on screen;
-//   · the orbit marks' SMIL planets, which ignore CSS (`syncMarks`, the same
-//     loop theme.js's reduce-motion switch goes through);
+//     hide it from a window that is still on screen. That includes every
+//     orbit mark's planets: they are CSS animations (orbit-mark.js) since
+//     the SMIL marks this file once paused by hand are gone;
 //   · whatever subscribed with `onSleepChange` — the ambient trailers
 //     (trailer.js) — and whatever asks `isAsleep()` on its own tick: the Home
 //     banner's auto-advance and the pollers that only feed the screen.
@@ -50,17 +51,6 @@ export function isAsleep() { return asleep; }
 /** Call `fn(asleep)` on every change. Module-level callers only (see above). */
 export function onSleepChange(fn) { subs.add(fn); }
 
-// SMIL's own switch. Paused while asleep OR while motion is reduced; the
-// attribute is theme.js's (it folds in the OS pref) — read here, never written.
-const MARKS = ".orbit-load, .boot-mark";   // the sidebar mark is CSS (motion.css)
-export function syncMarks() {
-  const stop = asleep
-    || document.documentElement.getAttribute("data-reduce-motion") === "on";
-  for (const svg of document.querySelectorAll(MARKS)) {
-    if (stop) svg.pauseAnimations?.(); else svg.unpauseAnimations?.();
-  }
-}
-
 function holdLoops() {
   for (const a of document.getAnimations()) {
     if (a.playState !== "running") continue;
@@ -81,7 +71,6 @@ function apply() {
   } else {
     for (const el of document.querySelectorAll(`.${HOLD}`)) el.classList.remove(HOLD);
   }
-  syncMarks();
   for (const fn of subs) {
     try { fn(asleep); } catch { /* one subscriber must not stop the rest */ }
   }
@@ -90,7 +79,7 @@ function apply() {
 // "Away" starts at a BLUR — the user was here and went to something else — and
 // runs AWAY_MS. `hasFocus()` is asked again when the timer fires, because
 // focus inside a child frame (the game page's trailer) blurs the window while
-// the page is still in use. A page that has never had focus (started behind
+// the page is still the user's. A page that has never had focus (started behind
 // another app; headless Edge under the test suite) is never "away".
 function armAway() {
   clearTimeout(awayTimer);

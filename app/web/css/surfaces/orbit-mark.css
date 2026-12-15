@@ -1,0 +1,49 @@
+/* The orbit mark — the one logo (js/orbit-mark.js builds it).
+   Structure only. Every length is inline from orbit-mark.js' MARK as a
+   fraction of `--om-size`, so the mark scales with whatever sets that: the
+   spinner's `size`, the sidebar's clamp (sidebar.css), the start-up screen
+   (boot.css). Motion and the depth swap live in motion.css; colours track the
+   accent, like every orbit mark always has.
+   Paint order is the depth: far ring halves, far planet copies, the core, near
+   ring halves, near planet copies. */
+:where(.orbit-mark) { --om-size: 64px; }
+.orbit-mark {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+  width: var(--om-size);
+  height: var(--om-size);
+  color: var(--accent-hover, #9d7ff0);          /* the rings' gradient stops */
+}
+.orbit-mark .om-l {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  overflow: visible;
+}
+/* a planet's chain: zero-size boxes whose transforms place the dot */
+.orbit-mark .om-orb { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.orbit-mark .om-orb span { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.orbit-mark .om-pl { position: absolute; display: block; border-radius: 50%; }
+/* at rest each planet shows the copy on its side of the ring (110° is the near
+   half, −70° the far half) — where Still and reduced motion leave it */
+.orbit-mark .om-p1 .om-far,
+.orbit-mark .om-p2 .om-near { opacity: 0; }
+.orbit-mark .om-p1 .om-pl {
+  background: radial-gradient(circle at 34% 30%,
+    color-mix(in srgb, var(--accent, #8c6bdf) 8%, white) 0%,
+    color-mix(in srgb, var(--accent, #8c6bdf) 55%, white) 42%,
+    var(--accent, #8c6bdf) 100%);
+}
+.orbit-mark .om-p2 .om-pl {
+  background: radial-gradient(circle at 34% 30%, #fff 0%,
+    color-mix(in srgb, var(--accent, #8c6bdf) 20%, white) 46%,
+    color-mix(in srgb, var(--accent, #8c6bdf) 75%, white) 100%);
+}
+.orbit-mark .om-core {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(78% 78% at 36% 30%, #fff 0%,
+    color-mix(in srgb, var(--accent, #8c6bdf) 30%, white) 50%,
+    color-mix(in srgb, var(--accent, #8c6bdf) 80%, white) 100%);
+}

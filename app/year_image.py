@@ -1,6 +1,6 @@
-"""Your year, as one tall PNG (w3-year-image).
+"""Your year, as one tall PNG.
 
-One picture to save or post: the #1 game's key art across the top, the
+One picture the user can save or post: the #1 game's key art across the top, the
 rest of the top five, the month played the most and the game that made it,
 the wall of what was finished, and the totals. Every panel is REAL artwork off
 the user's own disk — the rule this app is built on is that covers and key art ARE
@@ -9,7 +9,7 @@ the content and a chart is a consolation prize.
 Two decisions worth knowing before editing this file:
 
 **It is painted here, not in the browser.** A canvas in the page could draw
-the same picture, but the deliverable is a FILE — something to drag into
+the same picture, but the deliverable is a FILE — something that can be dragged into
 Discord — and a canvas would have to be talked back out through a download
 that WebView2 has nowhere to put. Pillow is already a runtime dependency,
 the originals are already on disk beside the app (no HTTP, no network, and
@@ -21,7 +21,7 @@ returns an Image can be tested in pytest without a browser at all.
 on screen. This module owns the LAYOUT and nothing else; there is no second
 definition of "most played" in Python. A section whose data is missing is
 simply not drawn, and the poster ends up shorter: an empty frame with a
-heading over it is the one thing this design consistently rejects.
+heading over it is the one thing the user has consistently rejected.
 
 Alpha is load-bearing. Every logo in the library is a PNG with transparency,
 and pasting one without its own mask paints a black box over the key art —
@@ -92,7 +92,8 @@ def load_art(media_dir: Path, rel: str) -> Image.Image | None:
         src.relative_to(root)
         if not src.is_file():
             return None
-        with Image.open(src) as im:
+        from app.images import open_image
+        with open_image(src) as im:
             return im.convert("RGBA")
     except (OSError, ValueError, Image.DecompressionBombError):
         logger.debug("year image: skipping unreadable art %r", rel)
@@ -110,7 +111,7 @@ def _fill(im: Image.Image, w: int, h: int) -> Image.Image:
 
 def _fit(im: Image.Image, w: int, h: int) -> Image.Image:
     """CSS `object-fit: contain` — the whole picture, never stretched. Logos
-    are artwork with a fixed shape; `fill` flattened LANTERN DRIFT's lockup from
+    are artwork with a fixed shape; `fill` flattened a game's lockup from
     8.41 to 3.47 on Home and it was reported twice."""
     scale = min(w / im.width, h / im.height, 1.0 if im.width >= w else 99)
     return im.resize((max(1, round(im.width * scale)),
@@ -159,8 +160,8 @@ def _tracked(draw: ImageDraw.ImageDraw, xy, text: str, fnt, fill, track: int):
 def _plain(text: str) -> str:
     """A game's own title, minus anything these faces cannot draw.
 
-    Not the emoji ban (that one is about orbit's own markup) — this is the
-    USER's data: a finished game can carry an emoji in its
+    Not the emoji ban (that one is about orbit's own markup) — this is the user's
+    data: a finished game's store title can carry an emoji in its
     store title, and Segoe UI / DejaVu would paint that as a tofu box in the
     middle of the poster. Everything from Miscellaneous Symbols upward goes;
     the trademark and dash signs the store titles are full of stay, and the

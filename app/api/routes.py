@@ -8,9 +8,11 @@ from pathlib import Path
 
 from flask import Blueprint, current_app, g, jsonify, request
 
-from app import (achievements, art_surface, backup, config, db, folder_moves,
-                 game_files, orbit_achievements, riot, save_backup,
-                 scan_service, scanner, wallpaper)
+from app import (achievements, art_surface, backup, clipboard, config, db,
+                 folder_moves, galaxy_hours, game_files, local_art,
+                 orbit_achievements, riot, save_backup, scan_service, scanner,
+                 wallpaper)
+from app.clipboard import ClipboardBusy
 from app.db import (collections_repo, games_repo, journal_repo, tags_repo,
                     views_repo, wishlist_repo)
 from app.launcher import (GameLaunchError, LaunchGuard, explain_os_error,
@@ -97,6 +99,16 @@ def update_install():
         return jsonify({"error": str(exc)}), 409
 
 
+@api.post("/window/just-ended")
+def window_just_ended():
+    """The game that ended while orbit's window was let go
+    (app/window_host.py) — answered ONCE, to the page made again after it, so
+    it can still say "2 h added to …". {game: null} otherwise, and after."""
+    gid = current_app.config.pop("JUST_ENDED", None)
+    game = games_repo.get_game(get_conn(), gid) if gid else None
+    return jsonify({"game": game})
+
+
 @api.post("/window/show")
 def window_show():
     """Bring the desktop window forward (second-launch case). Honest False
@@ -124,9 +136,19 @@ def scan_providers():
     only = request.args.get("provider")  # rescan just one launcher when set
     results = scan_service.scan_installed(
         get_conn(), current_app.config["PROVIDERS"], only)
+    _fill_local_art()
     if current_app.config["HAS_KEYS"]():
         current_app.config["METADATA_WORKER"].enqueue_unmatched()
     return jsonify(results)
+
+
+def _fill_local_art() -> dict:
+    """Art the launchers keep on this PC, into every game that has none yet —
+    the day-one wall without keys (`app/local_art.py`). Fail-soft, and it only
+    ever fills an EMPTY column."""
+    return local_art.fill_from_providers(
+        get_conn(), current_app.config["DATA_DIR"],
+        current_app.config.get("PROVIDERS", []))
 
 
 @api.post("/games/manual")
@@ -365,6 +387,32 @@ def open_url():
         return jsonify({"error": "only http(s) links can be opened"}), 400
     webbrowser.open(url)
     return jsonify({"ok": True})
+
+
+# One key-shaped word: what the API key assistant may learn from the user's clipboard.
+# A privacy gate, not a service classifier — api-keys-derive.js decides whose
+# key it is. Prose, a link, a path, a password with spaces never leave here.
+_KEY_SHAPED = re.compile(r"[A-Za-z0-9_-]{16,128}")
+
+
+@api.post("/clipboard/key")
+def clipboard_key():
+    """The API key assistant's ear (key-assistant.js polls it while armed).
+    `since: null` takes the baseline without reading; an unchanged counter is
+    not read; a busy clipboard keeps `seq` at `since`, so the next poll reads
+    again — a failed read is never an answer. Nothing here is logged or kept.
+    The reading is app/clipboard.py, injectable as `CLIPBOARD`."""
+    board = current_app.config.get("CLIPBOARD") or clipboard
+    since = (request.get_json(force=True, silent=True) or {}).get("since")
+    seq = board.sequence()
+    if since is None or seq == since:
+        return jsonify({"seq": seq, "token": None})
+    try:
+        text = (board.read_text() or "").strip()
+    except ClipboardBusy:
+        return jsonify({"seq": since, "token": None})
+    return jsonify({"seq": seq,
+                    "token": text if _KEY_SHAPED.fullmatch(text) else None})
 
 
 @api.post("/dialog/pick-file")
@@ -638,6 +686,33 @@ def get_handheld():
                     "extras": handheld.extras(device)})
 
 
+@api.get("/games/<int:game_id>/launch-outcome")
+def game_launch_outcome(game_id):
+    """What became of this game's last Play (app/launch_outcome.py):
+    {state, failed, message, next, repair, exit_code, title} once known,
+    {state: "watching"} until then, {state: "none"} when orbit has nothing to
+    say (no Play this run, or a game it can't watch). The desktop's
+    "Couldn't start" dialog and couch show the same words."""
+    return jsonify(current_app.config["LAUNCH_OUTCOMES"].get(game_id))
+
+
+@api.post("/launch-outcome/take")
+def take_launch_outcome():
+    """The newest failed answer of a COUCH Play, handed over once ({} when
+    there is none) — couch asks after it was brought back to the front."""
+    return jsonify(current_app.config["LAUNCH_OUTCOMES"].take())
+
+
+@api.get("/battery")
+def get_battery():
+    """This PC's own battery for couch mode's clock: {present, percent,
+    charging}. `present: false` on a PC with none or when Windows can't tell
+    (app/battery.py) — the web Battery API would call a desktop "100 %"."""
+    from app import battery
+    return jsonify(battery.read(current_app.config.get("BATTERY")
+                                or battery.status_real))
+
+
 @api.get("/wishlist")
 def list_wishlist():
     return jsonify(_wl_rows(get_conn()))
@@ -683,7 +758,7 @@ def add_wishlist():
 
 
 def _wl_price_block(item: dict) -> dict | None:
-    """Stored cheapest-offer snapshot + live all-time low (wave 2's price
+    """Stored cheapest-offer snapshot + live all-time low (the charted price
     history line). Fail-soft: no snapshot → None; no key → no history."""
     if item.get("last_price_cents") is None:
         return None
@@ -845,7 +920,7 @@ def wishlist_import_now():
 
 @api.get("/wishlist/gamepass")
 def wishlist_gamepass_flags():
-    """Which wishlist games are on Game Pass right now (wave 3). Binding
+    """Which wishlist games are on Game Pass right now. Binding
     rule: ONLY answers when the Xbox account is actually connected;
     otherwise always {} — no teasing a service the user isn't using."""
     from app.db.games_repo import make_sort_title
@@ -868,7 +943,7 @@ def wishlist_gamepass_flags():
 
 @api.get("/wishlist/demos")
 def wishlist_demos():
-    """Which wishlist games have a free Steam demo (wave 3) —
+    """Which wishlist games have a free Steam demo —
     {item_id: demo_appid}. Only rows that came from the Steam import carry an
     appid to check. Fail-soft {} on any error."""
     from app import store_meta
@@ -906,7 +981,7 @@ def _studio_save():
 
 @api.get("/studios")
 def studios_list():
-    """Followed studios (wave 4) — seeds once from the top-played games."""
+    """Followed studios — seeds once from the top-played games."""
     from app import studios
     settings = config.load_settings(current_app.config["DATA_DIR"])
     return jsonify({"studios": studios.followed(
@@ -967,7 +1042,7 @@ def studios_resolve():
 
 @api.get("/notices")
 def list_notices():
-    """Unseen one-shot notices (wave 2: release day · freebies · free-now ·
+    """Unseen one-shot notices (release day · freebies · free-now ·
     bundle matches) for the app-wide toast tick."""
     from app import notices
     return jsonify({"unseen": notices.unseen(get_conn())})
@@ -1028,8 +1103,7 @@ def wishlist_check_prices():
         official_only=official, country=_region()["country"],
         search=current_app.config.get("ITAD_SEARCH"),
         prices=current_app.config.get("ITAD_PRICES"))
-    # ...and top up the charted history for any row that is due (w3-price-
-    # history). Separate call, not folded into the check: a history fetch that
+    # ...and top up the charted history for any row that is due (the charted history). Separate call, not folded into the check: a history fetch that
     # hangs must never cost the user the price snapshot actually asked for.
     try:
         wishlist_prices.sync_price_history(
@@ -1222,9 +1296,22 @@ def launch(game_id):
             return jsonify({"error": "unknown play action"}), 400
         action = actions[idx]
     guard = current_app.config.setdefault("LAUNCH_GUARD", LaunchGuard())
+    # is the store launcher this link starts already running? If not, orbit is
+    # about to start it, and closes it a minute after the game
+    closer = current_app.config.get("LAUNCHER_CLOSER")
+    link = (action.get("target") if action and action.get("is_uri")
+            else None if action else game.get("launch_uri"))
+    if closer is not None and link:
+        try:
+            closer.before_launch(game_id, link)
+        except Exception:
+            current_app.logger.exception("launcher check before launch failed")
     try:
-        started = launch_game(game, action=action, guard=guard)
+        started = launch_game(game, action=action, guard=guard,
+                              quiet=current_app.config.get("LAUNCH_QUIET"))
     except (GameLaunchError, OSError) as exc:
+        if closer is not None and link:
+            closer.launch_failed(game_id)
         if isinstance(exc, GameLaunchError):
             message = str(exc)
         else:       # launch_game explains what it knows; never a bare 500 for the rest
@@ -1234,10 +1321,33 @@ def launch(game_id):
                 uri=bool(game.get("launch_uri")))
         if body.get("via") == "shortcut":
             _tell_launch_failed(game, message)
-        return jsonify({"error": message}), 409
+        # A launcher's game started from its own exe that won't start may be a
+        # damaged install, so the message offers "Repair files…". A launcher
+        # LINK that won't open means the launcher itself is missing, and a
+        # repair link would fail the same way.
+        repair = (action is None and not game.get("launch_uri")
+                  and game.get("provider") in REPAIR_PROVIDERS)
+        return jsonify({"error": message, "repair": repair}), 409
     if not started:      # the second click of a double click: the first is starting it
         return jsonify({"ok": True, "already_starting": True})
-    # wave 7: companion apps ride along (fail-soft — never blocks a launch)
+    # couch comes back when a game it started ends (couch_return.py) — only a
+    # couch Play arms it, and any other Play means the user is not on the sofa
+    couch_return = current_app.config.get("COUCH_RETURN")
+    if couch_return is not None:
+        if body.get("via") == "couch":
+            couch_return.arm(game_id)
+        else:
+            couch_return.disarm()
+    # what this Play does next: started, or why not (launch_outcome.py)
+    outcomes = current_app.config.get("LAUNCH_OUTCOMES")
+    if outcomes is not None:
+        try:
+            outcomes.begin(game, link=link,
+                           via=body.get("via"),
+                           repairable=game.get("provider") in REPAIR_PROVIDERS)
+        except Exception:
+            current_app.logger.exception("watching the launch failed")
+    # Companion apps ride along (fail-soft — never blocks a launch)
     try:
         from app import launcher as launcher_mod
         launcher_mod.start_sidekicks(game)
@@ -1424,6 +1534,37 @@ def uninstall_game(game_id):
     return jsonify({"ok": True})
 
 
+# "Repair files…", Uninstall's twin. Built here from the row's own
+# provider id, like UNINSTALL_LINKS. Steam takes a repair by link
+# (`steam://validate/<id>`, Valve's Steam browser protocol: "Validates the local
+# files of an app"); GOG Galaxy can be opened on the game's page, where the
+# button is. Epic, Ubisoft, Battle.net and the Xbox app document only a LAUNCH
+# link — opening it would start the game being repaired — so they get
+# no link, and repair.js names the button instead (test_repair_route.py holds
+# repair.js to this table).
+REPAIR_LINKS = {
+    "steam": (re.compile(r"\d+"), "steam://validate/{}"),
+    "gog": (re.compile(r"\d+"), "goggalaxy://openGameView/{}"),
+}
+# Every launcher that keeps a repair button somewhere (the link-less ones too).
+REPAIR_PROVIDERS = frozenset({"steam", "gog", "epic", "ubisoft", "battlenet", "xbox"})
+
+
+@api.post("/games/<int:game_id>/repair")
+def repair_game(game_id):
+    game = games_repo.get_game(get_conn(), game_id)
+    if game is None:
+        return jsonify({"error": "unknown game"}), 404
+    rule = REPAIR_LINKS.get(game.get("provider"))
+    pid = str(game.get("provider_game_id") or "")
+    if rule is None or not rule[0].fullmatch(pid):
+        return jsonify({"error": "this launcher can't be opened at a repair — "
+                        "use its own Verify button"}), 409
+    opener = current_app.config.get("URI_OPENER") or open_external
+    opener(rule[1].format(pid))
+    return jsonify({"ok": True})
+
+
 @api.get("/playtime/active")
 def active_playtime():
     watcher = current_app.config["WATCHER"]
@@ -1453,6 +1594,33 @@ def client_time_set():
         return jsonify({"error": "counts must be true or false"}), 400
     games_repo.set_counts_client_time(get_conn(), counts)
     return jsonify(_client_time_state(get_conn()))
+
+
+@api.get("/playtime/galaxy")
+def galaxy_hours_status():
+    """Settings → Your library: is GOG Galaxy here, and the last import."""
+    return jsonify(galaxy_hours.status(get_conn(), current_app.config["GALAXY_DB"]))
+
+
+@api.post("/playtime/galaxy")
+def galaxy_hours_import():
+    """"Bring in hours from GOG Galaxy" — re-runnable; reads a copy of
+    Galaxy's file, then files the hours (docs/playtime.md)."""
+    path = current_app.config["GALAXY_DB"]
+    if not Path(path).is_file():
+        return jsonify({"error": "GOG Galaxy isn't installed on this PC, "
+                        "so there are no hours to bring in."}), 404
+    try:
+        result = galaxy_hours.run(get_conn(), path)
+    except (galaxy_hours.GalaxyError, OSError) as exc:
+        message = (str(exc) if isinstance(exc, galaxy_hours.GalaxyError)
+                   else "Couldn't copy GOG Galaxy's library file — nothing was "
+                        "changed. Try again in a moment.")
+        return jsonify({"error": message}), 503
+    new_ids = result.pop("new_ids")
+    if new_ids and current_app.config["HAS_KEYS"]():
+        current_app.config["METADATA_WORKER"].enqueue(new_ids)
+    return jsonify(result)
 
 
 def _window_geometry(window):
@@ -1486,27 +1654,107 @@ def _restore_window_geometry(window, geom):
         current_app.logger.debug("window.move unavailable", exc_info=True)
 
 
+def _window_handle(window):
+    """The window's HWND as an int, or None (a test's fake, a window let go)."""
+    try:
+        native = getattr(window, "native", None)
+        handle = getattr(native, "Handle", None)
+        if handle is None:
+            return None
+        try:
+            return int(handle)                 # what __main__ does with it
+        except TypeError:
+            return int(handle.ToInt64())       # a .NET IntPtr that won't
+    except Exception:
+        return None
+
+
+@api.get("/couch/devices")
+def couch_devices_list():
+    """Settings → Automation → Couch mode: the screens and sound outputs this
+    PC has right now, by name (app/couch_devices.py). Read-only."""
+    return jsonify(current_app.config["COUCH_DEVICES"].available())
+
+
+def _running_game():
+    """{id, title} of a game with a session still open (a launcher hand-off
+    and a client lobby count), or None."""
+    watcher = current_app.config.get("WATCHER")
+    try:
+        ids = watcher.open_game_ids() if watcher else []
+    except Exception:
+        ids = []
+    if not ids:
+        return None
+    game = games_repo.get_game(get_conn(), ids[0])
+    return {"id": ids[0], "title": game["title"] if game else "A game"}
+
+
+@api.get("/power")
+def power_state():
+    """What couch mode's power lines need before the user holds A: is a game still
+    running? (app/power.py)"""
+    return jsonify({"running": _running_game()})
+
+
+@api.post("/power")
+def power_action():
+    """Sleep / restart / shut down, from couch mode's ☰ menu. Never
+    while a game has a session open — it says which game and does nothing.
+    Before a restart or shut down every session the watcher still holds is
+    filed and the sound goes back, because Windows is about to close orbit."""
+    from app import power
+    action = (request.get_json(silent=True) or {}).get("action")
+    if action not in power.ACTIONS:
+        return jsonify({"error": "orbit can only sleep, restart or shut down."}), 400
+    game = _running_game()
+    if game:
+        return jsonify({"error": f"{game['title']} is still running — quit it "
+                                 "first, then try again.", "running": game}), 409
+    if action != "sleep":
+        watcher = current_app.config.get("WATCHER")
+        if watcher is not None:
+            watcher.flush_all()
+        current_app.config["COUCH_DEVICES"].sound_back()
+    current_app.logger.info("couch power menu: %s", action)
+    try:
+        power.start(action, current_app.config["POWER"])
+    except power.PowerError as exc:
+        return jsonify({"error": str(exc)}), 500
+    return jsonify({"ok": True, "action": action})
+
+
 @api.post("/window/fullscreen")
 def window_fullscreen():
     """Toggle the desktop window's OS fullscreen for couch mode. State-tracked so
     repeated on/off requests don't double-toggle. On exit, restore the pre-couch
     window geometry (Verify-4). No-op in --browser mode (the fullscreen UI still
     works, just without real OS fullscreen)."""
+    on = bool((request.get_json(silent=True) or {}).get("on", True))
+    if not on and current_app.config.get("COUCH_RETURN") is not None:
+        # the user left couch: a game the user started from it no longer brings it back
+        current_app.config["COUCH_RETURN"].disarm()
     window = current_app.config.get("WEBVIEW_WINDOW")
     if window is None:
         return jsonify({"ok": False})
-    on = bool((request.get_json(silent=True) or {}).get("on", True))
     if on != current_app.config.get("_FULLSCREEN", False):
+        couch = current_app.config["COUCH_DEVICES"]
         try:
             if on:
                 # snapshot the windowed geometry BEFORE going fullscreen so exit can
                 # put the window back exactly where it was (pos + size) — pywebview's
                 # own restore was leaving it "messed up" (Verify-4).
                 current_app.config["_WIN_GEOM"] = _window_geometry(window)
+                # the couch screen and sound — BEFORE the toggle,
+                # because pywebview fullscreens on the screen the window is on
+                couch.arrive(_window_handle(window))
             (current_app.config.get("WINDOW_FULLSCREEN") or window.toggle_fullscreen)()
             current_app.config["_FULLSCREEN"] = on
             if not on:
-                _restore_window_geometry(window, current_app.config.get("_WIN_GEOM"))
+                # a window couch_devices moved is its to put back (or, with
+                # "put both back" off, to leave on the couch screen)
+                if not couch.leave(_window_handle(window)):
+                    _restore_window_geometry(window, current_app.config.get("_WIN_GEOM"))
                 # Re-activate the window so the embedded WebView regains input
                 # focus. The Gamepad API only delivers input to a FOCUSED document;
                 # the OS-fullscreen toggle drops focus from the WebView control, so
@@ -1726,6 +1974,8 @@ def _sync_connector(c) -> dict:
         if getattr(c, "syncs_live", True):  # same rule as scan_service.sync_owned
             fields["last_synced"] = _now_iso()
         connections_repo.update(base, c.id, fields)
+        if result["new_ids"]:
+            _fill_local_art()
         if current_app.config["HAS_KEYS"]() and result["new_ids"]:
             current_app.config["METADATA_WORKER"].enqueue(result["new_ids"])
     except Exception as exc:
@@ -1796,6 +2046,8 @@ def sync_all():
     results, new_ids = scan_service.sync_owned(
         get_conn(), current_app.config.get("CONNECTORS", []),
         current_app.config["DATA_DIR"])
+    if new_ids:
+        _fill_local_art()
     if current_app.config["HAS_KEYS"]() and new_ids:
         current_app.config["METADATA_WORKER"].enqueue(new_ids)
     return jsonify(results)
@@ -1926,6 +2178,13 @@ def game_detail(game_id):
     split = games_repo.playtime_split(get_conn(), game_id)
     game["playtime_split"] = split and {
         **split, "counts_client": games_repo.counts_client_time(get_conn())}
+    # hours other programs report (GOG Galaxy: Xbox, Epic…) - the rail lists
+    # each one and lets the user pick which number counts
+    game["playtime_sources"] = games_repo.playtime_sources_for(get_conn(), game_id)
+    # The view a click on the hours opens - every launcher beside the
+    # hours it recorded, adding up to the one number every page shows
+    game["hours_by_launcher"] = games_repo.hours_by_launcher(
+        game, game["playtime_sources"])
     shots_dir = (current_app.config["DATA_DIR"] / "media" / "screenshots"
                  / str(game_id))
     # numeric order (1, 2, … 10), not lexicographic (1, 10, 2) — the files are
@@ -2000,6 +2259,21 @@ def patch_game(game_id):
                   "args": str(a.get("args") or ""), "is_uri": bool(a.get("is_uri"))}
                  for a in actions]
         games_repo.set_play_actions(get_conn(), game_id, clean)
+    if "playtime_pick" in body:
+        # which source's hours count for this game; null = all of them added up
+        pick = body["playtime_pick"]
+        if not games_repo.valid_playtime_pick(get_conn(), game_id, pick):
+            return jsonify({"error": "pick one of this game's hours, or null "
+                            "to add them all up"}), 400
+        games_repo.set_playtime_pick(get_conn(), game_id, pick)
+    if "players_typed" in body:
+        # the player count where IGDB has none (0036): a whole number of
+        # players or null to clear it — never a bool, never text
+        n = body["players_typed"]
+        if n is not None and (not isinstance(n, int) or isinstance(n, bool)
+                              or not 1 <= n <= 1000):
+            return jsonify({"error": "players must be a whole number 1-1000 or null"}), 400
+        games_repo.set_players_typed(get_conn(), game_id, n)
     if "manual_playtime_secs" in body:
         secs = body["manual_playtime_secs"]
         if secs is not None and (not isinstance(secs, int) or secs < 0):
@@ -2071,7 +2345,7 @@ def game_capture_file(game_id, idx):
 
 @api.post("/games/<int:game_id>/shortcut")
 def game_shortcut(game_id):
-    """Create a desktop / Start-menu shortcut (wave 7): a .url file whose
+    """Create a desktop / Start-menu shortcut: a .url file whose
     orbit://launch/<id> link keeps splash, tracking and Discord in play."""
     from app import shortcuts
     game = games_repo.get_game(get_conn(), game_id)
@@ -2113,7 +2387,7 @@ def autostart_get():
 
 @api.post("/autostart")
 def autostart_set():
-    """Start-with-Windows toggle (wave 7): writes the per-user Run entry AND
+    """Start-with-Windows toggle: writes the per-user Run entry AND
     remembers boot-to-couch in settings (read by __main__ at boot)."""
     from app import autostart
     body = request.get_json(force=True) or {}
@@ -2130,7 +2404,7 @@ def autostart_set():
 
 @api.post("/now-playing/end")
 def now_playing_end():
-    """Politely close the running game (wave 7) — WM_CLOSE to its windows,
+    """Politely close the running game — WM_CLOSE to its windows,
     exactly like clicking ✕; never a kill. Also ends its sidekicks once the
     watcher sees the session close."""
     from app import window_close
@@ -2150,7 +2424,7 @@ def now_playing_end():
 
 @api.get("/storage")
 def storage_view():
-    """Installed games with measured sizes, heaviest first (wave 8)."""
+    """Installed games with measured sizes, heaviest first."""
     from app import storage
     return jsonify({"games": storage.storage_list(get_conn())})
 
@@ -2173,7 +2447,7 @@ def storage_measure():
 
 @api.get("/controller/battery")
 def controller_battery():
-    """First pad's battery for the couch pill (wave 8). Fail-soft null;
+    """First pad's battery for the couch pill. Fail-soft null;
     wired pads report wired=true (the pill hides)."""
     reader = current_app.config.get("BATTERY_READER")
     try:
@@ -2187,7 +2461,7 @@ def controller_battery():
 
 @api.get("/now-playing")
 def now_playing():
-    """The game the watcher currently sees running (wave 6/7) — {game} or
+    """The game the watcher currently sees running — {game} or
     {game: null}. In-memory watcher state; cheap to poll."""
     watcher = current_app.config.get("WATCHER")
     try:
@@ -2203,7 +2477,7 @@ def now_playing():
 def capture_screenshot():
     """Grab the screen into the Game Bar captures folder with a
     title-prefixed name, so it AUTO-imports into that game's captures
-    gallery (wave 6, the journal-hotkey request)."""
+    gallery."""
     from datetime import datetime
 
     body = request.get_json(force=True) or {}
@@ -2372,7 +2646,7 @@ def game_capture_delete(game_id):
 @api.post("/games/<int:game_id>/captures/set-background")
 def game_capture_set_background(game_id):
     """Use one of the user's own captures as this game's hero background
-    (wave 5). The capture is picked by INDEX into the freshly-computed list
+    The capture is picked by INDEX into the freshly-computed list
     (never a client path); the file is copied through the custom-art
     name and the field is locked against refetches."""
     import shutil
@@ -2395,9 +2669,37 @@ def game_capture_set_background(game_id):
     return jsonify(games_repo.get_game(conn, game_id))
 
 
+@api.get("/games/<int:game_id>/moving-cover")
+def game_moving_cover(game_id):
+    """The cover's animated version, asked for the moment the user points at it
+    (`display.moving_covers`, off by default) — {url} to play, or
+    {url: null, why}: "off", "playing", "none" (an answer the page may keep for
+    the session), "retry", "nokey". The judgement is app/moving_covers.py's;
+    this only adds the two things the route knows:
+      * the switch — off asks nobody;
+      * the watcher — nothing moves while a game is REALLY played (the
+        hand-off rule, `secs_since_play() == 0`), and nothing downloads while
+        orbit's chores wait (`chores_may_run`, the minute after included);
+        a cover already on disk still plays in that minute."""
+    base = current_app.config["DATA_DIR"]
+    settings = config.load_settings(base)
+    if not settings["display"].get("moving_covers"):
+        return jsonify({"url": None, "why": "off"})
+    game = games_repo.get_game(get_conn(), game_id)
+    if game is None:
+        return jsonify({"error": "unknown game"}), 404
+    watcher = current_app.config.get("WATCHER")
+    if watcher is not None and watcher.secs_since_play() == 0:
+        return jsonify({"url": None, "why": "playing"})
+    may_fetch = watcher is None or watcher.chores_may_run()
+    return jsonify(current_app.config["MOVING_COVERS"].answer(
+        game, current_app.config["SGDB_FACTORY"], may_fetch=may_fetch,
+        game_art=settings.get("game_art")))
+
+
 @api.get("/games/<int:game_id>/pcgw")
 def game_pcgw(game_id):
-    """PCGamingWiki page for a game (wave 5) — {page, url} or {} when none.
+    """PCGamingWiki page for a game — {page, url} or {} when none.
     Appid-exact for Steam games, title match otherwise. Fail-soft."""
     from app import pcgw
     game = games_repo.get_game(get_conn(), game_id)
@@ -2445,7 +2747,7 @@ def game_save_candidates(game_id):
 
 @api.get("/games/<int:game_id>/news")
 def game_news_history(game_id):
-    """This game's own update history (wave 5) — up to 8 recent dev
+    """This game's own update history — up to 8 recent dev
     announcements (Steam games only; others → empty)."""
     game = games_repo.get_game(get_conn(), game_id)
     if game is None:
@@ -2461,6 +2763,30 @@ def game_news_history(game_id):
     except Exception:
         current_app.logger.exception("news history failed")
         return jsonify({"news": []})
+
+
+@api.get("/games/<int:game_id>/steam-update")
+def game_steam_update(game_id):
+    """"Update waiting" beside Play: `{waiting: true, bytes: N|null}`
+    when Steam's own content log says an update is queued for this installed
+    Steam game and not yet downloaded; `{}` otherwise — unknown is never
+    waiting. The one reader is app/providers/steam_updates.py."""
+    game = games_repo.get_game(get_conn(), game_id)
+    if game is None:
+        return jsonify({"error": "unknown game"}), 404
+    if game["provider"] != "steam" or not game.get("installed"):
+        return jsonify({})
+    return jsonify(current_app.config["STEAM_UPDATES"].waiting(
+        str(game["provider_game_id"] or "")) or {})
+
+
+@api.post("/steam/downloads")
+def steam_downloads():
+    """The chip's hand-off: Steam's own downloads page (`steam://open/downloads`,
+    Valve's protocol list). Steam starts the update there; orbit never does."""
+    opener = current_app.config.get("URI_OPENER") or open_external
+    opener("steam://open/downloads")
+    return jsonify({"ok": True})
 
 
 @api.get("/games/<int:game_id>/journal")
@@ -2589,7 +2915,7 @@ def _sgdb_for_game(game):
 @api.get("/artsearch")
 def art_search():
     """SGDB art by free-text name — the folder/collection editors' "find
-    more art" button (design round 3). Only ever fetched on an explicit
+    more art" button. Only ever fetched on an explicit
     click, never automatically (by rule)."""
     q = (request.args.get("q") or "").strip()
     kind = request.args.get("kind", "hero")
@@ -2667,7 +2993,40 @@ def apply_art_surface(game_id):
     rel = art_surface.choose(current_app.config["DATA_DIR"], game_id, surface, url)
     if rel is None:
         return jsonify({"error": "could not download that image"}), 502
+    # one name per place (`<id>-<surface>.<ext>`): a new pick is a new picture
+    games_repo.drop_focus(get_conn(), game_id, [rel])
     return jsonify({"path": rel})
+
+
+@api.put("/games/<int:game_id>/focus")
+def set_art_focus(game_id):
+    """Which part of one picture shows (0038): `{path, x, y}` in
+    percent, or `{path, x: null}` for the middle again. `path` must be one of
+    THIS game's own pictures on disk — its cover, its background, or one it
+    has chosen for a single place — so the column only ever holds points that
+    something can draw. Answers the game row."""
+    body = request.get_json(force=True) or {}
+    path = str(body.get("path") or "").lstrip("/")
+    game = games_repo.get_game(get_conn(), game_id)
+    if game is None:
+        return jsonify({"error": "unknown game"}), 404
+    chosen = (config.load_settings(current_app.config["DATA_DIR"])
+              .get("game_art") or {}).get(str(game_id)) or {}
+    mine = {game.get("cover_path"), game.get("background_path"),
+            *(v for k, v in chosen.items() if k in art_surface.SURFACES)}
+    if not path or path not in mine or art_surface.is_remote(path):
+        return jsonify({"error": "that picture is not one of this game's"}), 400
+    if body.get("x") is None:
+        point = None
+    else:
+        try:
+            point = (float(body["x"]), float(body["y"]))
+        except (KeyError, TypeError, ValueError):
+            return jsonify({"error": "x and y are percentages"}), 400
+        if not all(0 <= v <= 100 for v in point):
+            return jsonify({"error": "x and y are percentages"}), 400
+    games_repo.set_focus(get_conn(), game_id, path, point)
+    return jsonify(games_repo.get_game(get_conn(), game_id))
 
 
 @api.post("/art/localize")
@@ -2756,7 +3115,7 @@ def _year_image_path():
 
 @api.post("/stats/year-image")
 def make_year_image():
-    """Paint the year as one tall PNG (w3-year-image).
+    """Paint the year as one tall PNG.
 
     The body IS `stats-derive.js`' `yearStory()` — the same figures the Stats
     deck is showing on screen, so nothing is derived twice. This endpoint owns
@@ -2800,7 +3159,7 @@ def reveal_year_image():
     return jsonify({"ok": True})
 
 
-# ---- game art on the desktop (r25-wp-*; app/wallpaper.py) -------------------
+# ---- game art on the desktop (app/wallpaper.py) -------------------
 #
 # The desktop is `app.config["WALLPAPER_DESKTOP"]` — the real
 # `wallpaper.WindowsDesktop` in the app, a fake in every test and screenshot
@@ -3082,6 +3441,18 @@ def game_dlc(game_id):
         return jsonify([])
 
 
+@api.get("/games/<int:game_id>/mods")
+def game_mods(game_id):
+    """The mods the user has switched on, read from the game's own list when its page
+    opens (app/mods.py) — read-only, never cached, {"mods": []}
+    for a game orbit cannot read (the page then shows no section at all)."""
+    game = games_repo.get_game(get_conn(), game_id)
+    if game is None:
+        return jsonify({"error": "unknown game"}), 404
+    from app import mods
+    return jsonify(mods.for_game(game, current_app.config.get("MOD_PLACES")))
+
+
 @api.get("/games/<int:game_id>/hltb")
 def game_hltb(game_id):
     """Time-to-beat for a game: the row cache, else one IGDB time_to_beat call
@@ -3220,7 +3591,7 @@ def game_achievements(game_id):
         # only through the IGDB appid bridge is not "a Steam game that failed";
         # saying "Steam couldn't be reached" about Lantern Drift, which has no
         # Steam anything, is an excuse that names the wrong culprit
-        # (round 14). `game["provider"]` is what actually distinguishes them.
+        # `game["provider"]` is what actually distinguishes them.
         if game["provider"] != "steam":
             reason = ("No achievement list exists for this copy. orbit can "
                       "show one for a game that also sells on Steam; tick "
@@ -3361,7 +3732,7 @@ def store_free():
 
 @api.get("/store/dlc-deals")
 def store_dlc_deals():
-    """On-sale DLC of games the user owns (wave 3). Fail-soft → []."""
+    """On-sale DLC of games the user owns. Fail-soft → []."""
     from app import dlc_deals, price_compare
     fetcher = current_app.config.get("DLC_DEALS_FETCHER")
     try:
@@ -3779,3 +4150,65 @@ def match_game(game_id):
     current_app.config["METADATA_WORKER"].enqueue(
         [game_id], forced_igdb_id=forced)
     return jsonify({"queued": 1})
+
+
+# ---- your saves, with the picture the game took (app/save_pictures.py) ----
+
+def _save_folder(game):
+    """(reader, folder) for a game's saves — the ONE folder both save routes
+    read: the folder the user gave its save backup, then what the reader's
+    PCGamingWiki rows expand to on this PC (SAVE_PICTURE_FOLDERS in tests)."""
+    from app import save_pictures
+    reader = save_pictures.reader_for(game)
+    if reader is None:
+        return None, None
+    found = current_app.config.get("SAVE_PICTURE_FOLDERS") or save_pictures.folders_on_this_pc
+    cfg = save_backup.get_config(get_conn(), game["id"])
+    folders = ([Path(cfg["save_path"])] if cfg and cfg.get("save_path") else [])
+    return reader, save_pictures.locate(reader, folders + list(found(game, reader)))
+
+
+@api.get("/games/<int:game_id>/saves")
+def game_saves(game_id):
+    """The saves with the picture each one keeps, newest first — read when the
+    page opens, never written. {"saves": []} for a game orbit can't read (the
+    page then shows no row at all)."""
+    game = games_repo.get_game(get_conn(), game_id)
+    if game is None:
+        return jsonify({"error": "unknown game"}), 404
+    from app import save_pictures
+    try:
+        reader, folder = _save_folder(game)
+        if folder is None:
+            return jsonify({"saves": []})
+        return jsonify({"source": reader.source,
+                        "saves": save_pictures.list_saves(reader, folder)})
+    except Exception as exc:
+        # the type only: an OSError's text is a path, and a path names a save
+        current_app.logger.warning("reading the saves of game %s failed (%s)",
+                                   game_id, type(exc).__name__)
+        return jsonify({"saves": []})
+
+
+@api.get("/games/<int:game_id>/saves/picture")
+def game_save_picture(game_id):
+    """One save's picture as WebP at `w` px (32–1920). `name` is a name the
+    list gave out, fenced to the save folder by save_pictures.inside — the
+    /media/thumb/ guard."""
+    game = games_repo.get_game(get_conn(), game_id)
+    if game is None:
+        return ("", 404)
+    from app import save_pictures
+    width = max(32, min(request.args.get("w", 640, type=int), 1920))
+    try:
+        reader, folder = _save_folder(game)
+        got = (save_pictures.thumbnail(current_app.config["DATA_DIR"], game_id,
+                                       reader, folder, request.args.get("name", ""),
+                                       width) if folder is not None else None)
+    except Exception as exc:
+        current_app.logger.warning("a save picture of game %s failed (%s)",
+                                   game_id, type(exc).__name__)
+        got = None
+    if got is None:
+        return ("", 404)
+    return current_app.response_class(got[0], mimetype=got[1])

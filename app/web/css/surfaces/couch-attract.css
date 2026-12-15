@@ -1,5 +1,5 @@
-/* ---- couch attract mode (idle screensaver) ----------------------------- */
-.fs-attract { position: absolute; inset: 0; z-index: 60; background: #000;
+/* ---- couch attract mode (idle screensaver) ------------------------ */
+.fs-attract { position: absolute; inset: 0; z-index: var(--fsz-attract); background: #000;
   overflow: hidden; cursor: none; }
 .fs-att-slide { position: absolute; inset: 0; background-size: cover;
   background-position: center 30%; opacity: 0;

@@ -1,9 +1,9 @@
-"""A game whose folder was renamed is the SAME game, if the user says so.
+"""A game whose folder the user renamed is the SAME game, if the user says so.
 
-Games from the user's own linked folders are keyed by their folder path, so
-renaming `D:\\Games\\Some Game` used to strand everything on the old entry
-(playtime, sessions, tags, the heart, notes, art, achievement ticks, save
-backups) and offer the renamed folder as a brand-new game. orbit now spots the likely pair,
+Games from the user's own linked folders are keyed by their folder path, so renaming
+`D:\\Games\\Some Game` used to strand everything on the old entry (playtime,
+sessions, tags, the heart, notes, art, achievement ticks, save backups) and
+offer the renamed folder as a brand-new game. orbit now spots the likely pair,
 asks "Is this the same game?", and on Yes RE-POINTS the old entry — same id,
 so everything filed under that id simply stays attached.
 """
@@ -218,7 +218,7 @@ def test_yes_repoints_the_old_entry_and_keeps_everything(tmp_path):
     assert games_repo.get_game(conn, gid)["installed"] == 1
 
 
-def test_an_exe_the_user_chose_follows_the_folder(tmp_path):
+def test_an_exe_user_chose_follows_the_folder(tmp_path):
     conn, roots, gid, old, new = _rename_setup(tmp_path)
     (new / "bin").mkdir()
     (new / "bin" / "Hades_DX12.exe").write_bytes(b"y")
@@ -289,7 +289,7 @@ def test_the_api_refuses_a_folder_that_is_not_there(tmp_path):
     assert client.get("/api/games").get_json()[0]["installed"] == 0
 
 
-def test_the_api_refuses_a_folder_outside_the_users_linked_folders(tmp_path):
+def test_the_api_refuses_a_folder_outside_user_linked_folders(tmp_path):
     client, fid, gid, new = _app_with_root(tmp_path)
     [c] = client.post("/api/folders/scan").get_json()["candidates"]
     res = client.post("/api/folders/move", json={
@@ -299,7 +299,7 @@ def test_the_api_refuses_a_folder_outside_the_users_linked_folders(tmp_path):
 
 # ---- the question still reaches the user when no pop-up opens --------------
 
-def test_an_automatic_scan_leaves_the_user_a_notice(tmp_path):
+def test_an_automatic_scan_leaves_user_a_notice(tmp_path):
     conn, roots, gid, old, new = _rename_setup(tmp_path)
     conn.close()
     sched = ScanScheduler(
@@ -327,7 +327,7 @@ def test_answering_settles_the_notice(tmp_path):
 
 def test_adding_the_folder_as_new_settles_only_its_own_notice(tmp_path):
     conn = _conn(tmp_path)
-    for ref in ("1>d:\g\hades_1", "2>d:\g\hadesx1"):
+    for ref in (r"1>d:\g\hades_1", r"2>d:\g\hadesx1"):
         notices.add(conn, folder_moves.NOTICE_KIND, ref, title="t")
-    folder_moves.settle(conn, "d:\g\hades_1")
-    assert [n["ref"] for n in notices.unseen(conn)] == ["2>d:\g\hadesx1"]
+    folder_moves.settle(conn, r"d:\g\hades_1")
+    assert [n["ref"] for n in notices.unseen(conn)] == [r"2>d:\g\hadesx1"]

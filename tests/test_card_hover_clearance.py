@@ -39,7 +39,7 @@ _CSS_DIR = pathlib.Path(__file__).resolve().parents[1] / "app" / "web" / "css"
 CSS = css_sources.resolve(_CSS_DIR)
 
 # --- card scrollers and the lift-budget token each must reserve as top room ----
-# A WALL reserves its lift too (round 16, and again in round 19). Nothing
+# A WALL reserves its lift too (added twice, once per surface). Nothing
 # clips there — the heading above simply has to keep its clearance, and on the
 # couch achievements wall the top-left card is FOCUSED the moment the screen
 # opens, so that lift is the page's resting state rather than a passing hover.
@@ -51,6 +51,9 @@ SCROLLERS = {
     # block paints an opaque floor over it at z-index 5, so a tile rising into
     # that bar is covered rather than sliced. Same defect, different mechanism.
     ".bl-wall": "--bl-tile-lift",
+    # The Library grouped (Group by): every group's covers sit under a
+    # sticky heading painted at z 3 over the wall — the Backlog's bar again.
+    "#grid.grouped .lib-group-grid": "--card-lift",
 }
 
 # --- cards that lift on hover/focus: selector -> (card_height_px, lift token) ---
@@ -67,10 +70,14 @@ CARDS = {
     # …and the other two ways that same tile lifts. `:focus-visible` is the
     # keyboard's copy of :hover, and `.lit` is the featured tile's RESTING lift
     # (translateY(-4px)) — neither was watched, because the tripwire below asked
-    # only for `:hover` / `.focus` on `transform` (F15).
+    # only for `:hover` / `.focus` on `transform`.
     ".bl-tile:focus-visible": (270, "--bl-tile-lift"),
     ".bl-tile.lit":       (270, "--bl-tile-lift"),
     ".fs-orbit-tile.focus": (112, "--fs-card-lift"),  # orbit's own nine — a .fs-row
+    # The library cover. Ungrouped it lifts into the row gap; grouped
+    # its first row lifts toward a sticky heading, so it is held to the group
+    # grid's reserve — at the LARGE cover (330px), the tallest it is drawn.
+    ".poster:hover":      (330, "--card-lift"),
 }
 
 # Selectors that lift on hover/focus but are NOT inside a clipping horizontal
@@ -82,14 +89,13 @@ EXEMPT = {
     ".fs-genre-tile.focus": ("couch genre grid — 2px lift + a 3px outline into "
                              "its scroller's own 30px of top padding; the "
                              "scrolled case is covered by FOCUS_SCROLLERS below"),
-    ".poster:hover": "library #grid — vertical page scroll, lifts into the row gap",
     ".disc-card:hover": "discover-grid — vertical page-scroll grid, lifts into the grid gap",
     ".coll-feature:hover": "collection feature grid — vertical page grid, lifts into the grid gap",
     ".sw-cell:hover": ("franchise cover wall (.series-wall) — a page-scrolled "
                        "grid, not a scroller: 3px of lift into 4px of the "
                        "wall's own top padding, and the glow spills onto the "
                        "page. Named like neither a card nor a tile, which is "
-                       "exactly how it walked past the old suffix test (r23)"),
+                       "exactly how it walked past the old suffix test"),
 
     # --- controls that sit ON a card: they lift INSIDE their card's box ------
     # Each is inset 8px from the card's top edge and grows at most 1.8px upward
@@ -294,7 +300,7 @@ def _rules_for(selector: str):
 # `.fs2` in tokens-and-base.css derives `--fs-card-lift` from the live card height
 # (`--fs-ch`). The static checks below used to read the :root 26px and a hard-coded
 # 384px card, i.e. only the MEDIUM stop — and the Large stop (465px) had a focused
-# card whose solid outline was a hairline at the top of every shelf (F2).
+# card whose solid outline was a hairline at the top of every shelf.
 _PREFS_JS = pathlib.Path(__file__).resolve().parents[1] / "app" / "web" / "js" / "couch-prefs.js"
 
 
@@ -423,7 +429,7 @@ def test_focus_scrollers_reserve_their_lift_at_the_scrolling_edge():
 
 
 def test_a_focused_couch_card_clears_its_reserve_at_every_card_size():
-    """F2 — the Large stop's focus outline was a hairline at the top of a shelf.
+    """The Large stop's focus outline was a hairline at the top of a shelf.
 
     A focused couch card rises `translateY(-4px)` and grows `scale(1.09)`, so its
     top edge climbs `4 + 0.045 × height` — 21.3px at Medium, **24.9px at Large**
@@ -436,8 +442,8 @@ def test_a_focused_couch_card_clears_its_reserve_at_every_card_size():
     The contract is the SOLID outline: at every stop the card's lift plus its
     scaled outline fits the budget `.fs2` derives for that stop. (The 30% accent
     halo beyond the outline is trimmed by ~2px at the top of a shelf at EVERY
-    size — it always was, at the approved stop — and is deliberately not the
-    contract; the budget is anchored at Medium so nothing approved moves.)
+    size — it always was, at the stop it was built at — and is deliberately not the
+    contract; the budget is anchored at Medium so nothing already on screen moves.)
     """
     stops = _couch_stops()
     assert stops["l"] > stops["m"] > stops["s"], stops
@@ -484,7 +490,7 @@ def test_no_unregistered_card_lifts():
     """Tripwire: ANY rule that lifts must be accounted for — as a clipping-strip
     CARD, or in EXEMPT with a reason that says where its room is.
 
-    **This check is deliberately name-blind, and that is the whole lesson.**
+    **This check is deliberately name-blind, and that is the whole point.**
     It used to ask whether a class ended in `card` or `poster`, which is a
     question about naming rather than about behaviour, and naming kept winning:
 
@@ -493,7 +499,7 @@ def test_no_unregistered_card_lifts():
         to the pattern immediately turned up `.fs-genre-tile` and
         `.fs-orbit-tile`, both lifting unwatched for rounds;
       * `.sw-cell`, the franchise wall's cover, then walked past `card|poster|
-        tile` on the same technicality (round 23).
+        tile` on the same technicality.
 
     Three rounds of widening a suffix list is three rounds of the guard's shape
     being the bug. So the question is no longer "is this named like a card" but
@@ -501,7 +507,7 @@ def test_no_unregistered_card_lifts():
     a small control included. An exemption costs one line and states its reason;
     a missing one fails loudly. Nothing gets in on a technicality of spelling.
 
-    **It was still too narrow in four ways, and the audit (F15) found them:**
+    **It was still too narrow in four ways, and the audit found them:**
       * it skipped every selector containing a space or a combinator, so
         `.poster:hover .poster-art` and anything shaped like it was never asked;
       * it asked for `:hover` / `.focus` and so missed `:focus-visible` (the
@@ -533,7 +539,7 @@ def test_no_unregistered_card_lifts():
         if selector not in known:
             unregistered.append(f"{selector} -> {value.strip()}")
     # every one of them, not just the first: the point of going name-blind is
-    # to see the whole set at once rather than discover it one round at a time.
+    # to see the whole set at once rather than discover it one pass at a time.
     assert not unregistered, (
         f"these lift on hover/focus (or at rest) but are not registered: "
         f"{unregistered}. If one lives in a clipping card strip, add it to CARDS "

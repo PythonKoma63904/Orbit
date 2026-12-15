@@ -1,0 +1,486 @@
+{
+  "note": "Where each of the 80 couch-features.json ids lives: on the desktop, and in each couch shell (Rail, Bands, Guide). Read by tests/test_couch_coverage.py and by tools/couch_feature_coverage.py, which writes the coverage page. Edit a row here, then run the tool; the test fails until the page is regenerated. No private data.",
+  "pending_w4a": [],
+  "homes": {
+    "nav-home": {
+      "desktop": "Sidebar · Home",
+      "rail": "Rail · Main",
+      "bands": "Play · Home",
+      "guide": "Header ring · Home"
+    },
+    "nav-library": {
+      "desktop": "Sidebar · Library (All games)",
+      "rail": "Rail · Main",
+      "bands": "Library · All games",
+      "guide": "Header ring · Library"
+    },
+    "nav-stores": {
+      "desktop": "Sidebar · Launchers (one per store)",
+      "rail": "Rail · Launchers",
+      "bands": "Library · each store",
+      "guide": "Everything · Launchers"
+    },
+    "nav-favorites": {
+      "desktop": "Sidebar · Favorites",
+      "rail": "Rail · Main",
+      "bands": "Library · Favorites",
+      "guide": "Header ring · Favorites"
+    },
+    "nav-backlog": {
+      "desktop": "Sidebar · Backlog",
+      "rail": "Rail · Main",
+      "bands": "Play · Backlog",
+      "guide": "Header ring · Backlog"
+    },
+    "nav-finished": {
+      "desktop": "Sidebar · Finished",
+      "rail": "Rail · Main",
+      "bands": "Library · Finished",
+      "guide": "Everything · Main"
+    },
+    "nav-collections": {
+      "desktop": "Sidebar · Collections",
+      "rail": "Rail · Collections",
+      "bands": "Library · Collections",
+      "guide": "Everything · Collections"
+    },
+    "nav-tags": {
+      "desktop": "Sidebar · Tags",
+      "rail": "Rail · Tags",
+      "bands": "Library · Tags",
+      "guide": "Everything · Tags"
+    },
+    "nav-saved-views": {
+      "desktop": "Sidebar · Saved views",
+      "rail": "Rail · Saved views",
+      "bands": "Library · Saved views",
+      "guide": "Everything · Saved views"
+    },
+    "nav-hidden": {
+      "desktop": "Sidebar · Hidden (only when some are hidden)",
+      "rail": "Rail · Hidden",
+      "bands": "Library · Hidden games",
+      "guide": "Everything · Hidden"
+    },
+    "nav-discover": {
+      "desktop": "Sidebar · More · Discover",
+      "rail": "Rail · More",
+      "bands": "Play · Discover",
+      "guide": "Everything · More"
+    },
+    "nav-store": {
+      "desktop": "Sidebar · Store",
+      "rail": "Rail · Main",
+      "bands": "Store · Store",
+      "guide": "Header ring · Store"
+    },
+    "nav-wishlist": {
+      "desktop": "Sidebar · Pages · Wishlist",
+      "rail": "Rail · Pages",
+      "bands": "Store · Wishlist",
+      "guide": "Everything · Pages"
+    },
+    "nav-stats": {
+      "desktop": "Sidebar · Pages · Stats",
+      "rail": "Rail · Pages",
+      "bands": "You · Stats",
+      "guide": "Everything · Pages"
+    },
+    "nav-achievements": {
+      "desktop": "Sidebar · Pages · Achievements",
+      "rail": "Rail · Pages",
+      "bands": "You · Achievements",
+      "guide": "Everything · Pages"
+    },
+    "nav-calendar": {
+      "desktop": "Sidebar · More · Calendar",
+      "rail": "Rail · More",
+      "bands": "Store · Calendar",
+      "guide": "Everything · More"
+    },
+    "nav-storage": {
+      "desktop": "Sidebar · More · Storage",
+      "rail": "Rail · More",
+      "bands": "You · Storage",
+      "guide": "Everything · More"
+    },
+    "nav-wallpaper": {
+      "desktop": "Sidebar · Pages · Wallpaper",
+      "rail": "Rail · Pages",
+      "bands": "You · Wallpaper",
+      "guide": "Everything · Pages"
+    },
+    "nav-studio": {
+      "desktop": "Game page · studio name",
+      "rail": "Game page · studio chip",
+      "bands": "Game page · studio chip",
+      "guide": "Game page · studio chip"
+    },
+    "nav-settings": {
+      "desktop": "Sidebar · Pages · Settings",
+      "rail": "Rail · Pages",
+      "bands": "System · Settings",
+      "guide": "Everything · Pages"
+    },
+    "nav-search": {
+      "desktop": "Top bar · search box",
+      "rail": "Rail · More · Search (and Y anywhere)",
+      "bands": "Play · Search (and Y anywhere)",
+      "guide": "Everything · More (and Y anywhere)"
+    },
+    "nav-notifications": {
+      "desktop": "Bell in the top bar",
+      "rail": "Rail · More",
+      "bands": "System · Notifications",
+      "guide": "Everything · More"
+    },
+    "nav-whats-new": {
+      "desktop": "Version pill in the sidebar footer",
+      "rail": "Rail · More",
+      "bands": "System · What's new",
+      "guide": "Everything · More"
+    },
+    "lib-sort": {
+      "desktop": "Library · sort menu",
+      "rail": "Library wall · Tools sheet",
+      "bands": "Library wall · Tools sheet",
+      "guide": "Library wall · Tools sheet"
+    },
+    "lib-filter": {
+      "desktop": "Library · filter chips and panel",
+      "rail": "Library wall · Tools sheet",
+      "bands": "Library wall · Tools sheet",
+      "guide": "Library wall · Tools sheet"
+    },
+    "lib-group": {
+      "desktop": "Library · group by",
+      "rail": "Library wall · Tools sheet",
+      "bands": "Library wall · Tools sheet",
+      "guide": "Library wall · Tools sheet"
+    },
+    "lib-view": {
+      "desktop": "Library · card size and list view",
+      "rail": "Library wall · Tools sheet (S·M·L)",
+      "bands": "Library wall · Tools sheet (S·M·L)",
+      "guide": "Library wall · Tools sheet (S·M·L)"
+    },
+    "lib-bulk": {
+      "desktop": "Library · select mode (bulk bar)",
+      "rail": "Library wall · Pick mode",
+      "bands": "Library wall · Pick mode",
+      "guide": "Library wall · Pick mode"
+    },
+    "lib-add-game": {
+      "desktop": "Library · Add a game",
+      "rail": "Library wall · Tools sheet",
+      "bands": "Library wall · Tools sheet",
+      "guide": "Library wall · Tools sheet"
+    },
+    "lib-scan": {
+      "desktop": "Library · Scan now",
+      "rail": "Library wall · Tools sheet and ☰",
+      "bands": "Library wall · Tools sheet and ☰",
+      "guide": "Library wall · Tools sheet and ☰"
+    },
+    "gp-play": {
+      "desktop": "Game page · Play button",
+      "rail": "Game page · Overview",
+      "bands": "Game page · Overview",
+      "guide": "Game page · Overview"
+    },
+    "gp-hours": {
+      "desktop": "Game page · Your time here",
+      "rail": "Game page · Your time",
+      "bands": "Game page · Your time",
+      "guide": "Game page · Your time"
+    },
+    "gp-status": {
+      "desktop": "Game page · status control",
+      "rail": "Game page · Overview",
+      "bands": "Game page · Overview",
+      "guide": "Game page · Overview"
+    },
+    "gp-rating": {
+      "desktop": "Game page · your rating",
+      "rail": "Game page · Overview",
+      "bands": "Game page · Overview",
+      "guide": "Game page · Overview"
+    },
+    "gp-fav": {
+      "desktop": "Game page and every card · heart",
+      "rail": "LT on any game (heart)",
+      "bands": "LT on any game (heart)",
+      "guide": "LT on any game (heart)"
+    },
+    "gp-collections": {
+      "desktop": "Game page · Add to collections",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-tags": {
+      "desktop": "Game page · tags",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-notes": {
+      "desktop": "Game page · My notes and Journal",
+      "rail": "Game page · Overview (notes card)",
+      "bands": "Game page · Overview and Manage",
+      "guide": "Game page · Overview (notes card)"
+    },
+    "gp-story": {
+      "desktop": "Game page · Your story",
+      "rail": "Game page · Your time",
+      "bands": "Game page · Your time",
+      "guide": "Game page · Your time"
+    },
+    "gp-achievements": {
+      "desktop": "Game page · Achievements",
+      "rail": "Game page · Achievements",
+      "bands": "Game page · Achievements",
+      "guide": "Game page · Achievements"
+    },
+    "gp-hltb": {
+      "desktop": "Game page · How long to beat",
+      "rail": "Game page · Your time",
+      "bands": "Game page · Your time",
+      "guide": "Game page · Your time"
+    },
+    "gp-dlc": {
+      "desktop": "Game page · DLC and expansions",
+      "rail": "Game page · Extras",
+      "bands": "Game page · Extras",
+      "guide": "Game page · Extras"
+    },
+    "gp-extras": {
+      "desktop": "Game page · Fixes and extras (PCGamingWiki, mods, store extras)",
+      "rail": "Game page · Extras",
+      "bands": "Game page · Extras",
+      "guide": "Game page · Extras"
+    },
+    "gp-saves": {
+      "desktop": "Game page · Your saves and Save backups",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-launch": {
+      "desktop": "Game page · Launch options",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-edit": {
+      "desktop": "Game page · Edit info, Fix match, Choose art",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-repair": {
+      "desktop": "Game page · repair files (when offered)",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-refund": {
+      "desktop": "Game page · refund line",
+      "rail": "Game page · Overview (refund line)",
+      "bands": "Game page · Overview (refund line)",
+      "guide": "Game page · Overview (refund line)"
+    },
+    "gp-key": {
+      "desktop": "Game page · Activation key",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-players": {
+      "desktop": "Game page · players chip",
+      "rail": "Game page · Overview (players chip)",
+      "bands": "Game page · Overview (players chip)",
+      "guide": "Game page · Overview (players chip)"
+    },
+    "gp-media": {
+      "desktop": "Game page · trailer and captures",
+      "rail": "Game page · Overview (trailer)",
+      "bands": "Game page · Overview (trailer)",
+      "guide": "Game page · Overview (trailer)"
+    },
+    "gp-similar": {
+      "desktop": "Game page · More like this",
+      "rail": "Game page · Overview",
+      "bands": "Game page · Overview",
+      "guide": "Game page · Overview"
+    },
+    "gp-shortcut": {
+      "desktop": "Game page · Launch options (desktop shortcut)",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-wallpaper": {
+      "desktop": "Game page · Set as wallpaper",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-folder": {
+      "desktop": "Game page · Open folder",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "gp-hide": {
+      "desktop": "Game page · Hide, uninstall, delete",
+      "rail": "Game page · Manage",
+      "bands": "Game page · Manage",
+      "guide": "Game page · Manage"
+    },
+    "st-shelves": {
+      "desktop": "Sidebar · Store (its shelves)",
+      "rail": "Rail · Main",
+      "bands": "Store · Store",
+      "guide": "Header ring · Store"
+    },
+    "st-alerts": {
+      "desktop": "Wishlist · Price alerts",
+      "rail": "Rail · Pages · Wishlist (Price alerts tab)",
+      "bands": "Store · Wishlist (Price alerts tab)",
+      "guide": "Everything · Pages · Wishlist (Price alerts tab)"
+    },
+    "st-wl-game": {
+      "desktop": "Wishlist · a game's own page",
+      "rail": "Wishlist · a game (A)",
+      "bands": "Wishlist · a game (A)",
+      "guide": "Wishlist · a game (A)"
+    },
+    "st-region": {
+      "desktop": "Store and Wishlist · region",
+      "rail": "Store and Wishlist · region pill",
+      "bands": "Store and Wishlist · region pill",
+      "guide": "Store and Wishlist · region pill"
+    },
+    "set-look": {
+      "desktop": "Settings · Appearance",
+      "rail": "Rail · Settings › Look",
+      "bands": "System · Settings › Look",
+      "guide": "Everything · Settings › Look"
+    },
+    "set-home": {
+      "desktop": "Settings · Home",
+      "rail": "Rail · Settings › Home",
+      "bands": "System · Settings › Home",
+      "guide": "Everything · Settings › Home"
+    },
+    "set-folders": {
+      "desktop": "Settings · Folders",
+      "rail": "Rail · Settings › Game folders",
+      "bands": "System · Settings › Game folders",
+      "guide": "Everything · Settings › Game folders"
+    },
+    "set-accounts": {
+      "desktop": "Settings · Connections",
+      "rail": "Rail · Settings › Store accounts",
+      "bands": "System · Settings › Store accounts",
+      "guide": "Everything · Settings › Store accounts"
+    },
+    "set-hours": {
+      "desktop": "Settings · Library (Hours)",
+      "rail": "Rail · Settings › Hours",
+      "bands": "System · Settings › Hours",
+      "guide": "Everything · Settings › Hours"
+    },
+    "set-saves": {
+      "desktop": "Settings · Data (Save snapshots)",
+      "rail": "Rail · Settings › Save snapshots",
+      "bands": "System · Settings › Save snapshots",
+      "guide": "Everything · Settings › Save snapshots"
+    },
+    "set-notify": {
+      "desktop": "Settings · Appearance (Notifications)",
+      "rail": "Rail · Settings › Notifications",
+      "bands": "System · Settings › Notifications",
+      "guide": "Everything · Settings › Notifications"
+    },
+    "set-gaming": {
+      "desktop": "Settings · Automation (While gaming)",
+      "rail": "Rail · Settings › While gaming",
+      "bands": "System · Settings › While gaming",
+      "guide": "Everything · Settings › While gaming"
+    },
+    "set-hotkeys": {
+      "desktop": "Settings · Automation (Hotkeys)",
+      "rail": "Rail · Settings › Hotkeys",
+      "bands": "System · Settings › Hotkeys",
+      "guide": "Everything · Settings › Hotkeys"
+    },
+    "set-couch": {
+      "desktop": "Settings · Automation (Couch mode)",
+      "rail": "Rail · Settings › Couch mode",
+      "bands": "System · Settings › Couch mode",
+      "guide": "Everything · Settings › Couch mode"
+    },
+    "set-screen-sound": {
+      "desktop": "Settings · Automation (Screen & speakers)",
+      "rail": "Rail · Settings › Screen & speakers",
+      "bands": "System · Settings › Screen & speakers",
+      "guide": "Everything · Settings › Screen & speakers"
+    },
+    "set-backup": {
+      "desktop": "Settings · Data (Backup)",
+      "rail": "Rail · Settings › Backup",
+      "bands": "System · Settings › Backup",
+      "guide": "Everything · Settings › Backup"
+    },
+    "set-updates": {
+      "desktop": "Settings · Automation (Updates and about)",
+      "rail": "Rail · Settings › Updates & about",
+      "bands": "System · Settings › Updates & about",
+      "guide": "Everything · Settings › Updates & about"
+    },
+    "set-cleanup": {
+      "desktop": "Settings · Library (Your lists)",
+      "rail": "Rail · Settings › Your lists",
+      "bands": "System · Settings › Your lists",
+      "guide": "Everything · Settings › Your lists"
+    },
+    "sys-progress": {
+      "desktop": "Desktop taskbar (running tasks)",
+      "rail": "Top bar, beside the clock",
+      "bands": "Top bar, beside the clock",
+      "guide": "Top bar, beside the clock"
+    },
+    "sys-toasts": {
+      "desktop": "Toasts, bottom-right of the window",
+      "rail": "Toasts, top-right (couch)",
+      "bands": "Toasts, top-right (couch)",
+      "guide": "Toasts, top-right (couch)"
+    },
+    "sys-now-playing": {
+      "desktop": "Now-playing dock, bottom of the window",
+      "rail": "Top bar chip · now-playing page",
+      "bands": "Top bar chip · now-playing page",
+      "guide": "Top bar chip · now-playing page"
+    },
+    "sys-battery": {
+      "desktop": "Couch only (no desktop battery chip)",
+      "rail": "Top bar, beside the clock",
+      "bands": "Top bar, beside the clock",
+      "guide": "Top bar, beside the clock"
+    },
+    "sys-power": {
+      "desktop": "Couch only (no desktop power menu)",
+      "rail": "☰ menu · Quick access",
+      "bands": "☰ menu · Quick access",
+      "guide": "☰ menu · Quick access"
+    },
+    "sys-exit": {
+      "desktop": "Window close",
+      "rail": "B on Home · ☰ Quick access",
+      "bands": "B on Home · ☰ Quick access",
+      "guide": "B on Home · ☰ Quick access"
+    }
+  }
+}

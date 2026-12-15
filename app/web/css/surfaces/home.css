@@ -80,6 +80,17 @@
   text-shadow: 0 1px 8px #000a;
 }
 .home-hero-actions { display: flex; gap: 12px; }
+/* "Out of Early Access": the one line that says why this game leads
+   the banner the week it reached 1.0. On art over the scrim, so like the h1
+   it is theme-independent white on a dark glass pill. */
+.home-hero-eyebrow {
+  /* a BLOCK flex box (its own line): inline-flex sat beside the logo, which is
+     an inline <img> */
+  display: flex; width: max-content; max-width: 100%; align-items: center; gap: 7px;
+  margin-bottom: 14px; padding: 5px 12px 5px 10px; border-radius: 999px;
+  background: #000000a6; border: 1px solid #ffffff2e; color: #fff;
+  font: 600 12px var(--font-ui); letter-spacing: .06em; text-transform: uppercase;
+}
 
 /* hero carousel controls */
 .home-hero-wrap { position: relative; }
@@ -220,7 +231,7 @@
 .strip-nav.prev { left: 2px; }
 .strip-nav.next { right: 2px; }
 /* A shelf that reserves --shelf-bleed makes its wrapper taller than the covers
-   inside it, and the arrows are centred on the WRAPPER — so round 8 quietly
+   inside it, and the arrows are centred on the WRAPPER — so an earlier version quietly
    dropped them 11px below the middle of the artwork they page through. The
    offset is the same 11px whatever the row height (measured on all four:
    210 / 180 / 178 / 176), because the reserve is what's inflating the box, not
@@ -302,14 +313,14 @@
   inset: 0;
   background: linear-gradient(0deg, #000c 4%, #0006 32%, transparent 64%);
 }
-/* SQUASHED, and it was the same bug couch mode already had (round 17).
-   Measured on real files: IRONGLASS's logo is 1909×227 — ratio 8.41 — and
+/* SQUASHED, and it was the same bug couch mode already had.
+   Measured on a real logo file: Hades II's logo is 1909×227 — ratio 8.41 — and
    the Home row rendered it 222×64, ratio 3.47. Not cropped: distorted, to 41%
    of its own proportions. `max-width`/`max-height` alone cannot do that; a
    width AND a height were both being resolved, with `object-fit: fill`
    flattening the art between them.
-   `.fs-card img.fs-wide-logo` carries this exact fix and has since round C8
-   ("Lantern Drift" showing "ANTERN DRI"). The desktop twin never got it — a fix applied
+   `.fs-card img.fs-wide-logo` carries this exact fix and has since the start
+   (a wide logo drawn squashed into a square box). The desktop twin never got it — a fix applied
    to one of two surfaces that share a component is a fix that will be
    rediscovered. Same shape here: name the `img`, force `auto` sizes, and
    contain. */
@@ -339,13 +350,13 @@
   color: #fff;             /* always on art over .wide-shade — theme-independent */
   text-shadow: 0 2px 10px #000d;
   /* no-logo wide cards show this title; clamp so a long one can't grow upward
-     past the card art (plenty of games have no logo). */
+     past the card art (many games have no logo). */
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-/* P4: collection card count (Home "Collections" shelf) */
+/* Collection card count (Home "Collections" shelf) */
 .coll-card-count { position: absolute; right: 14px; bottom: 16px; z-index: 3;
   font-size: 0.78rem; font-weight: 600; color: #cdd2dc; text-shadow: 0 1px 6px #000; }
 /* the count needs its own lane — the default right:56px let a long
@@ -456,7 +467,7 @@
 .deal-price s { color: var(--text-faint); }
 .deal-price b { color: #8bd46a; font-weight: 700; }
 
-/* ---------- "Where you left off" (w3-resume) ----------------------------
+/* ---------- "Where you left off" ---------------------
    ONE game, above every shelf, and only when orbit has something true to say
    — resume-derive.js decides, never this file. Absent most of the time by
    design: it answers "where was I", which is not a question you have after
@@ -485,7 +496,7 @@
 .resume-band .rb-title { font-family: var(--font-display); font-size: 1.5rem;
   line-height: 1.15; color: #fff; }
 .resume-band .rb-meta { font-size: .86rem; color: #c9ccd4; }
-/* The user's own words about their own game — the one line here no cover can carry. */
+/* The one line here no cover can carry. */
 .resume-band .rb-note { font-size: .88rem; color: #e6e2f4; font-style: italic;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   max-width: 100%; }

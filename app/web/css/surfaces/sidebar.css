@@ -3,8 +3,8 @@
 /* Wall-only (idea-wall-only): the rail leaves entirely so the covers get the
    whole window. Collapsing the TOKEN, not just hiding the rail, is the point —
    `--sidebar-w` is also the left offset of the fixed game hero, the
-   now-playing dock, the task strip and the Backlog's backdrop, so one
-   declaration closes every gap in the same frame.
+   now-playing dock, the task strip and the Backlog's backdrop, so one declaration closes every gap in the
+   same frame.
 
    `!important` on exactly this one declaration and nowhere else:
    js/sidebar-resize.js writes the dragged width as an INLINE custom property
@@ -61,9 +61,8 @@ html[data-wall-only="on"] #sidebar { display: none; }
 #brand {
   display: flex;
   align-items: center;
-  /* Round 16 centred the pair in the rail; the verdict was that the logo looked
-     good but the text a bit off, and it should move a bit left. So it sits
-     left again — but on the SAME 12px indent the nav rows below use, which is
+  /* The pair was once centred in the rail, which left the text looking off to
+     the side. So it sits left again — but on the SAME 12px indent the nav rows below use, which is
      what was wrong the first time round (it hung at 6px, out to the left of
      everything under it). Aligned, not centred, not hanging. */
   justify-content: flex-start;
@@ -73,46 +72,22 @@ html[data-wall-only="on"] #sidebar { display: none; }
   color: inherit;
 }
 .brand-mark {
-  /* 30px next to a 21px wordmark read as a smudge — hard to see, with the
-     name big on the right of it (round 9). Round 15 took it to 120%, and the
-     live verdict was: 30% bigger still, the text as well, a bit re-centred,
-     and ideally depending on the window size itself. So round 16 is another
-     1.3x on BOTH parts, and the pair now scales with the rail instead of being
-     a fixed number — the sidebar is draggable (round 14), so a logo pinned to 60px looks right at 230px and
+  /* 30px next to a 21px wordmark read as a smudge, hard to pick out while the name is big on the right of it.
+     Later steps each took it up a little, judged live on the real window, and the pair now
+     scales with the rail instead of being a fixed number — the user drags the
+     sidebar, so a logo pinned to 60px looks right at 230px and
      cramped at 180. `--sidebar-w` is the one number everything here reads. */
-  width: clamp(44px, calc(var(--sidebar-w) * .26), 74px);
-  height: clamp(44px, calc(var(--sidebar-w) * .26), 74px);
+  --om-size: clamp(44px, calc(var(--sidebar-w) * .26), 74px);
   flex-shrink: 0;
-  position: relative;
   filter: drop-shadow(0 3px 11px var(--accent-glow));
   transition: transform var(--dur-2, .2s) var(--ease-out, ease);
 }
 #brand:hover .brand-mark { transform: translateY(-1px) scale(1.04); }
-/* The mark's drawing (index.html). Every length is a fraction of the old SVG's
-   80-unit viewBox, so it scales with the mark like the SVG did. Each orbit box
-   is its ellipse's bounding box (rings: rx 32 ry 11, rx 19 ry 7, centred on
-   40,40); a planet rides at the box centre, moved ±rx and ±ry by the two
-   nested transforms in motion.css. The whole set turns 18° — the SVG group's
-   `rotate(18 40 40)`. */
-.brand-mark > .ol-rings { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ol-orbit { position: absolute; inset: 0; transform: rotate(18deg); }
-.ol-x { position: absolute; }
-.ol-x-out { left: 10%; top: 36.25%; width: 80%; height: 27.5%; }
-.ol-x-in { left: 26.25%; top: 41.25%; width: 47.5%; height: 17.5%; }
-.ol-y { position: absolute; inset: 0; }
-.ol-dot {
-  position: absolute; left: 50%; top: 50%;
-  border-radius: 50%; transform: translate(-50%, -50%);
-}
-.ol-x-out .ol-dot { width: 17.1875%; height: 50%; }        /* r 5.5 */
-.ol-x-in .ol-dot { width: 22.6316%; height: 61.4286%; }    /* r 4.3 */
-.ol-core-dot {                                              /* r 5 at 40,40 */
-  position: absolute; left: 43.75%; top: 43.75%;
-  width: 12.5%; height: 12.5%; border-radius: 50%;
-}
+/* The drawing itself is js/orbit-mark.js (surfaces/orbit-mark.css); this rule
+   only sizes it, through `--om-size`. */
 #brand h1 {
   font-family: var(--font-display);
-  /* "the text a bit different": a display face at 2rem was carrying the whole
+  /* A display face at 2rem was carrying the whole
      lockup on weight alone. Slightly smaller than the mark now, tighter, and
      with the optical letter-spacing a big wordmark wants — the planet leads
      and the word sits with it rather than shouting over it. */
@@ -160,8 +135,8 @@ html[data-wall-only="on"] #sidebar { display: none; }
 }
 .nav-folder.open .nav-folder-chevron { transform: rotate(90deg); }
 .nav-folder:not(.open) .nav-folder-items { display: none; }
-/* child rows sit in a soft inset panel — the old bare guide line read as
-   ugly in a feedback round, so the group itself carries the
+/* child rows sit in a soft inset panel — the old bare guide line looked
+   untidy, so the group itself carries the
    grouping now (quiet rounded inset, no stray vertical rule) */
 .nav-folder-items {
   margin: 2px 6px 4px 10px; padding: 3px 4px;
@@ -169,7 +144,7 @@ html[data-wall-only="on"] #sidebar { display: none; }
 }
 /* always-present frame row showing 0 — dimmed but in place */
 .nav-empty { opacity: .45; }
-/* ＋ on group captions (round 3): create a folder/collection in place */
+/* ＋ on group captions: create a folder/collection in place */
 .nav-folder-add { flex: none; width: 20px; height: 20px; border-radius: 6px;
   padding: 0; background: var(--surface-2); border: 1px solid var(--line);
   color: var(--text-faint); font: inherit; font-size: 13px; line-height: 18px;
@@ -180,7 +155,7 @@ html[data-wall-only="on"] #sidebar { display: none; }
 .nav-folder-head:hover .nav-folder-add,
 .nav-folder-add:focus-visible { opacity: 1; }
 .nav-folder-add:hover { color: var(--text); border-color: var(--accent); }
-/* ✎ on My-folders rows (round 3): pick the artwork that fronts the folder */
+/* ✎ on My-folders rows: pick the artwork that fronts the folder */
 .nav-edit { flex: none; margin-left: 4px; color: var(--text-faint);
   font-size: 12px; opacity: 0; transition: opacity .12s; }
 .nav-item:hover .nav-edit { opacity: 1; }
@@ -195,16 +170,16 @@ html[data-wall-only="on"] #sidebar { display: none; }
    html[data-reduce-motion] switch in motion.css — never a bare
    prefers-reduced-motion media query.) */
 
-/* P11: vertical scroll only — a long collection name no longer triggers a stray
+/* Vertical scroll only — a long collection name no longer triggers a stray
    horizontal scrollbar at the bottom of the sidebar on hover. */
-/* The rail scrolls, but never with a visible bar (round 9). Opening
+/* The rail scrolls, but never with a visible bar. Opening
    Launchers AND Collections together takes the content past the window
    (measured 1149px in a 506px rail), and the 10px bar that appeared didn't
    just look wrong — it took 10px off the row width, so five labels that fit a
    moment earlier suddenly clipped ("BATTLE.NE", "CYBERPUN"). Hiding it keeps
    the rail one width in every state. Wheel scrolling is unaffected. */
 #nav { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
-  /* S1 — "there is more below", said without a bar. Hiding the bar (above) made
+  /* Show that there is more below, without a bar. Hiding the bar (above) made
      the rest of the rail invisible: at a 600px-tall window five of thirteen rows
      show and nothing says the other eight exist. So the last 32px of the rail
      FADE into the panel while there is more to scroll to — the same mask idiom
@@ -223,13 +198,13 @@ html[data-wall-only="on"] #sidebar { display: none; }
 @keyframes nav-fade-by-scroll { from { --nav-fade: 32px; } to { --nav-fade: 0px; } }
 #nav::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .nav-item { min-width: 0; }
-/* R1: scope to ITEM labels — `flex:1` on a bare `.nav-label` stretched it to
+/* Scope to ITEM labels — `flex:1` on a bare `.nav-label` stretched it to
    ~400px (shoving the nav down); only the row labels should flex-fill.
    `anywhere` because the clamp allows two lines but a single long word
-   ("Battle.net", "Singleplayer") has nowhere to break, so it was cut instead
+   ("Battle.net", "Roguelikes") has nowhere to break, so it was cut instead
    of wrapping into the room already reserved for it. */
-/* Wrap at SPACES, never inside a word (round 13). `overflow-wrap: anywhere`
-   split a one-word collection "Singleplayer" into "SINGLEPLAYE / R" —
+/* Wrap at SPACES, never inside a word. `overflow-wrap: anywhere`
+   split a one-word collection name "Roguelikes" into "ROGUELIKE / S" —
    mid-word, on a permanently visible rail, growing that row 12px taller than
    every other row in the sidebar. With `normal` a multi-word name still uses
    its two lines and a single long word ellipsises instead. */
@@ -248,8 +223,7 @@ html[data-wall-only="on"] #sidebar { display: none; }
   /* A row is a <button>, and a button CENTRES its text. The label is flex:1,
      so it fills whatever the count chip leaves and then centres inside that —
      which put "Home" and "Store" (no count) 38px right of "All games" and no
-     two rows on the same line. Round 8 measured six different left edges in a
-     rail of six visible rows. */
+     two rows on the same line. A rail of six visible rows once had six different left edges. */
   text-align: left;
   gap: 9px;
   width: 100%;
@@ -267,8 +241,8 @@ html[data-wall-only="on"] #sidebar { display: none; }
 .nav-item .nav-count {
   margin-left: auto;
   font-size: .72rem;
-  /* 6px, not 8px (S2). A collection "Singleplayer" was 3px too long for its
-     label box at the default 230px rail and read "SINGLEPLAY…"; the chip is the
+  /* 6px, not 8px. The collection "Roguelikes" was 3px too long for its
+     label box at the default 230px rail and read "ROGUELIKE…"; the chip is the
      only thing in the row that can give 3px without moving anything signed off —
      the 12px indent the logo is aligned to, the icon and the label stay put, and
      every chip keeps its right edge on the rail's 12px margin. */

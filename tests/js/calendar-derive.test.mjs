@@ -1,7 +1,7 @@
-// Calendar date math (wave 4).
+// Calendar date math.
 import assert from "node:assert/strict";
 import { monthCells, shiftMonth, monthLabel, bucketByDate, upcomingWindow,
-         nextMonthWithEvents, monthName }
+         nextMonthWithEvents, monthName, eventsOf }
   from "../../app/web/js/calendar-derive.js";
 
 // July 2026 starts on a Wednesday -> 2 leading nulls (Mon, Tue), 31 days
@@ -69,6 +69,25 @@ assert.equal(monthName("2027-01", "2026-12"), "January 2027");
 {
   // the search is bounded — it must not walk to the end of time
   assert.equal(nextMonthWithEvents("2026-09", {}, 1, 24), null);
+}
+
+
+// The release events (wishlist dates not yet owned, plus studios' upcoming
+// games): one derivation for the desktop Calendar and couch's.
+{
+  const items = [
+    { id: 4, title: "Owned", release_date: "2026-08-01", owned: 1, cover_path: null },
+    { id: 5, title: "Soon", release_date: "2026-08-09", owned: 0, cover_path: "c.png" },
+    { id: 6, title: "Undated", release_date: null, owned: 0 },
+  ];
+  const up = { upcoming: [{ date: "2026-08-20", name: "Studio game", company: "Acme", cover_url: "https://x/y.jpg" }] };
+  const ev = eventsOf(items, up);
+  assert.deepEqual(ev.map((e) => e.title), ["Soon", "Studio game"]);
+  assert.equal(ev[0].kind, "wishlist");
+  assert.equal(ev[0].href, "#/wl-game/5");
+  assert.equal(ev[1].kind, "studio");
+  assert.equal(ev[1].url.startsWith("https://store.steampowered.com/search/?term="), true);
+  assert.deepEqual(eventsOf([], {}), []);
 }
 
 console.log("calendar-derive.test.mjs ok");

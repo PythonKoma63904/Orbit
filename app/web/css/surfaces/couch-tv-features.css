@@ -1,10 +1,9 @@
-/* ===== Round 19: the four TV features ===================================
+/* ===== The four TV features ===================================
    A the Achievements screen · B favourite with the pad · C wishlist/store ·
    D the resume landing. Every new surface reuses `.fs-card` (so the focus
    ring, the lift budget and the whole-card fit are the ones already tuned)
    and `.fs-shelf`/`.fs-row` (so the both-ends edge fade comes with them).
-   Every track below is an explicit pixel value (CSS section of
-   docs/web-ui.md). */
+   Every track below is an explicit pixel value. */
 
 /* --- B: the heart the pad toggles. Top-RIGHT is the only free lane on a
    couch card: top-left is "Not installed", bottom-right the controller badge,
@@ -24,9 +23,9 @@
    for the card focused when the screen OPENS; the pad then scrolls this box
    with `scrollIntoView({block:'nearest'})`, and moving focus up parks a card
    flush against this edge, where the reserve is behind you. Measured on a
-   real library at 1920×1080 without it: 21.6px of a focused card clipped —
+   full library at 1920×1080 without it: 21.6px of a focused card clipped —
    the entire `scale(1.09) translateY(-4.36px)` — on every upward move. `.fs-wall`
-   has had this since round 19; this box was written without it. */
+   has had this from the start; this box was written without it. */
 .fs-ach-scroll { flex: 1; overflow-y: auto; padding: 20px 0 40px; scrollbar-width: none;
   scroll-padding: var(--fs-card-lift) 0 calc(var(--fs-card-lift) + 24px); }
 .fs-ach-scroll::-webkit-scrollbar { display: none; }
@@ -34,8 +33,8 @@
    no negative margin: in couch mode the top-left card is focused the moment
    the screen opens, so its lift is the RESTING state of this page, not a
    passing hover. Measured at 1920×1080: 26px resting and 4.4px focused before
-   this, 40px and 18.4px after. Round 16 fixed the desktop twin at 16/7 and the
-   heading was still reported clipped. */
+   this, 40px and 18.4px after. An earlier fix on the desktop twin at 16/7 still
+   left the heading. */
 .fs-ach-sec h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px;
   margin: 0 0 14px; padding: 0 56px; font-size: 13px; font-weight: 600;
   text-transform: uppercase; letter-spacing: .05em; color: #aeb4c0; }
@@ -43,7 +42,7 @@
   font-weight: 500; }
 /* The wall: the same card the rest of couch mode uses, in a fixed track with
    the slack in the gaps (never a stretching column over a fixed row — that is
-   the WebView2 grid rule seen from the other side). The track IS the card: both read
+   the same rule seen from the other side). The track IS the card: both read
    `--fs-cw`/`--fs-ch`, which fullscreen.js writes from the card-size setting
    (Small 208×312 · Medium 256×384 · Large 310×465). They were a literal
    256px/384px here when that setting shipped (v3.46.0), so at Large the 310×465
@@ -121,6 +120,10 @@
 /* Home reserves half a screen below the last shelf so every row can anchor
    under its hero; this screen has no hero, so it doesn't. */
 .fs-store-shelves { padding: 20px 0 40px; }
+/* The shelf pages (Discover, Backlog, Calendar, Storage, Wallpaper) say
+   what the shelves hold in one plain line above them. */
+.fs-shelfpage-head { margin: 18px 0 0; padding: 0 56px; font-size: 16px; color: #c6c9d1; }   /* the shelf h3's own inset */
+.fs-shelfpage .fs-store-shelves { padding-top: 10px; }
 .fs-wl-shade { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(transparent 38%, #000000e6 92%); }
 /* Four things on one cover. The two badges take the two free corners; the
@@ -165,7 +168,7 @@
 .wtp-toggles { display: flex; gap: 18px; flex-wrap: wrap; }
 .wtp-toggle { display: flex; align-items: center; gap: 7px; font-size: .82rem; color: var(--text-dim); cursor: pointer; }
 .wtp-pick { min-height: 300px; }
-/* Round 9 (r9d-pick): the answer is ONE game shown big, in its own artwork.
+/* The answer is ONE game shown big, in its own artwork.
    A list was the wrong shape — it hands you another decision. Every track is
    an explicit pixel value; the cover column disappears rather
    than flexing. */

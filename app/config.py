@@ -46,7 +46,7 @@ DEFAULT_SETTINGS = {
     # restore keeps it (backup.THIS_PC_KEYS). Read by GET /api/handheld.
     "handheld": "auto",
     "followed_studios": None,
-    # `couch` (r35) opens couch mode from anywhere — the key a handheld's back
+    # `couch` opens couch mode from anywhere — the key a handheld's back
     # button is mapped to in its maker's app.
     "hotkeys": {"enabled": True, "journal": "ctrl+alt+j",
                 "summon": "ctrl+alt+o", "couch": "ctrl+alt+c"},
@@ -66,7 +66,15 @@ DEFAULT_SETTINGS = {
     "junk_reviewed": [],
     "auto_scan": {"on_start": True, "interval_hours": 6,
                   "include_account_sync": True},
-    "tray": {"minimize_on_launch": True},
+    # `release_while_playing`: while a game runs and the window is
+    # in the tray, really close the hidden window (about 1 GB back) and make it
+    # again when the game ends or the user clicks the tray (app/window_host.py)
+    "tray": {"minimize_on_launch": True, "release_while_playing": False},
+    # close the store launcher orbit had to START for a game, a minute after
+    # the game ends (app/launcher_close.py) — never one the user had open themselves.
+    # Steam is off: it is the one the user keeps open on purpose.
+    "close_launchers": {"epic": True, "ubisoft": True, "battlenet": True,
+                        "steam": False},
     "discord": {"enabled": False, "app_id": ""},
     "save_backup": {"keep": 5, "dest": ""},
     # the desktop wallpaper, by itself (app/wallpaper_auto.py): `rotate` a new
@@ -78,19 +86,32 @@ DEFAULT_SETTINGS = {
     # here: it is this PC's, and a backup must not carry it.
     "wallpaper": {"rotate": False, "every_mins": 30, "source": "most_played",
                   "collection_id": 0, "follow_play": False},
+    # Couch mode picks its screen and its sound (app/couch_devices.py):
+    # `screen` is a monitor device path, `sound` an audio endpoint id ("" =
+    # leave it where it is), each with its name for when it is unplugged.
+    # `put_back` returns both when couch mode closes. The ids are THIS PC's
+    # (backup.THIS_PC_KEYS): a TV's id means nothing on another machine.
+    "couch_devices": {"screen": "", "screen_name": "", "sound": "",
+                      "sound_name": "", "put_back": True},
     "onboarded": False,
     # orbit updates itself from its GitHub releases (app/updater.py). Off by
     # default: orbit never asks GitHub by itself until the user turns it on; Settings → Automation and the
     # welcome wizard's last step are where it is switched on.
     "auto_update": False,
+    # (app/launch_quiet.py): start Steam -silent before a Steam game's link
+    # when Steam is not running, so its window does not come forward. A taste,
+    # so it travels in a backup. Off = the link alone, as before.
+    "launch_quietly": True,
     # Every key here must be READ by something and every `display.*` the UI
     # reads must be declared here — both halves guarded by
-    # tests/test_settings_schema.py. `cover_achievements` lived here for rounds
-    # after the cover count was deleted in round 16, read by nothing, while the
-    # docs still called it a live switch; four others (reduce_motion,
+    # tests/test_settings_schema.py. `cover_achievements` lived here after the
+    # cover count was deleted, read by nothing, while the docs still called it
+    # a live switch; four others (reduce_motion,
     # home_order, sidebar_w, wishlist_sort) shipped the other way round,
     # because PUT /api/settings only validates TOP-LEVEL keys.
-    "display": {"poster_size": "m", "library_view": "grid",
+    # which style the Shelf draws in — glide | orbit | spines.
+    # Glide is the default; any other value reads as Glide (shelf-derive.js).
+    "display": {"poster_size": "m", "library_view": "grid", "shelf_style": "glide",
                 "show_titles": False, "hero_trailer": True,
                 "launch_splash": True,
                 "merge_duplicates": True,
@@ -99,7 +120,14 @@ DEFAULT_SETTINGS = {
                 # above stays the one live value everything else reads
                 "accents": {},
                 "start_page": "home", "default_sort": "title",
+                # the wall under headings: none | year | store |
+                # installed. "none" is the wall as it always was. Read by
+                # views/library.js (wall-groups-derive.js)
+                "library_group": "none",
                 "reduce_motion": "off",
+                # "orbit logo: Moving / Still": "still" parks the
+                # orbit logo, never a loading mark. Read by display-apply.js.
+                "logo_motion": "moving",
                 # one switch for "nothing permanent on the artwork" — the
                 # launcher badge, the time-to-beat chip, the controller badge
                 # and the tag ring all obey it at once, instead of one switch
@@ -110,8 +138,15 @@ DEFAULT_SETTINGS = {
                 # ~5 fewer compositor layers per cover on All games. Read by
                 # display-apply.js.
                 "glass_badges": True,
+                # moving covers: a cover the user points at, or picks in
+                # couch mode, plays SteamGridDB's animated version. OFF until the user
+                # turns it on, because it costs performance and file size.
+                # Fetched lazily, 4 MB max each, a 200 MB cache
+                # (app/moving_covers.py). Read by display-apply.js and the
+                # /api/games/<id>/moving-cover route.
+                "moving_covers": False,
                 # the caption under a cover draws the game's own logo art
-                # instead of its name (idea-logo-titles). Only means anything
+                # instead of its name. Only means anything
                 # while `show_titles` is on — it replaces the text, it does not
                 # add a second line — and a game with no logo_path keeps the
                 # text. Read by views/library.js.
@@ -128,10 +163,10 @@ DEFAULT_SETTINGS = {
                 # `look` is the 7th and the only one the DESKTOP also has an
                 # opinion about: "" = whatever the desktop is wearing, or the
                 # id of one of the five Looks so the TV can stay black while
-                # the desktop is Daylight (idea-couch-own-look). Only the
+                # the desktop is Daylight. Only the
                 # COLOURS of a Look cross over — cover size and titles are the
                 # desktop's business; couch draws its own cards.
-                # `cardSize` is the 8th (s | m | l, idea-couch-card-size): how
+                # `cardSize` is the 8th (s | m | l): how
                 # big the covers are drawn on the TV. `m` is exactly what couch
                 # has always drawn, so shipping this resizes nobody's screen.
                 # Declared HERE as well as in couch-prefs.js because that is
@@ -140,7 +175,22 @@ DEFAULT_SETTINGS = {
                 "couch": {"autoEnter": "prompt", "openOn": "resume",
                           "hideNoController": False, "sounds": False,
                           "attractIdleMins": 4, "attractPool": "all",
-                          "look": "", "cardSize": "m"},
+                          "look": "", "cardSize": "m",
+                          # couch comes back to the front
+                          # when a game started from it ends, and a handheld
+                          # opens straight in couch (handheld.starts_in_couch)
+                          "returnAfterGame": True, "handheldStart": True,
+                          # which way around couch mode is
+                          # drawn — rail | bands | guide. A taste, so it
+                          # travels in a backup. Until a shell ships, couch
+                          # draws Guide (couch/shells/index.js READY).
+                          "layout": "rail",
+                          # the Shelf style on the couch wall
+                          # (glide | orbit | spines, Glide by default)
+                          "shelf_style": "glide",
+                          # the couch wall draws its covers
+                          # (cards, the default) or the Shelf (shelf)
+                          "wall_view": "cards"},
                 # the sidebar honours all of these; Settings used to offer
                 # three, and not the same three, so "hide the sections you
                 # don't use" hid three of seven and Favorites/Backlog were
@@ -149,14 +199,13 @@ DEFAULT_SETTINGS = {
                         "tags": True, "saved_views": True, "favorites": True,
                         "backlog": True, "store": True, "home": True,
                         # the other end of the Backlog: the games that left the
-                        # pile because they were finished (w3-whats-left)
+                        # pile because they were finished
                         "finished": True},
                 "hidden_providers": [],
                 "pinned_collections": [],
                 "notifications": "toast",
                 # WHERE the notices pop is `notifications` above; WHICH ones
-                # the shops may raise at all is this (w3-free-only, "a quieter
-                # Store"). "deals" (free + a cut of 50% or more) | "free" |
+                # the shops may raise at all is this (a quieter Store). "deals" (free + a cut of 50% or more) | "free" |
                 # "off". It gates only the offers-and-deals family — see
                 # app/notices.py store_alert_allowed(), which is the one place
                 # that decides, for the scan cycle and the drops feed alike.
@@ -175,10 +224,15 @@ DEFAULT_SETTINGS = {
                 "home_order": None,
                 "sidebar_w": 230,
                 # "wall-only": the rail leaves entirely and the covers get the
-                # whole window (idea-wall-only). The way back is never inside
+                # whole window. The way back is never inside
                 # the thing that is gone — Ctrl+B, or the tab on the left edge
                 # that only exists while this is on.
                 "wall_only": False,
+                # Where the places live (topbar-nav): "sidebar" = the rail,
+                # the default and the shipped look; "topbar" = one slim bar
+                # across the top, and the content gets the whole width. Any
+                # other value reads as "sidebar" (js/topbar.js navStyle()).
+                "nav_style": "sidebar",
                 "wishlist_sort": "added"},
 }
 
@@ -209,18 +263,18 @@ def settings_path(base: Path) -> Path:
 # Settings orbit once wrote and no longer reads. A settings.json from before
 # they were removed still carries them, and every whole-file save used to write
 # them straight back — a real file said `cover_achievements: true` months after
-# the switch was deleted (settings audit S14). Pruned on load, so the next save
+# the switch was deleted. Pruned on load, so the next save
 # leaves them behind. A path whose parent is a LIST names a value to drop from it.
 DEAD_KEYS = (
-    ("display", "cover_achievements"),        # the count on covers, round 16
-    ("display", "look"),                      # the Look's name — read by nothing (S15)
-    ("display", "home_rows", "patch_notes"),  # the Home row, round 2a
+    ("display", "cover_achievements"),        # the count on covers, removed later
+    ("display", "look"),                      # the Look's name — read by nothing
+    ("display", "home_rows", "patch_notes"),  # the Home row, an older layout
     ("display", "home_order", "patch_notes"),
 )
 
 # Numbers that only work inside a range. Outside it a value is refused by
 # PUT /api/settings and replaced by the default when read from a file:
-# `{"port": "abc"}` stopped orbit starting at all (S16).
+# `{"port": "abc"}` stopped orbit starting at all.
 _RANGES = {("port",): (1, 65535),
            ("auto_scan", "interval_hours"): (0, 168),
            ("save_backup", "keep"): (1, 50),

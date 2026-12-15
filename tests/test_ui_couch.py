@@ -2,7 +2,7 @@
 SEEDED library (the always-on net in test_ui_interaction.py runs on an empty
 one, so couch's game-dependent flows never execute there).
 
-Regression nets for the 2026-07-11 audit finds — each first FAILED against
+Regression nets for a set of couch bugs — each first FAILED against
 the pre-fix fullscreen.js (red-checked):
   * search → open a result → Esc left the couch in a phantom state (the stage
     still showed the search view while `mode` said home/wall; arrows died and
@@ -48,14 +48,14 @@ def _seed(data_dir):
     """A small library: every game has a trailer id; the newest-added one
     carries an apostrophe genre so it fronts the couch hero.
 
-    Round 19 additions, so the four TV features have something real to render:
+    Seeded for the TV features, so they have something real to render:
     Alpha Quest is a STEAM row (so its achievement list resolves an appid) and
     is the last-PLAYED game (so it is also the resume target the hero must land
     on); two of the three named games have a cached achievement list and the
     third has none — a game with no list must never reach the wall. Two wishlist
     rows, one of them on sale with a tier, feed the couch Store screen.
 
-    2026-08-18: fourteen filler games follow them, because three could not
+    Fourteen filler games follow them, because three could not
     exercise couch's own shape. A shelf caps at twelve before it grows a "Show
     all" card, and the genre picker only exists once the library has more genre
     terms than the nav can carry — with three games neither screen could be
@@ -116,13 +116,31 @@ def _seed(data_dir):
     conn.close()
 
 
+def pin_layout(data_dir, layout):
+    """Pin `display.couch.layout` in a suite's seed, the same way pin_guide does.
+    A suite that tests one shell pins it here; `open_couch` writes the same
+    real setting again for each test that picks a shell."""
+    from app import config
+    settings = config.load_settings(data_dir)
+    settings["display"]["couch"]["layout"] = layout
+    config.save_settings(data_dir, settings)
+
+
+def pin_guide(data_dir):
+    """The TV couch is Guide, so every couch
+    suite pins `display.couch.layout` to "guide" in its seed. The default is
+    Rail, and a suite that quietly drew Rail would be testing a different screen."""
+    pin_layout(data_dir, "guide")
+
+
 def _seed_couch_extras(data_dir):
-    """Round 26, couch's own: two games sharing a franchise, so couch Home grows
-    its Collections row (whose cards are not games — CO-06), and the
+    """Two games sharing a franchise, so couch Home grows
+    its Collections row (whose cards are not games), and the
     multiplayer column's REAL domain — lan|lan_online|online|none|unknown,
-    never empty, so "is it multiplayer?" can't be asked as truthiness (D-1).
+    never empty, so "is it multiplayer?" can't be asked as truthiness.
     Kept out of `_seed`, which three other suites borrow."""
     from app import db
+    pin_guide(data_dir)
     conn = db.connect(data_dir / "library.db")
     conn.execute(
         "UPDATE games SET franchises = ? WHERE title IN ('Alpha Quest', 'Quarry Quest')",
@@ -130,6 +148,16 @@ def _seed_couch_extras(data_dir):
     for title, mp in (("Beta Blade", "none"), ("Gamma Gate", "online"),
                       ("Halcyon Hold", "unknown")):
         conn.execute("UPDATE games SET multiplayer = ? WHERE title = ?", (mp, title))
+    # Player count: two one-screen games (a four-seat and a
+    # two-seat), an online-only eight, and a co-op game IGDB had no number for
+    # (same_screen is answered) — the "?" the user types once.
+    for title, online, local, same in (("Iron Isle", 4, 4, 1), ("Jade Jump", 2, 2, 1),
+                                       ("Kite Keep", 8, None, 0),
+                                       ("Lumen Line", None, None, 0)):
+        conn.execute(
+            "UPDATE games SET players_online = ?, players_local = ?, same_screen = ?,"
+            " coop = 1, multiplayer = 'online', igdb_id = 9000 + id WHERE title = ?",
+            (online, local, same, title))
     conn.commit()
     conn.close()
 
@@ -157,7 +185,7 @@ def app_url(tmp_path_factory):
 def browser(app_url):
     b = Browser(EDGE)
     # Couch mode is a TELEVISION UI — say so, rather than inheriting whatever
-    # the browser happens to be. This suite sized nothing for four rounds and
+    # the browser happens to be. This suite sized nothing for a long time and
     # headless Edge quietly stopped honouring `--window-size`, so a 10-foot
     # layout was being checked in a 500x450 window: the achievements wall put
     # its cards one per row and "press Right, nothing moves" was the truth.
@@ -270,7 +298,7 @@ def test_couch_search_result_overlay_back_returns_to_search(browser, app_url):
         " confirm: !!document.getElementById('fs-exit-confirm')})"))
     assert not state["confirm"], (
         "second Esc popped the exit-confirm — couch was left in a phantom "
-        "mode after closing a search result's overlay (the audit-5 bug)")
+        "mode after closing a search result's overlay")
     assert state["home"], "second Esc should land back on couch home"
 
 
@@ -298,8 +326,8 @@ def test_couch_detail_from_wall_mounts_trailer(browser, app_url):
 
 
 # --------------------------------------------------------------------------
-# Round 19 — the four TV features picked. Each of these first FAILED against
-# the pre-round-19 couch view (red-checked): there was no Achievements tab, no
+# The four TV features. Each of these first FAILED against
+# the couch view from before the feature (checked by running the old one): there was no Achievements tab, no
 # Store tab, no button that could heart a game, and couch always opened on the
 # first card of the last tab.
 # --------------------------------------------------------------------------
@@ -455,8 +483,7 @@ def test_couch_achievements_screen_uses_the_shared_derive_order(browser, app_url
     with no list is left off entirely (a screen of empty cards is this page's
     failure mode).
 
-    It opens from the Quick menu, NOT the tab row — the round-19 note: "Make it
-    be in the 3 dots menu doesnt need to be at the genres"."""
+    It opens from the Quick menu, NOT the tab row: achievements belong in the menu, not beside the genres."""
     browser.goto(f"{app_url}/?t={time.time()}#/fullscreen")
     _settle_couch(browser)
     tabs = browser.eval("[...document.querySelectorAll('#fs-tabs button')]"
@@ -488,7 +515,7 @@ def test_couch_achievements_screen_uses_the_shared_derive_order(browser, app_url
         "into the games wall")
     assert state["focus"] == 1, "the wall must open with exactly one card focused"
 
-    # Round 16's rule on a new surface: a WALL reserves its lift too. On a TV
+    # The rule for a new surface: a WALL reserves its lift too. On a TV
     # the top-left card is focused the moment the screen opens, so its lift is
     # this page's RESTING state — measured at 4.4px under the heading before
     # the reserve was paid in full.
@@ -500,7 +527,7 @@ def test_couch_achievements_screen_uses_the_shared_derive_order(browser, app_url
     })()""")
     assert gap >= 12, (
         f"a focused card in the top row sits {gap}px under its own heading — "
-        "the wall is not reserving the focus lift (round 16, twice now)")
+        "the wall is not reserving the focus lift")
 
     # A on a card opens that game's list; B comes back to the wall.
     browser.eval("document.querySelector('.fs2').focus()")
@@ -524,7 +551,7 @@ def test_couch_achievements_returns_to_the_tab_you_opened_it_from(browser, app_u
     """Because it is a menu entry rather than a tab, the achievements screen
     sits ON TOP of whichever tab you were on — so B must put you back exactly
     there. Deriving "where does B go?" from the active tab is what left couch
-    in a phantom mode in the audit-5 bug; the stage stack is the one answer."""
+    in a phantom mode; the stage stack is the one answer."""
     browser.goto(f"{app_url}/?t={time.time()}#/fullscreen")
     _settle_couch(browser)
     _open_tab(browser, "Library")
@@ -556,13 +583,140 @@ def _arrow(browser, key="ArrowRight"):
     time.sleep(0.6)
 
 
+# --------------------------------------------------------------------------
+# Player count — how many people are playing tonight, and the sofa row. Both first FAILED
+# against the fullscreen.js from before this feature (run on the old file): there was
+# no row to find, and the poll never looked past the first pad.
+# --------------------------------------------------------------------------
+
+def _set_pads(browser, n):
+    """`n` connected controllers, through the one door couch reads them by:
+    `navigator.getGamepads()`. Every pad is stored on `window.__pads` so a test
+    can press a button on ANY of them, not only the first."""
+    browser.eval("""(() => {
+      const mk = (i) => ({id: 'Xbox 360 Controller (probe ' + i + ')', index: i,
+        connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+        buttons: Array.from({length: 17}, () => ({pressed: false, value: 0}))});
+      const old = window.__pads || [];
+      window.__pads = Array.from({length: %d}, (_, i) => old[i] || mk(i));
+      navigator.getGamepads = () =>
+        [0, 1, 2, 3].map((i) => window.__pads[i] || null);
+    })()""" % n)
+    _frames(browser, 6)
+
+
+SOFA = """JSON.stringify((() => {
+  const shelf = [...document.querySelectorAll('.fs-shelf')]
+    .find((s) => getComputedStyle(s).display !== 'none'
+              && s.querySelector('h3').textContent.startsWith('Play together'));
+  return {
+    shown: !!shelf,
+    heading: shelf ? shelf.querySelector('h3').textContent : '',
+    games: shelf ? [...shelf.querySelectorAll('.fs-card[data-id] .fs-card-cap span')]
+      .map((x) => x.textContent) : [],
+    rows: [...document.querySelectorAll('.fs-shelf h3')].map((h) => h.firstChild.textContent),
+    focus: (document.querySelector('.fs-card.focus .fs-card-cap span') || {}).textContent,
+  };
+})())"""
+
+
+def test_a_second_controller_brings_the_sofa_row_and_takes_it_away(browser, app_url):
+    """A second controller connecting in couch mode slides in a row of the
+    games two or more can play on one screen. The row goes away when the second
+    controller does. And the half that is easy to get wrong:
+    couch COUNTS every pad but is still DRIVEN by the first — a press on pad 2
+    must not move anything."""
+    browser.goto(f"{app_url}/?t={time.time()}#/fullscreen")
+    _settle_couch(browser)
+    _set_pads(browser, 1)
+    one = json.loads(browser.eval(SOFA))
+    assert not one["shown"], f"one controller is not a sofa: {one}"
+    assert one["focus"] == "Alpha Quest", one
+
+    _set_pads(browser, 2)
+    two = json.loads(browser.eval(SOFA))
+    assert two["shown"], f"a second controller brought no sofa row: {two}"
+    assert two["games"] == ["Iron Isle", "Jade Jump"], (
+        f"the sofa row must be the one-screen games, and only those: {two}")
+    assert "2 controllers" in two["heading"], two
+    assert two["rows"][:2] == ["Continue playing", "Play together on this screen"], (
+        f"the row arrives right under what the user was playing: {two['rows']}")
+    assert two["focus"] == "Alpha Quest", (
+        f"a controller connecting moved the focus: {two}")
+    assert browser.eval("!!document.querySelector('.fs-shelf.fs-sofa.arrive')"), (
+        "the row is meant to slide in when it arrives")
+
+    # pad 2 counts but does not drive: its d-pad Right moves nothing...
+    browser.eval("__pads[1].buttons[15] = {pressed: true, value: 1}")
+    _frames(browser, 8)
+    browser.eval("__pads[1].buttons[15] = {pressed: false, value: 0}")
+    _frames(browser, 4)
+    assert json.loads(browser.eval(SOFA))["focus"] == "Alpha Quest", (
+        "the SECOND controller steered couch mode — it may only be counted")
+    # ...while pad 1's still does (the row under it is the sofa row)
+    browser.eval("__pads[0].buttons[13] = {pressed: true, value: 1}")
+    _frames(browser, 8)
+    browser.eval("__pads[0].buttons[13] = {pressed: false, value: 0}")
+    _frames(browser, 4)
+    assert json.loads(browser.eval(SOFA))["focus"] == "Iron Isle", (
+        "the first controller no longer drives couch mode")
+
+    # a third pad: only the games that seat three are left
+    _set_pads(browser, 3)
+    three = json.loads(browser.eval(SOFA))
+    assert three["games"] == ["Iron Isle"] and "3 controllers" in three["heading"], three
+    assert three["focus"] == "Iron Isle", three
+
+    # and it goes with the second controller, taking nobody's focus with it
+    _set_pads(browser, 1)
+    gone = json.loads(browser.eval(SOFA))
+    assert not gone["shown"], f"the sofa row outstayed the second controller: {gone}"
+    assert gone["focus"], f"the row left and took the focus with it: {gone}"
+    assert not json.loads(browser.eval("JSON.stringify(window.__errs || [])"))
+
+
+def test_tonight_we_are_four_brings_its_row_from_the_menu(browser, app_url):
+    """"In couch mode there is a 'Tonight, 4 of you' row." The number comes from
+    the ☰ menu (the pad's button map is full), cycles like every other line
+    there, and the row shows what four can play — a known number only: a game
+    IGDB has no number for is the "?" the user sees on the game page."""
+    browser.goto(f"{app_url}/?t={time.time()}#/fullscreen")
+    _settle_couch(browser)
+    _open_menu_item(browser, "Tonight we're: Just me")
+    for want in ("Tonight we're: 3", "Tonight we're: 4"):
+        ok = browser.eval(
+            "(() => { const b = [...document.querySelectorAll('.fs-list-item')]"
+            ".find(x => x.textContent.trim().startsWith(\"Tonight we're\"));"
+            " if (!b) return false; b.click(); return true; })()")
+        assert ok
+        _frames(browser, 4)
+        assert browser.eval(
+            "[...document.querySelectorAll('.fs-list-item')]"
+            ".some(x => x.textContent.trim() === %s)" % json.dumps(want)), want
+    browser.eval(ESC)                       # close the menu
+    _frames(browser, 4)
+    rows = json.loads(browser.eval("""JSON.stringify([...document.querySelectorAll('.fs-shelf')]
+      .map((s) => ({h: s.querySelector('h3').textContent,
+                    g: [...s.querySelectorAll('.fs-card[data-id] .fs-card-cap span')]
+                         .map((x) => x.textContent)})))"""))
+    tonight = next((r for r in rows if r["h"] == "Tonight, 4 of you"), None)
+    assert tonight, f"no 'Tonight, 4 of you' row: {[r['h'] for r in rows]}"
+    assert tonight["g"] == ["Iron Isle", "Kite Keep"], (
+        f"four of you: the four-seat and the eight-seat games, not the two-seat "
+        f"one and not the '?': {tonight}")
+    assert [r["h"] for r in rows][1] == "Tonight, 4 of you", rows
+    assert browser.eval(
+        "(document.querySelector('.fs-card.focus .fs-card-cap span')||{}).textContent"
+    ) == "Alpha Quest", "picking a party size moved the focus"
+
+
 def _ach_focus_index(browser):
     """Index of the focused card, or -1 if NOTHING is focused.
 
     Callers must reject -1 explicitly. Every arrow assertion here is
     `after != before`, so a regression that destroys the focus ring altogether
     reads as a successful move (0 -> -1) — the arrows "work" while the screen
-    has no highlight at all (round 23).
+    has no highlight at all.
     """
     return browser.eval(
         "[...document.querySelectorAll('#fs-ach-wall .fs-card')]"
@@ -624,7 +778,7 @@ def test_couch_arrows_still_work_after_a_game_page_and_a_menu(browser, app_url):
     _arrow(browser)
     assert _ach_focus_index(browser) != before, (
         "the arrows are dead after a game page + a menu — couch is restoring a "
-        "screen that is not on stage (the same class as the audit-5 bug)")
+        "screen that is not on stage (the same class as the phantom-mode bug)")
     assert state["errs"] == [], state["errs"]
 
     # --- and the second door in: X from inside a game's achievement list.
@@ -652,11 +806,11 @@ def test_couch_achievements_wall_keeps_its_focus_lift_once_it_scrolls(
         browser, app_url):
     """A reserve that only covers the RESTING top row is not a reserve.
 
-    Round 19 gave `.fs-ach-wall` `padding-top: var(--fs-card-lift)`, which pays
+    The achievements wall got `.fs-ach-wall` `padding-top: var(--fs-card-lift)`, which pays
     for the card that is focused when the screen opens. But the pad scrolls this
     wall with `scrollIntoView({block: 'nearest'})`, and moving focus UP parks the
     card flush against the scroller's top edge — where the reserve is behind you
-    and only `scroll-padding-top` can help. `.fs-wall` has had it since round 19;
+    and only `scroll-padding-top` can help. `.fs-wall` has had it from the start;
     `.fs-ach-scroll` never did.
 
     Measured on a real library at 1920×1080 before the fix: **21.6px**
@@ -708,7 +862,7 @@ def test_couch_store_price_is_never_the_thing_that_gets_ellipsised(
         browser, app_url):
     """C: the widest price this app can print, on a card that also carries a
     cut badge and a tier chip. Half a price is a WRONG price that looks like a
-    right one — the round-7/round-13 defect, on a new surface. Also: no two
+    right one — a defect fixed earlier, now on a new surface. Also: no two
     pieces of card chrome may intersect."""
     browser.goto(f"{app_url}/?t={time.time()}#/fullscreen")
     _settle_couch(browser)
@@ -1077,7 +1231,7 @@ def test_couch_teardown_runs_on_plain_hash_leave(browser, app_url):
 
 
 def test_the_clock_stays_visible_under_every_full_bleed_layer(browser, app_url):
-    """w3-tv-clock: "couch mode shows the time, always".
+    """Couch mode always shows the time.
 
     It didn't. The clock sat inside `.fs-nav` (z-index 6), and EVERY full-bleed
     layer in couch is appended to `.fs2` above it — the detail overlay (10),
@@ -1173,7 +1327,7 @@ def test_the_clock_goes_for_a_trailer_the_user_is_WATCHING_and_stays_for_wallpap
     full opacity with nothing else on it, while Home's hero and the detail
     page's run at `opacity: .6` as wallpaper behind a logo and a block of
     facts. Hiding the clock for those would take it off screen nearly always
-    and quietly reverse w3-tv-clock ("couch mode shows the time, always") — so
+    and quietly break the rule that couch mode always shows the time — so
     a rule that just matched `.fs-trailer.on` would satisfy the request and
     break the feature. Both halves are asserted here for that reason.
 
@@ -1230,7 +1384,7 @@ def test_the_clock_goes_for_a_trailer_the_user_is_WATCHING_and_stays_for_wallpap
         f"the clock faded out for Home's ambient hero trailer (opacity "
         f"{m['ambient']}). That is wallpaper behind the logo, not a trailer "
         "being watched — hiding it there means the time is almost never on "
-        "screen, which is the opposite of w3-tv-clock.")
+        "screen, which is the opposite of the always-on clock.")
     assert m["watching"] < 0.1, (
         f"the clock stayed up over a full-screen overlay trailer (opacity "
         f"{m['watching']})")
@@ -1327,9 +1481,9 @@ def test_couch_wears_its_own_look_and_gives_the_desktop_its_own_back(
 
 
 # --------------------------------------------------------------------------
-# Round 26 — the couch audit (CO-01…CO-18, D-1, F11). Every case below first
+# Every case below first
 # FAILED against the pre-fix couch: fullscreen.js, fs-input.js and couch.css
-# copied back from master 3e0d25c, run, and copied out again (never a stash).
+# copied back from the last release, run, and copied out again.
 # What each one saw before the fix is in its docstring.
 # --------------------------------------------------------------------------
 
@@ -1388,7 +1542,7 @@ def _hero_title(browser):
 
 
 def test_a_menu_toggle_repaints_the_screen_under_it_with_its_own_game(browser, app_url):
-    """CO-01. ☰ → "Hide keyboard-only games" re-renders the stage UNDER the
+    """☰ → "Hide keyboard-only games" re-renders the stage UNDER the
     menu, and that repaint asked the top of the stack — the menu — which game
     was focused. It got nothing: Home's hero read "No games yet.", the
     backdrop went black, and B closed the menu onto that.
@@ -1421,7 +1575,7 @@ def _prompts(browser):
 
 
 def test_the_exit_prompt_is_a_layer_and_goes_with_the_screen_it_was_on(browser, app_url):
-    """CO-02. "Exit couch mode?" was a <body> child that only its own two
+    """"Exit couch mode?" was a <body> child that only its own two
     buttons removed. A tab press reset the stack under it and left it painted
     — then A opened a game behind a live exit prompt — and Esc → Home → Esc
     made a SECOND one with the same id, of which Cancel removed only the first.
@@ -1468,7 +1622,7 @@ def _search_key(browser, label):
 
 
 def test_search_comes_back_to_the_tab_and_the_card_it_was_opened_from(browser, app_url):
-    """CO-03 + CO-11. From the Library wall: Y, type, Done — a "Search: a"
+    """From the Library wall: Y, type, Done — a "Search: a"
     wall — and B must land on the LIBRARY with its focus where it was. The
     Done wall was a bare `{kind: "wall"}`, which looks like a tab's own wall,
     so B "went Home" and its title never painted. The other door — open a
@@ -1529,7 +1683,7 @@ def _actbar(browser):
 
 
 def test_lt_and_x_only_ever_act_on_a_game(browser, app_url):
-    """CO-05 + CO-06 + CO-13. A "Show all" card and a collection card are not
+    """A "Show all" card and a collection card are not
     games. On Show all, the hero's clamp (the row's last real game) leaked
     into LT and X: LT hearted the row's 12th, hidden game and X opened its
     page. On a collection, X opened a game page for the stand-in object —
@@ -1575,7 +1729,7 @@ def test_lt_and_x_only_ever_act_on_a_game(browser, app_url):
 
 def test_a_real_keyboard_types_into_couch_search_and_lt_hearts_only_a_focused_result(
         browser, app_url):
-    """CO-08. In couch search only x, y and f did anything on a real keyboard
+    """In couch search only x, y and f did anything on a real keyboard
     — as the pad's ⌫, space and favourite — so typing "fifa" favourited a
     game twice and searched for nothing. And LT (or f) hearted `results[0]`
     while the focus was on the on-screen keyboard, a card the user was not on.
@@ -1629,7 +1783,7 @@ _DUALSENSE = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Produ
 
 
 def test_a_playstation_pad_is_never_told_to_press_an_xbox_button(browser, app_url):
-    """CO-09 (and the hint row's bumpers/RT). The header's Search glyph was a
+    """The hint row's bumpers and RT. The header's Search glyph was a
     literal "Y" that nothing re-rendered, and the hint row printed "LB·RB" and
     "RT" on every pad. Every button name couch paints now comes from glyphSet,
     and a pad-style change repaints all of them at once.
@@ -1657,7 +1811,7 @@ def test_a_playstation_pad_is_never_told_to_press_an_xbox_button(browser, app_ur
 
 
 def test_a_screen_still_paints_when_its_data_lands_under_a_layer(browser, app_url):
-    """CO-12. Achievements and the Store load after they open. If the ☰ menu
+    """Achievements and the Store load after they open. If the ☰ menu
     was opened before the data came back, "is my screen on top?" said no —
     the menu was — and the screen stayed on "Counting…" / "Loading the
     store…" for good, even after the menu closed.
@@ -1694,7 +1848,7 @@ def test_a_screen_still_paints_when_its_data_lands_under_a_layer(browser, app_ur
 
 
 def test_leaving_couch_before_it_has_loaded_starts_nothing(browser, app_url):
-    """CO-14. Couch awaits the library and the collections before it builds
+    """Couch awaits the library and the collections before it builds
     anything. Leave during that — the mouse back button — and the rest still
     ran on a view nobody could see: the DESKTOP went to OS fullscreen and the
     clock, battery and attract intervals started for good.
@@ -1735,7 +1889,7 @@ def _attract_up(browser, timeout=14.0):
 
 
 def test_the_idle_slideshow_wakes_for_any_touch_and_stops_the_hero_trailer(browser, app_url):
-    """CO-15. The screensaver woke only for the buttons that DO something, so
+    """The screensaver woke only for the buttons that DO something, so
     View, a stick click, Guide or the right stick left it running; it started
     over an overlay's (possibly unmuted) trailer whenever the ☰ menu sat on
     top; and the Home hero's looping YouTube trailer kept decoding under it.
@@ -1792,7 +1946,7 @@ def test_the_idle_slideshow_wakes_for_any_touch_and_stops_the_hero_trailer(brows
 
 
 def test_picking_genres_from_more_adds_one_tab_not_one_per_pick(browser, app_url):
-    """CO-17. Every genre picked from More pushed a permanent tab onto the
+    """Every genre picked from More pushed a permanent tab onto the
     ring for the rest of the session. One slot now, and the next pick takes
     it. Before the fix: three picks, three more tabs."""
     _open_couch(browser, app_url)
@@ -1826,7 +1980,7 @@ def _open_library_card(browser, title):
 
 
 def test_multiplayer_is_said_only_of_multiplayer_games(browser, app_url):
-    """D-1. `multiplayer` is never empty — none/unknown are values — so the
+    """`multiplayer` is never empty — none/unknown are values — so the
     overlay's `g.multiplayer ? "Multiplayer"` said it of every game (dozens of
     single-player ones), and the game page's `!== "none"` still said it
     of every "unknown". Before the fix: Beta Blade ('none') and Halcyon Hold
@@ -1847,7 +2001,7 @@ def test_multiplayer_is_said_only_of_multiplayer_games(browser, app_url):
 
 
 def test_couch_scrolls_obey_the_reduce_motion_switch(browser, app_url):
-    """F11. Nine couch scrolls passed `behavior: "smooth"`, a JS option the
+    """Nine couch scrolls passed `behavior: "smooth"`, a JS option the
     stylesheet's reduced-motion rules can never reach, so they glided with
     "Reduce motion" on. Headless finishes a smooth scroll instantly, so this
     reads what the code ASKED for. Before the fix: 'smooth' with the switch on."""
@@ -1881,7 +2035,7 @@ def test_couch_scrolls_obey_the_reduce_motion_switch(browser, app_url):
 
 
 def test_a_couch_error_is_on_the_tv_and_leaves_the_pad_alone(browser, app_url):
-    """CO-07 (Z3). A failed launch or save went to the desktop's appAlert:
+    """A failed launch or save went to the desktop's appAlert:
     `.overlay` is z 150 and `.fs2` 500, so it opened UNDER couch — invisible
     on the TV, out of the pad's reach — took the keyboard focus off `.fs2`,
     and was waiting on the desktop after the user left. It is a toast now: above
@@ -1926,7 +2080,7 @@ def test_a_couch_error_is_on_the_tv_and_leaves_the_pad_alone(browser, app_url):
 
 
 def test_couch_home_fits_a_1280x720_tv_at_every_card_size(browser, app_url):
-    """CO-04. A 1080p TV at 150% scaling is 1280×720 CSS px. There the tab
+    """A 1080p TV at 150% scaling is 1280×720 CSS px. There the tab
     row wrapped (the header grew 69 → 110px and the clock floated 20px above
     Search/Menu), the hero's 286px of content in a 240px box clipped its logo
     and its hint, and the focused card went under the action bar — 6, 81 and
@@ -2048,10 +2202,9 @@ def test_couch_grows_with_the_screen_and_looks_like_1080p(browser, app_url):
 def test_the_pad_b_that_opens_the_exit_prompt_does_not_also_close_it(browser, app_url):
     """The exit prompt is driven through the ONE shell poll. The B that
     opens it is still held on the next frames; only a release and a new press
-    may cancel it — or it vanishes the frame it appears (Bug 4) or comes back
-    on the B that cancelled it (R5.1). This replaces tests/js/fullscreen.test
-    .mjs, which tested a hand-written model of the poll that could not fail
-    when fullscreen.js changed; this drives the real one with a real pad."""
+    may cancel it — or it vanishes the frame it appears, or comes back
+    on the B that cancelled it. This drives the real poll with a real pad, not
+    a hand-written model that could not fail when fullscreen.js changed."""
     _open_couch(browser, app_url)
     _pad_press(browser, 13)                     # plug the pad in: d-pad down, one row
     assert _screen(browser) == "home"
@@ -2077,14 +2230,15 @@ def test_the_pad_b_that_opens_the_exit_prompt_does_not_also_close_it(browser, ap
 
 
 def test_the_keyboard_opens_and_closes_the_quick_menu(browser, app_url):
-    """QA r31 P14. Every pad button had a keyboard twin except Start: the Quick
+    """Every pad button had a keyboard twin except Start: the Quick
     menu (Achievements, genres, Back to desktop) needed a pad or a mouse. `m`
     is its twin, as `f` is LT's — and in search the letter still types."""
     _open_couch(browser, app_url)
     assert _screen(browser) == "home"
     _key(browser, "m")
     assert _screen(browser) == "menu", "m did not open the Quick menu"
-    assert "Quick menu" in browser.eval("document.querySelector('#fs-list h2').textContent")
+    # Guide draws Start as the right-hand drawer, headed "Quick access"
+    assert "Quick access" in browser.eval("document.querySelector('#fs-list h2').textContent")
     _key(browser, "m")
     assert _screen(browser) == "home", "m did not close the Quick menu again"
     _key(browser, "y")                                       # search
@@ -2110,6 +2264,7 @@ def big_couch_url(tmp_path_factory):
         if key.endswith("_FETCHER"):
             app.config[key] = lambda *a, **k: []
     _seed(data_dir)
+    pin_guide(data_dir)
     conn = db.connect(data_dir / "library.db")
     for n in range(180):
         conn.execute(
@@ -2128,7 +2283,7 @@ def big_couch_url(tmp_path_factory):
 
 def test_a_big_wall_paints_its_first_screens_at_once_and_the_rest_after(
         browser, big_couch_url):
-    """QA r31 P14. A tab switch built every card of the tab in one string — a
+    """A tab switch built every card of the tab in one string — a
     few-hundred-card Library blocked the main thread long enough to swallow an LB/RB
     tap. The first screens go in at once, the rest over the next frames; focus,
     scrolling and clicks must not notice."""
@@ -2195,3 +2350,19 @@ def _until_true(browser, expr, why, timeout=10.0):
             return
         time.sleep(0.05)
     pytest.fail(why)
+
+
+def _add_second_store_copy(data_dir, title="Alpha Quest", igdb_id=4242):
+    """The same game on a second store: one igdb_id on two rows. The merged
+    pool (backlog-derive mergeCopies) folds them into one game everywhere."""
+    from app import db
+    conn = db.connect(data_dir / "library.db")
+    conn.execute("UPDATE games SET igdb_id = ? WHERE title = ?", (igdb_id, title))
+    conn.execute(
+        "INSERT INTO games (title, sort_title, provider, provider_game_id, installed,"
+        " genres, videos, added_at, updated_at, igdb_id, completion_status)"
+        " SELECT title, sort_title, 'epic', 'epic-copy', 0, genres, videos,"
+        " added_at, updated_at, igdb_id, completion_status FROM games"
+        " WHERE id = (SELECT MIN(id) FROM games WHERE title = ?)", (title,))
+    conn.commit()
+    conn.close()

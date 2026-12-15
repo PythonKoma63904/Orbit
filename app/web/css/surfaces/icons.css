@@ -22,7 +22,7 @@
 
 /* text+icon buttons line their glyph up with the label */
 .play-big, #scan, #save, #wl-add, .conn-sync, .conn-connect, .conn-login,
-.conn-finish-btn, #sync-all, .conn-disconnect, .see-all, #fetch-all,
+.conn-finish-btn, #sync-all, .conn-disconnect, .see-all, #fetch-all, .ka-go,
 .welcome-card .row > button:not(.ghost) {
   display: inline-flex;
   align-items: center;
@@ -36,7 +36,7 @@
    It was in BOTH — this later list won the tie and turned it into a neutral
    surface button that still wore the primary's glow and lift, with a
    `background`-only transition, so its glow and lift snapped on. Neither
-   treatment, and the hybrid is what showed on screen (F5). */
+   treatment, and the hybrid is what the user saw. */
 .conn-sync, .conn-connect, .conn-finish-btn, #bk-export, #fld-add, #sb-setup {
   background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
   border-radius: 9px; padding: 8px 14px; font-weight: 600; cursor: pointer;
@@ -46,12 +46,14 @@
 #bk-export:hover, #fld-add:hover, #sb-setup:hover {
   background: #ffffff14; border-color: var(--accent-soft);
 }
-.conn-login, #sync-all, #wl-save {
+/* .ka-go: the API key assistant's button, until its service is set up or
+   listening — then it carries `.ghost` and this rule lets go (key-assistant.css) */
+.conn-login, #sync-all, #wl-save, .ka-go:not(.ghost) {
   background: var(--accent, #8c6bdf); color: #fff; border: 0;
   border-radius: 9px; padding: 8px 16px; font-weight: 600; cursor: pointer;
 }
-.conn-login:hover, #sync-all:hover, #wl-save:hover { filter: brightness(1.08); }
-/* R1: Restore (replace library) — a themed danger button (was UA white) */
+.conn-login:hover, #sync-all:hover, #wl-save:hover, .ka-go:not(.ghost):hover { filter: brightness(1.08); }
+/* Restore (replace library) — a themed danger button (was UA white) */
 #bk-import { background: #3a1d22; color: #ff9a9a; border: 1px solid #ff8a8a55;
   border-radius: 9px; padding: 8px 16px; font-weight: 600; cursor: pointer;
   display: inline-flex; align-items: center; gap: 8px; transition: background .12s, border-color .12s; }

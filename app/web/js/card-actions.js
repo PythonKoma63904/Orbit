@@ -12,7 +12,7 @@ import { showContextMenu, patchCopies } from "./context-menu.js";
 // A quiet "~Nh" time-to-beat chip for a card's bottom-left corner. This is
 // How-Long-To-Beat data (how long the GAME takes), never the user's own playtime.
 // When only the completionist time is known it says so, instead of claiming
-// Skyward Realms Online takes "~1200h to beat" (round 6, option A).
+// ARK takes "~1486h to beat".
 export function hltbChip(g) {
   const main = Number(g.hltb_main_secs) || 0;
   const full = Number(g.hltb_full_secs) || 0;
@@ -25,14 +25,13 @@ export function hltbChip(g) {
     + `~${h}h${to100 ? " to 100%" : ""}</span>`;
 }
 
-// The unlock count on a cover (round 10, `r10-where` D — it is the only one of
-// the four surfaces that puts something permanent on the artwork, and it was
-// asked for anyway).
+// The unlock count on a cover. It is the only one of the four surfaces that
+// puts something permanent on the artwork, and it is shown there on request.
 //
 // It shares the TOP-LEFT lane with the store badge, which is the only lane
 // with room at every poster size: the heart owns the top-right, the controller
 // badge the bottom-right, and the bottom-left is the hover lane the
-// time-to-beat chip was moved into in round 9. Hidden at 0 of 0 — a count on a
+// time-to-beat chip was moved into. Hidden at 0 of 0 — a count on a
 // game orbit has no list for is noise on a picture.
 // `progress` is one entry of /api/achievements/summary's `games` map.
 export function achievementChip(progress) {
@@ -68,7 +67,8 @@ export function wireCardActions(el, g, onChange = null) {
   });
   el.querySelector(".card-play")?.addEventListener("click", async (ev) => {
     ev.stopPropagation();
-    try { await launchGame(g.id); } catch (err) { appAlert(err.message); }
+    try { await launchGame(g.id); }
+    catch (err) { (await import("./repair.js")).launchFailed(g, err); }
   });
   el.querySelector(".card-install")?.addEventListener("click", async (ev) => {
     ev.stopPropagation();

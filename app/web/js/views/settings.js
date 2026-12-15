@@ -7,18 +7,23 @@ import { getGames, getSettings, metadataRefresh, metadataQueue, controllerRefres
          renameFolder, removeFolder,
          scanFolders, pickFolder, pickFile, backupStatus, exportBackup,
          importBackup, getClientTime, setClientTime, getRegion, getHandheld,
-         checkWishlistPrices, getUpdate, checkUpdate } from "../api.js";
+         getGalaxyHours, importGalaxyHours,
+         checkWishlistPrices, getUpdate, checkUpdate, getCouchDevices } from "../api.js";
+import { deviceOptions, deviceName } from "../couch-devices-derive.js";
 import { updateView } from "../update-derive.js";
 import { restartToUpdate } from "../update.js";
 import { isAsleep } from "../idle.js";
 import { setRegion } from "../money.js";
 import { mountConnections } from "./connections.js";
+import { mountKeyAssistant } from "../key-assistant.js";
 import { wallpaperSectionHTML, wireWallpaper } from "./settings-wallpaper.js";
 import { icon } from "../icons.js";
 import { applyAccent, applyReduceMotion, applyTheme, setUserAccent,
          setArtAccentEnabled, clearArtAccent, applyCleanCovers,
          applyWallOnly, applyGlassBadges } from "../theme.js";
-import { applyDisplay } from "../display-apply.js";
+import { applyDisplay, applyLogoMotion } from "../display-apply.js";
+import { applyNavStyle } from "../topbar.js";
+import { setMovingCovers } from "../moving-covers.js";
 import { onViewGone } from "../router.js";
 import { LOOKS, lookById, lookPatch, currentLook, resetPatch, RESET_GROUPS,
          accentFor, rememberAccent } from "../looks.js";
@@ -26,8 +31,22 @@ import { pref, setPref } from "../couch-prefs.js";
 import { providerLabel, registerSources } from "../labels.js";
 import { reviewFolderCandidates } from "../folder-review.js";
 import { refreshSidebarNav } from "../nav.js";
-import { esc } from "../text.js";
-import { mediaUrl, WIDTHS } from "../game-art.js";
+import { esc, formatDate } from "../text.js";
+import { openLayoutPicker } from "../couch-layout-picker.js";
+import { layoutLabel } from "../couch-menu-derive.js";
+import { mediaUrl, WIDTHS, focusStyle } from "../game-art.js";
+
+// "Moving covers": the hint says the cost in plain numbers — measured in the
+// real window on a copy of a full library. The 4 MB and the
+// 200 MB are app/moving_covers.py's; test_moving_covers.py checks they match.
+const MOVING_COVERS_HINT = `The cover your mouse rests on — or the one you
+  pick in couch mode — plays its animated version from SteamGridDB, where it
+  has one. Off by default because it costs: each one is a download the first
+  time you point at it (up to 4 MB, about 2.7 MB on average; orbit keeps up to
+  200 MB of them and forgets the ones you point at least), and while one plays
+  it takes about a fifth of one processor core and around 50 MB of memory —
+  back to nothing the moment you move away. Never while a game is running or
+  with reduced motion. Uses your SteamGridDB key.`;
 
 const TABS = [
   ["general", "General", "settings"],
@@ -67,7 +86,7 @@ function link(hash, label) {
 }
 
 export async function renderSettings(view, params) {
-  // `#/settings/<anything unknown>` drew General with NO tab lit (S20)
+  // `#/settings/<anything unknown>` drew General with NO tab lit
   const asked = params && params[0];
   const active = TABS.some(([id]) => id === asked) ? asked : "general";
   view.innerHTML = `
@@ -127,7 +146,7 @@ const NAV_SECTIONS = [
 // in api.js (`saveDisplay` / `patchSettings`). PUT /api/settings merges it into
 // the file as it is now, so a control can no longer send back a stale copy of
 // the rest of `display` — which is how a sidebar resize, a Home toggle or a
-// couch preference used to undo each other (FE-4, S1, S2).
+// couch preference used to undo each other.
 
 const SORTS = [["title", "Title"], ["last_played", "Last played"],
   ["playtime", "Playtime"], ["release", "Release date"],
@@ -137,6 +156,7 @@ function renderAppearance(panel, s) {
   const d = s.display ?? {};
   d.accent ??= ""; d.start_page ??= "home"; d.reduce_motion ??= "off";
   d.theme ??= "midnight"; d.art_accent ??= true;
+  d.nav_style ??= "sidebar";
   // Every section the sidebar actually honours — it honoured seven and this
   // list offered three, and not the same three, so Favorites and Backlog were
   // permanent rows with no switch anywhere in the app (knobs-sidebar).
@@ -199,6 +219,10 @@ function renderAppearance(panel, s) {
       <p class="hint">Turn off to save some CPU on large libraries; badges get
         a plain background instead.</p>
       <label class="check-row" style="margin-top:12px"><input type="checkbox"
+        id="moving-covers" ${d.moving_covers ? "checked" : ""}> Moving
+        covers</label>
+      <p class="hint" id="moving-covers-hint">${MOVING_COVERS_HINT}</p>
+      <label class="check-row" style="margin-top:12px"><input type="checkbox"
         id="art-accent" ${d.art_accent !== false ? "checked" : ""}> Tint the app
         with each game's artwork</label>
       <p class="hint">On: pages pick up colour from the game you're viewing.
@@ -211,6 +235,17 @@ function renderAppearance(panel, s) {
           <option value="home" ${d.start_page !== "library" ? "selected" : ""}>Home (default)</option>
           <option value="library" ${d.start_page === "library" ? "selected" : ""}>Library</option>
         </select></label>
+    </section>
+    <section class="panel">
+      <h2>Navigation</h2>
+      <label>Navigation
+        <select id="nav-style">
+          <option value="sidebar" ${d.nav_style !== "topbar" ? "selected" : ""}>Sidebar (default)</option>
+          <option value="topbar" ${d.nav_style === "topbar" ? "selected" : ""}>Top bar</option>
+        </select></label>
+      <p class="hint">Top bar puts every place along the top of the window and
+        gives your games the whole width. The sidebar settings below still
+        decide which places show, in either one.</p>
     </section>
     <section class="panel">
       <h2>Sidebar</h2>
@@ -265,11 +300,19 @@ function renderAppearance(panel, s) {
         </select></label>
       <p class="hint">"Reduced" calms animations across the app. "Full motion"
         keeps them on even if Windows has animations turned off.</p>
+      <label>orbit logo
+        <select id="logo-motion">
+          <option value="moving" ${d.logo_motion !== "still" ? "selected" : ""}>Moving (default)</option>
+          <option value="still" ${d.logo_motion === "still" ? "selected" : ""}>Still</option>
+        </select></label>
+      <p class="hint">"Still" stops the orbit logo in the sidebar from turning.
+        The loading marks keep moving, so you can still see when orbit is
+        working.</p>
     </section>`;
   // `d` (this pane's copy) is updated first, so the pane re-reads its own
   // answer at once; only the PATCH goes to the server, queued in api.js. It
   // used to send the whole `d`, which carried this pane's stale sidebar width
-  // over a resize made since (FE-4).
+  // over a resize made since.
   const save = (patch) => {
     Object.assign(d, patch);
     return saveDisplay(patch).catch((e) => appAlert(e.message));
@@ -290,7 +333,7 @@ function renderAppearance(panel, s) {
   // the first art page put the old accent straight back. It looked like the
   // choice hadn't saved (it had; that's why a restart "fixed" it) and it made
   // the artwork-tint checkbox look dead, because switching it off restored the
-  // stale colour too. (round 9: r8t-accent)
+  // stale colour too.
   const setAccent = (val) => {
     previewAccent(val);
     setUserAccent(val);
@@ -328,7 +371,7 @@ function renderAppearance(panel, s) {
     if (!keys) return;
     // ...and the accent it sets is remembered FOR ITS THEME: writing only
     // `accent: ""` left the old per-theme colour behind, and it came back the
-    // next time the user switched theme (S13)
+    // next time the user switched theme
     const patch = { ...keys, ...rememberAccent(d, keys.theme, keys.accent) };
     save(patch);                       // one write, every key the Look owns
     applyTheme(patch.theme);
@@ -364,7 +407,7 @@ function renderAppearance(panel, s) {
       Object.assign(d, patch);
       // ALL of it on screen now — the sidebar width, wall-only and clean
       // covers were reset in the file and stayed as they were until a
-      // restart (S3). The same function boot uses.
+      // restart. The same function boot uses.
       applyDisplay(d);
       status.textContent = "Back to the shipped look.";
       renderAppearance(panel, { display: d });
@@ -394,6 +437,10 @@ function renderAppearance(panel, s) {
     save({ glass_badges: e.target.checked });
     applyGlassBadges(e.target.checked);      // live, no reload
   });
+  panel.querySelector("#moving-covers").addEventListener("change", (e) => {
+    save({ moving_covers: e.target.checked });
+    setMovingCovers(e.target.checked);       // live, no reload
+  });
   // Same shape as clean-covers: this pane's serialised `save`, then apply.
   // NOT sidebar-resize.js's setWallOnly — that one does its own read/modify/
   // write for Ctrl+B and the edge tab, which have no pane to serialise with,
@@ -402,6 +449,12 @@ function renderAppearance(panel, s) {
   panel.querySelector("#wall-only").addEventListener("change", (e) => {
     save({ wall_only: e.target.checked });
     applyWallOnly(e.target.checked);
+  });
+  // Put the rail back or take it away, live. The bar and the rail are both
+  // painted already, so nothing is re-read: only the layout changes.
+  panel.querySelector("#nav-style").addEventListener("change", (e) => {
+    save({ nav_style: e.target.value });
+    applyNavStyle(e.target.value);
   });
   panel.querySelector("#art-accent").addEventListener("change", (e) => {
     save({ art_accent: e.target.checked });
@@ -427,6 +480,10 @@ function renderAppearance(panel, s) {
   panel.querySelector("#reduce-motion").addEventListener("change", (e) => {
     save({ reduce_motion: e.target.value });
     applyReduceMotion(e.target.value);
+  });
+  panel.querySelector("#logo-motion").addEventListener("change", (e) => {
+    save({ logo_motion: e.target.value });
+    applyLogoMotion(e.target.value);
   });
   for (const box of panel.querySelectorAll(".nav-toggle")) {
     box.addEventListener("change", (e) => {
@@ -512,21 +569,36 @@ function wireUpdates(panel) {
 function renderAutomation(panel, s) {
   const a = { on_start: true, interval_hours: 6, include_account_sync: true,
               ...(s.auto_scan ?? {}) };
-  const tray = { minimize_on_launch: true, ...(s.tray ?? {}) };
+  const tray = { minimize_on_launch: true, release_while_playing: false,
+                 ...(s.tray ?? {}) };
+  // the launchers orbit closes again after a game it had to start them for
+  // (app/launcher_close.py) — Steam off: the one people keep open on purpose
+  const closeL = { epic: true, ubisoft: true, battlenet: true, steam: false,
+                   ...(s.close_launchers ?? {}) };
+  const LAUNCHER_TICKS = [["epic", "Epic Games Launcher"],
+                          ["ubisoft", "Ubisoft Connect"],
+                          ["battlenet", "Battle.net"], ["steam", "Steam"]];
   // couch auto-enter is display.couch.autoEnter in settings.json (couch-prefs.js):
   // tri-state prompt|always|off, matching app.js. Default "prompt".
   const couchAuto = pref("autoEnter");
   const couchHideKbd = pref("hideNoController");
-  // Where couch mode lands (round 19). The same setting as the couch Quick
+  // The two couch switches the desktop never had a row for
+  // (settings-model.js lists them; the couch Settings page writes the same keys)
+  const couchReturn = pref("returnAfterGame");
+  const couchHandheldStart = pref("handheldStart");
+  // Where couch mode lands. The same setting as the couch Quick
   // menu's own toggle, so the two surfaces can never disagree.
   const couchOpenOn = pref("openOn");
   // "" = wear whatever the desktop is wearing (idea-couch-own-look).
   const couchLook = pref("look");
+  // the couch cover wall, or the Shelf (display.couch.wall_view)
+  const couchWallView = pref("wall_view");
   panel.innerHTML = `
     <section class="panel">
       <h2>Automatic scanning</h2>
       <p class="hint">Find newly installed (and owned) games without pressing
-        Scan yourself.</p>
+        Scan yourself. While you play a game it waits, and catches up about a
+        minute after you quit.</p>
       <label class="check-row"><input type="checkbox" id="as-onstart"
         ${a.on_start ? "checked" : ""}> Scan when the app starts</label>
       <label>Re-scan every
@@ -547,11 +619,26 @@ function renderAutomation(panel, s) {
         ${tray.minimize_on_launch ? "checked" : ""}> <span>Minimize to the tray
         when I launch a game <span class="hint">(reopen from the tray icon;
         playtime keeps tracking)</span></span></label>
+      <label class="check-row"><input type="checkbox" id="tray-release"
+        ${tray.release_while_playing ? "checked" : ""}> <span>Close the hidden
+        window while I play <span class="hint">(frees about 1 GB for the game;
+        orbit stays in the tray and keeps recording your playtime — click the
+        tray icon and it's back in about a second)</span></span></label>
       <label class="check-row"><input type="checkbox" id="launch-splash"
         ${(s.display ?? {}).launch_splash !== false ? "checked" : ""}> <span>Show
         a splash screen while a game launches <span class="hint">(the game's
         art covers Steam's launch popups; Esc closes it — per-game off-switch
         in Launch options)</span></span></label>
+      <label class="check-row"><input type="checkbox" id="launch-quiet"
+        ${s.launch_quietly !== false ? "checked" : ""}> <span>Start launchers
+        quietly <span class="hint">(Steam starts in the tray when it isn't
+        running, so its window doesn't jump forward; the game starts the same)</span></span></label>
+      <p class="hint" style="margin:10px 0 4px">Close a launcher orbit had to
+        open for a game, a minute after the game ends — never one you already
+        had open:</p>
+      ${LAUNCHER_TICKS.map(([key, name]) => `<label class="check-row"><input
+        type="checkbox" class="close-launcher" data-key="${key}"
+        ${closeL[key] ? "checked" : ""}> ${name}</label>`).join("")}
     </section>
     <section class="panel" id="ct-panel" hidden>
       <h2 id="ct-title">League of Legends playtime</h2>
@@ -660,6 +747,16 @@ function renderAutomation(panel, s) {
       <label class="check-row"><input type="checkbox" id="couch-hide-kbd"
         ${couchHideKbd ? "checked" : ""}> <span>Hide keyboard-only games in couch
         mode <span class="hint">(games with no controller support)</span></span></label>
+      <label class="check-row"><input type="checkbox" id="couch-return"
+        ${couchReturn ? "checked" : ""}> <span>Bring couch mode back after a game it started
+        <span class="hint">(when the game closes)</span></span></label>
+      <label class="check-row"><input type="checkbox" id="couch-handheld-start"
+        ${couchHandheldStart ? "checked" : ""}> <span>A handheld opens straight in couch mode</span></label>
+      <div class="couch-layout-row">
+        <span>Layout: <b id="couch-layout-now">${esc(layoutLabel(pref("layout")))}</b></span>
+        <button type="button" id="couch-layout-open">Choose and preview…</button>
+        <span class="hint">Rail, Bands or Guide: Rail is the default. Look at each one live, with your own library.</span>
+      </div>
       <label>Couch mode's own look
         <select id="couch-look">
           <option value="" ${couchLook ? "" : "selected"}>The same as the desktop (default)</option>
@@ -672,6 +769,12 @@ function renderAutomation(panel, s) {
         stage: what a look changes there is how black it is, and whether the
         highlight takes each game's own colour or keeps orbit's purple. Its own
         menu still owns the sounds and the slideshow.</p>
+      <label>Couch library
+        <select id="couch-wall-view">
+          <option value="cards" ${couchWallView === "shelf" ? "" : "selected"}>Covers (default)</option>
+          <option value="shelf" ${couchWallView === "shelf" ? "selected" : ""}>Shelf</option>
+        </select></label>
+      <div id="couch-devices"></div>
     </section>`;
   const save = async () => {
     const auto = {
@@ -680,7 +783,7 @@ function renderAutomation(panel, s) {
         parseInt(panel.querySelector("#as-interval").value, 10) || 0)),
       include_account_sync: panel.querySelector("#as-sync").checked,
     };
-    // show what is saved, not what was typed: 999 is 168, -3 is 0 (QA r31 P12)
+    // show what is saved, not what was typed: 999 is 168, -3 is 0
     panel.querySelector("#as-interval").value = auto.interval_hours;
     try {
       await patchSettings({ auto_scan: auto });
@@ -696,15 +799,35 @@ function renderAutomation(panel, s) {
       panel.querySelector("#as-status").textContent = "Saved ✓";
     } catch (err) { panel.querySelector("#as-status").textContent = err.message; }
   });
+  panel.querySelector("#tray-release").addEventListener("change", async (ev) => {
+    try {
+      await patchSettings({ tray: { release_while_playing: ev.target.checked } });
+      panel.querySelector("#as-status").textContent = "Saved ✓";
+    } catch (err) { panel.querySelector("#as-status").textContent = err.message; }
+  });
+  for (const box of panel.querySelectorAll(".close-launcher")) {
+    box.addEventListener("change", async () => {
+      try {
+        await patchSettings({ close_launchers: { [box.dataset.key]: box.checked } });
+        panel.querySelector("#as-status").textContent = "Saved ✓";
+      } catch (err) { panel.querySelector("#as-status").textContent = err.message; }
+    });
+  }
+  panel.querySelector("#launch-quiet").addEventListener("change", async (ev) => {
+    try {
+      await patchSettings({ launch_quietly: ev.target.checked });
+      panel.querySelector("#as-status").textContent = "Saved ✓";
+    } catch (err) { panel.querySelector("#as-status").textContent = err.message; }
+  });
   panel.querySelector("#launch-splash").addEventListener("change", async (ev) => {
     try {
       // just this one key: the render-time `display` it used to send back
-      // undid any couch preference set on this same page since (S2)
+      // undid any couch preference set on this same page since
       await saveDisplay({ launch_splash: ev.target.checked });
       panel.querySelector("#as-status").textContent = "Saved ✓";
     } catch (err) { panel.querySelector("#as-status").textContent = err.message; }
   });
-  // League's client time (round 26): the switch lives in the library itself,
+  // League's client time: the switch lives in the library itself,
   // beside the sessions it decides about. Shown only when there is a game
   // with a client to count (League of Legends).
   (async () => {
@@ -727,7 +850,7 @@ function renderAutomation(panel, s) {
       status.textContent = err.message;
     }
   });
-  // wave 7: start-with-Windows (a per-user Run entry; no admin)
+  // Start-with-Windows (a per-user Run entry; no admin)
   (async () => {
     try {
       const { getAutostart } = await import("../api.js");
@@ -811,11 +934,25 @@ function renderAutomation(panel, s) {
     setPref("openOn", ev.target.value, { patchSettings });
     panel.querySelector("#as-status").textContent = "Saved ✓";
   });
+  panel.querySelector("#couch-layout-open").addEventListener("click", () => {
+    openLayoutPicker({ onUse: (id) => {
+      panel.querySelector("#couch-layout-now").textContent = layoutLabel(id);
+      panel.querySelector("#as-status").textContent = "Saved ✓";
+    } });
+  });
+  panel.querySelector("#couch-return").addEventListener("change", (ev) => {
+    setPref("returnAfterGame", ev.target.checked, { patchSettings });
+    panel.querySelector("#as-status").textContent = "Saved ✓";
+  });
+  panel.querySelector("#couch-handheld-start").addEventListener("change", (ev) => {
+    setPref("handheldStart", ev.target.checked, { patchSettings });
+    panel.querySelector("#as-status").textContent = "Saved ✓";
+  });
   panel.querySelector("#couch-hide-kbd").addEventListener("change", (ev) => {
     setPref("hideNoController", ev.target.checked, { patchSettings });
     panel.querySelector("#as-status").textContent = "Saved ✓ (re-enter couch to apply)";
   });
-  // r35: is this PC a handheld? What the detector found, what that changes,
+  // Is this PC a handheld? What the detector found, what that changes,
   // and who owns the device's extra buttons — said in words, under the picker.
   const hhStatus = async () => {
     const el = panel.querySelector("#hh-status");
@@ -837,9 +974,60 @@ function renderAutomation(panel, s) {
     setPref("look", ev.target.value, { patchSettings });
     panel.querySelector("#as-status").textContent = "Saved ✓";
   });
+  panel.querySelector("#couch-wall-view").addEventListener("change", (ev) => {
+    setPref("wall_view", ev.target.value, { patchSettings });
+    panel.querySelector("#as-status").textContent = "Saved ✓";
+  });
+  wireCouchDevices(panel, s);
 }
 
-// What "This PC" means, in plain words (r35). `h` is GET /api/handheld.
+// Couch mode picks its screen and its sound, and can put both back
+// (app/couch_devices.py). The lists are this PC's devices right now, by name —
+// drawn once they arrive, so the drop-downs are made whole (js/select.js
+// upgrades them as they land) instead of filled in after.
+async function wireCouchDevices(panel, s) {
+  const cd = { screen: "", screen_name: "", sound: "", sound_name: "", put_back: true,
+               ...(s.couch_devices ?? {}) };
+  let dev = { screens: [], sounds: [] };
+  try { dev = await getCouchDevices(); } catch { /* offline: "leave it" only */ }
+  const box = panel.querySelector("#couch-devices");
+  if (!box?.isConnected) return;
+  const opts = (rows) => rows.map((r) => `<option value="${esc(r.value)}"${
+    r.selected ? " selected" : ""}>${esc(r.label)}</option>`).join("");
+  box.innerHTML = `
+    <label>Open couch mode on
+      <select id="couch-screen">${opts(deviceOptions(dev.screens, cd.screen,
+        cd.screen_name, "The screen orbit is on (default)"))}</select></label>
+    <label>Play couch mode's sound through
+      <select id="couch-sound">${opts(deviceOptions(dev.sounds, cd.sound,
+        cd.sound_name, "Whatever Windows is using (default)"))}</select></label>
+    <label class="check-row"><input type="checkbox" id="couch-put-back"
+      ${cd.put_back ? "checked" : ""}> <span>Put both back when I leave couch mode
+      <span class="hint">(orbit's window where it was, the sound on what was
+      playing it)</span></span></label>
+    <p class="hint" style="margin:4px 0 0">Happens only as couch mode opens and
+      closes. A TV appears here while it is plugged in; a screen or speaker that
+      isn't there tonight is skipped, and couch mode opens where orbit is.</p>`;
+  const status = panel.querySelector("#as-status");
+  const save = async (patch) => {
+    try {
+      await patchSettings({ couch_devices: patch });
+      status.textContent = "Saved ✓ — used the next time couch mode opens";
+    } catch (err) { status.textContent = err.message; }
+  };
+  box.querySelector("#couch-screen").addEventListener("change", (ev) => save({
+    screen: ev.target.value,
+    screen_name: ev.target.value
+      && (deviceName(dev.screens, ev.target.value) || cd.screen_name) }));
+  box.querySelector("#couch-sound").addEventListener("change", (ev) => save({
+    sound: ev.target.value,
+    sound_name: ev.target.value
+      && (deviceName(dev.sounds, ev.target.value) || cd.sound_name) }));
+  box.querySelector("#couch-put-back").addEventListener("change", (ev) =>
+    save({ put_back: ev.target.checked }));
+}
+
+// What "This PC" means, in plain words. `h` is GET /api/handheld.
 function handheldHint(h, couchKey) {
   const found = h.device ? `Found: ${h.device}. ` : "";
   if (!h.handheld)
@@ -920,7 +1108,7 @@ function renderData(panel) {
         <span id="bk-import-status" class="hint"></span>
       </div>
     </section>`;
-  // save-snapshot output folder (round 2: one place, easy to find)
+  // save-snapshot output folder
   const sbInput = panel.querySelector("#sbdest");
   const sbStatus = panel.querySelector("#sbdest-status");
   const sbKeep = panel.querySelector("#sbkeep");
@@ -943,7 +1131,7 @@ function renderData(panel) {
   });
   // The server checks the folder (save_backup.folder_problem): it must be a
   // full path orbit can create and write into. "New snapshots land there"
-  // used to be said for any typo (S12); a refusal is said, and not saved.
+  // used to be said for any typo; a refusal is said, and not saved.
   const saveSbDest = async (dest) => {
     try {
       await patchSettings({ save_backup: { dest } });
@@ -1032,7 +1220,7 @@ function renderData(panel) {
   });
 }
 
-/* ── "Your library" tab (round 6) ───────────────────────────────────────
+/* ── "Your library" tab ───────────────────────────────────────
    Two things that had no home before: the entries launchers report that
    aren't games, and rename/delete for the three list kinds (the backend
    could do it from day one; nothing ever called it). */
@@ -1046,12 +1234,52 @@ async function renderLibraryTab(panel) {
         Keep tells orbit to stop asking.</p>
       <div id="junk-list" class="junk-list"></div>
     </section>
+    <section class="panel" id="hours-panel">
+      <h2>Hours from other launchers</h2>
+      <p class="hint">GOG Galaxy keeps the hours you played on Xbox, Epic and
+        the other platforms it's connected to. orbit reads them from Galaxy's
+        own file on this PC — no sign-in, nothing online. Each game adds up the
+        hours of every launcher (press the hours on its page to see them, or
+        pick one there); hours you added yourself are never changed, and games
+        only Galaxy knows join your library.</p>
+      <div class="row">
+        <button id="galaxy-import">${icon("download")} Bring in hours from GOG Galaxy</button>
+        <span id="galaxy-status" class="hint"></span>
+      </div>
+    </section>
     <section class="panel">
       <h2>Your lists</h2>
       <p class="hint">Tags, saved views and the collections you made
         yourself. Renaming or deleting one never touches the games in it.</p>
       <div id="lists-box"></div>
     </section>`;
+
+  // One button for every hour GOG Galaxy knows; re-runnable
+  const galaxyBtn = panel.querySelector("#galaxy-import");
+  const galaxyStatus = panel.querySelector("#galaxy-status");
+  const gamesWord = (n) => `${n} ${n === 1 ? "game" : "games"}`;
+  const drawGalaxy = (st) => {
+    galaxyBtn.disabled = !st.installed;
+    galaxyStatus.textContent = !st.installed
+      ? "GOG Galaxy isn't installed on this PC."
+      : st.last ? `Last brought in ${formatDate(st.last.imported_at)}`
+        + ` — hours for ${gamesWord(st.last.games)}.` : "";
+  };
+  getGalaxyHours().then(drawGalaxy).catch(() => { /* offline: the row stays as drawn */ });
+  galaxyBtn.addEventListener("click", async () => {
+    galaxyBtn.disabled = true;
+    galaxyStatus.textContent = "Reading GOG Galaxy…";
+    try {
+      const res = await importGalaxyHours();
+      galaxyStatus.textContent = `Done — hours for ${gamesWord(res.games)}`
+        + (res.added ? `; ${gamesWord(res.added)} only Galaxy knew joined your library.` : ".");
+      if (res.added) refreshSidebarNav({ games: true });
+    } catch (err) {
+      galaxyStatus.textContent = err.message;
+    } finally {
+      galaxyBtn.disabled = false;
+    }
+  });
 
   const junkPanel = panel.querySelector("#junk-panel");
   const junkList = panel.querySelector("#junk-list");
@@ -1066,7 +1294,8 @@ async function renderLibraryTab(panel) {
       row.className = "junk-row";
       row.innerHTML = `
         ${g.cover_path
-          ? `<img loading="lazy" src="${esc(mediaUrl(g.cover_path, WIDTHS.thumb))}" alt="">`
+          ? `<img loading="lazy" src="${esc(mediaUrl(g.cover_path, WIDTHS.thumb))}"
+              style="${focusStyle(g, g.cover_path)}" alt="">`
           : '<span class="junk-noart"></span>'}
         <div class="junk-t"><b>${esc(g.title)}</b>
           <span>${esc(providerLabel(g.provider))} · no way to launch it</span></div>
@@ -1305,7 +1534,8 @@ function mountBenched(panel) {
     retryAll.hidden = benched.length < 2;   // pointless for a single game
     list.innerHTML = benched.map((g) => {
       const thumb = g.cover_path
-        ? `<img class="fq-thumb" loading="lazy" src="${esc(mediaUrl(g.cover_path, WIDTHS.thumb))}" alt="">`
+        ? `<img class="fq-thumb" loading="lazy" src="${esc(mediaUrl(g.cover_path, WIDTHS.thumb))}"
+            style="${focusStyle(g, g.cover_path)}" alt="">`
         : `<div class="fq-thumb fq-ph"></div>`;
       const tries = `${g.match_strikes} tr${g.match_strikes === 1 ? "y" : "ies"}`;
       const sub = `${esc(providerLabel(g.provider))} · gave up after ${tries} · ${REASON[g.match_status] || esc(g.match_status)}`;
@@ -1314,7 +1544,7 @@ function mountBenched(panel) {
         <span class="fq-main"><span class="fq-name">${esc(g.title)}</span>
           <span class="fq-sub">${sub}</span></span>
         <span class="fqb-actions">
-          <!-- r7-match-list: the list used to be a dead end — it told you a
+          <!-- match list: the list used to be a dead end — it told you a
                game couldn't be matched and gave you nowhere to go. This opens
                the Fix match box already searching for the title. -->
           <a class="fqb-fix" href="#/game/${g.id}/fix">Fix match</a>
@@ -1360,7 +1590,8 @@ function mountFetchQueue(panel) {
   let last = null;            // last queue state, to re-render on a filter click
   const expanded = new Set(); // ids whose detail is open — survive the 1.8s re-render
   const thumb = (g) => g.cover_path
-    ? `<img class="fq-thumb" loading="lazy" src="${esc(mediaUrl(g.cover_path, WIDTHS.thumb))}" alt="">`
+    ? `<img class="fq-thumb" loading="lazy" src="${esc(mediaUrl(g.cover_path, WIDTHS.thumb))}"
+        style="${focusStyle(g, g.cover_path)}" alt="">`
     : `<div class="fq-thumb fq-ph"></div>`;
   const row = (it) => {
     const g = byId.get(it.id) || {};
@@ -1481,35 +1712,9 @@ function renderGeneral(panel, s) {
   panel.innerHTML = `
     <section class="panel">
       <h2>Metadata API keys <span class="hint">(free, one-time setup)</span></h2>
-      <p class="ds-status">
-        <span class="ds ${s.igdb_client_id && s.igdb_client_secret ? "on" : "off"}">IGDB ${s.igdb_client_id && s.igdb_client_secret ? "connected" : "not set up"}</span>
-        — game details (summary, genres, release date, time to beat), covers
-        &amp; screenshots, Fix match and the collection series checklist.<br>
-        <span class="ds ${s.sgdb_api_key ? "on" : "off"}">SteamGridDB ${s.sgdb_api_key ? "connected" : "not set up"}</span>
-        — covers, backgrounds, logos &amp; icons.<br>
-        <span class="ds ${s.itad_api_key ? "on" : "off"}">IsThereAnyDeal ${s.itad_api_key ? "connected" : "not set up"}</span>
-        — cheapest-key prices &amp; Epic sales (optional).
-      </p>
       <p class="hint">Each key works on its own. With both, SteamGridDB's art
         comes first and IGDB fills in the details and anything it lacks.</p>
-      <p class="hint">IGDB: create a Twitch dev application at
-        ${ext("https://dev.twitch.tv/console/apps", "dev.twitch.tv/console/apps")}
-        — OAuth redirect: <b>https://localhost</b> (must be https; it's never
-        used), Client Type: <b>Confidential</b>. After creating, open the app:
-        copy the <b>Client ID</b>, then press <b>New Secret</b> and copy it.<br>
-        SteamGridDB: log in with Steam at
-        ${ext("https://www.steamgriddb.com", "steamgriddb.com")} → Profile →
-        Preferences → API → generate key.<br>
-        IsThereAnyDeal (optional, for cheapest-key prices + Epic sales): register an
-        app at ${ext("https://isthereanydeal.com/apps/", "isthereanydeal.com/apps")} →
-        copy the API key.</p>
-      <label>IGDB Client ID <input id="igdb-id" value="${esc(s.igdb_client_id)}"></label>
-      <label>IGDB Client Secret <input id="igdb-secret" type="password"
-             value="${esc(s.igdb_client_secret)}"></label>
-      <label>SteamGridDB API key <input id="sgdb-key" type="password"
-             value="${esc(s.sgdb_api_key)}"></label>
-      <label>IsThereAnyDeal API key <input id="itad-key" type="password"
-             value="${esc(s.itad_api_key || "")}"></label>
+      <div id="key-cards"></div>
       <label class="check-row"><input type="checkbox" id="official-only"
              ${s.official_stores_only ? "checked" : ""}>
         Official stores only — ignore key resellers when checking prices
@@ -1541,13 +1746,26 @@ function renderGeneral(panel, s) {
   // and typed keys vanished without a word on leaving. Now the checkbox saves
   // itself, a Fetch saves typed keys first, and leaving with unsaved keys
   // says so.
-  const KEY_FIELDS = [["#igdb-id", "igdb_client_id"],
-    ["#igdb-secret", "igdb_client_secret"], ["#sgdb-key", "sgdb_api_key"],
-    ["#itad-key", "itad_api_key"]];
-  const saved = Object.fromEntries(KEY_FIELDS.map(([, k]) => [k, s[k] || ""]));
-  const typedKeys = () => Object.fromEntries(KEY_FIELDS.map(([sel, k]) =>
-    [k, panel.querySelector(sel).value.trim()]));
-  const unsaved = () => KEY_FIELDS.some(([, k]) => typedKeys()[k] !== saved[k]);
+  // The boxes are the API key assistant's (js/key-assistant.js): a key it
+  // recognises — copied in the browser, or pasted — is saved at once, just
+  // that key; a key TYPED by hand still waits for Save, as before.
+  const KEY_FIELDS = ["igdb_client_id", "igdb_client_secret", "sgdb_api_key",
+    "itad_api_key"];
+  const saved = Object.fromEntries(KEY_FIELDS.map((k) => [k, s[k] || ""]));
+  const keyCards = mountKeyAssistant(panel.querySelector("#key-cards"), {
+    values: s,
+    ids: { igdb_client_id: "igdb-id", igdb_client_secret: "igdb-secret",
+           sgdb_api_key: "sgdb-key", itad_api_key: "itad-key" },
+    onFill: async (key, value) => {
+      if (saved[key] !== value) {
+        await patchSettings({ [key]: value });
+        saved[key] = value;
+      }
+      return true;
+    },
+  });
+  const typedKeys = () => keyCards.values();
+  const unsaved = () => KEY_FIELDS.some((k) => typedKeys()[k] !== saved[k]);
   const saveKeys = async () => {
     const keys = typedKeys();
     await patchSettings(keys);
@@ -1654,9 +1872,12 @@ function bindDisplay(panel, d, pairs) {
   }
 }
 
+// The Shelf's three looks, named as the design names them.
+const SHELF_STYLE_OPTIONS = [["glide", "Glide (default)"], ["orbit", "Orbit"], ["spines", "Spines"]];
+
 function renderDisplay(panel, s) {
   const d = s.display ?? {};
-  d.poster_size ??= "m"; d.library_view ??= "grid";
+  d.poster_size ??= "m"; d.library_view ??= "grid"; d.shelf_style ??= "glide";
   d.show_titles ??= false; d.merge_duplicates ??= true;
   d.default_sort ??= "title";
   panel.innerHTML = `
@@ -1672,6 +1893,11 @@ function renderDisplay(panel, s) {
         <select id="library-view">
           <option value="grid" ${d.library_view === "grid" ? "selected" : ""}>Cover grid (default)</option>
           <option value="list" ${d.library_view === "list" ? "selected" : ""}>List</option>
+          <option value="shelf" ${d.library_view === "shelf" ? "selected" : ""}>Shelf</option>
+        </select></label>
+      <label>Shelf style
+        <select id="shelf-style">${SHELF_STYLE_OPTIONS.map(([v, label]) =>
+          `<option value="${v}" ${d.shelf_style === v ? "selected" : ""}>${label}</option>`).join("")}
         </select></label>
       <label>Library sorts by
         <select id="default-sort">${SORTS.map(([v, label]) =>
@@ -1682,16 +1908,16 @@ function renderDisplay(panel, s) {
       <label class="check-row"><input type="checkbox" id="merge-duplicates"
         ${d.merge_duplicates ? "checked" : ""}> Merge the same game owned on
         several platforms into one tile</label>
-      ${/* The "12/40" on a cover, and its switch, are gone (round 16). An
-             earlier round put it there on request and round 16 took it off on
-             request — "remove the Achievements on the Cards". The number
+      ${/* The "N/M" count on a cover, and its switch, are gone. It was
+             added on request and later taken off on request. The number
              still lives on the Achievements screen and on the game's own page,
              so nothing is lost; the wall is pure artwork. Bring it back by
              restoring `achievementChip(achProgress[g.id])` in library.js. */""}
       <p class="hint">Changes apply the next time you open the library.</p>
     </section>`;
   bindDisplay(panel, d, [["#poster-size", "poster_size"],
-    ["#library-view", "library_view"], ["#default-sort", "default_sort"],
+    ["#library-view", "library_view"], ["#shelf-style", "shelf_style"],
+    ["#default-sort", "default_sort"],
     ["#show-titles", "show_titles"], ["#merge-duplicates", "merge_duplicates"],
   ]);
 }
@@ -1718,7 +1944,7 @@ function renderHomeTab(panel, s) {
     </section>
     <section class="panel">
       <h2>Row order</h2>
-      ${/* "(wave 8)" was a build-plan number that reached the screen (round 13).
+      ${/* A development label once reached the screen here.
             Nothing in the UI names orbit's own development. */""}
       <p class="hint" style="margin-bottom:8px">Arrange Home yourself
         — ↑/↓ moves a shelf; the order applies instantly on the next Home
@@ -1753,7 +1979,7 @@ function renderHomeTab(panel, s) {
     });
   }
 
-  // round 6: the "not interested" list, with the titles spelled out so it
+  // The "not interested" list, with the titles spelled out so it
   // isn't a mystery box of ids
   (async () => {
     const ids = d.home_excluded || [];
@@ -1775,7 +2001,7 @@ function renderHomeTab(panel, s) {
     });
   })();
 
-  // wave 8: the user's own shelf order (home-order.js merges unknowns back)
+  // The user's own shelf order (home-order.js merges unknowns back)
   (async () => {
     const { HOME_ROW_ORDER, orderRows } = await import("../home-order.js");
     const listEl = panel.querySelector("#home-order-list");

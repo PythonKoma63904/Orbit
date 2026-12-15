@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 # Every API key in settings.json. "Include my API keys" is the only thing that
 # puts them in a backup, and a restore never blanks one with a backup's empty
 # value. `itad_api_key` was missing for its whole life, so it rode along in
-# every backup whichever way the box was set (audit PERS-07).
+# every backup whichever way the box was set.
 SECRET_KEYS = ("igdb_client_id", "igdb_client_secret", "sgdb_api_key",
                "itad_api_key")
 
@@ -46,13 +46,17 @@ SECRET_KEYS = ("igdb_client_id", "igdb_client_secret", "sgdb_api_key",
 # now (changed under a running app it breaks the one-window check and orbit://
 # links until a restart, and nothing on screen offers it), and the mirror of the
 # Windows startup entry, which a restore does not touch. `store_region` is the
-# country whose prices this PC asks for (r27): "follow Windows" is a statement
+# country whose prices this PC asks for: "follow Windows" is a statement
 # about THIS machine's region, and a backup made in Germany restored on a PC in
 # Britain must not turn its prices German. `handheld` is whether this PC is a
-# gaming handheld (r35): a desktop's backup restored on a Legion Go must not
-# tell the Legion Go it is a desktop.
+# gaming handheld: a desktop's backup restored on a Legion Go must not
+# tell the Legion Go it is a desktop. The couch screen and sound output
+# are this PC's monitor and audio device ids, meaningless anywhere
+# else; whether to put them back afterwards is the user's choice and travels.
 THIS_PC_KEYS = (("port",), ("autostart", "enabled"), ("store_region",),
-                ("handheld",))
+                ("handheld",), ("couch_devices", "screen"),
+                ("couch_devices", "screen_name"), ("couch_devices", "sound"),
+                ("couch_devices", "sound_name"))
 
 # A refused rename (another thread's handle on the library, a picture being
 # served) is retried this many times, this far apart, before giving up cleanly.
@@ -91,8 +95,8 @@ def _move(src: Path, dest: Path) -> None:
 
     On Windows one open SQLite connection is enough to stop `library.db` being
     replaced, and one open picture is enough to stop the folder it sits in
-    being renamed (`PermissionError [WinError 5]`, both measured — audit
-    PERS-01). orbit's readers open-use-close, so the window is short but real:
+    being renamed (`PermissionError [WinError 5]`, both measured).
+    orbit's readers open-use-close, so the window is short but real:
     the scan scheduler holds a connection across a whole network sync, the
     achievement poller takes one every 90 seconds while a game runs, and
     /media streams pictures. Wait for the handle; the caller decides what
@@ -134,12 +138,11 @@ def library_counts(db_path: Path) -> dict:
 def settings_fingerprint(settings: dict) -> str:
     """A short hash of the choices a backup's settings hold.
 
-    Two things are left out, so the answer moves only when the USER changes
+    Two things are left out, so the answer moves only when the user changes
     something. The API keys: whether a backup carries them is a checkbox, not a
     change. And every value still at orbit's default: the hash used to be taken
     over the settings MERGED with the defaults, so the first release to add a
-    setting made every older backup report "settings changed" when nothing had
-    (audit PERS-16).
+    setting made every older backup report "settings changed" when nothing had.
     """
     chosen = _chosen(config.DEFAULT_SETTINGS, settings or {})
     for key in SECRET_KEYS:
@@ -230,7 +233,7 @@ def backup_status(base: Path, dest_dir: Path | None = None) -> dict:
 
 def save_base(base: Path, settings: dict) -> Path:
     """Where save-game snapshots live (`<this>/save-backups/<game id>/`): the
-    folder picked under Settings → Backup & data, or orbit's data folder.
+    folder the user picked under Settings → Backup & data, or orbit's data folder.
     The one rule — the save-snapshot routes ask it too."""
     dest = (settings.get("save_backup") or {}).get("dest")
     return Path(dest) if dest else Path(base)
@@ -238,9 +241,10 @@ def save_base(base: Path, settings: dict) -> Path:
 
 def _derived(rel: str) -> bool:
     """Files a backup leaves out: the thumbnail cache (rebuilt on demand, and
-    tens of MB on a real library — audit PERS-21) and temp files a crash left
-    half-written."""
-    return rel.split("/", 1)[0] == ".thumbs" or rel.endswith(".tmp")
+    39 MB on a real library), the moving-cover cache (up to
+    200 MB, fetched again the next time a cover is pointed at —
+    app/moving_covers.py) and temp files a crash left half-written."""
+    return rel.split("/", 1)[0] in (".thumbs", ".moving") or rel.endswith(".tmp")
 
 
 def _add_tree(z: zipfile.ZipFile, root: Path, prefix: str, **kw) -> None:
@@ -254,7 +258,7 @@ def _add_tree(z: zipfile.ZipFile, root: Path, prefix: str, **kw) -> None:
 def _consistent_db_copy(src_db: Path, dest_path: Path) -> None:
     """Copy the DB safely while the app may be using it (SQLite backup API),
     through the app's one connection factory: this was the only bare
-    sqlite3.connect in the app — no busy_timeout, no WAL (audit PERS-19)."""
+    sqlite3.connect in the app — no busy_timeout, no WAL."""
     src = db.connect(src_db)
     dst = db.connect(dest_path)
     try:
@@ -267,7 +271,7 @@ def _consistent_db_copy(src_db: Path, dest_path: Path) -> None:
 def _temp(dest_dir: Path, prefix: str, suffix: str) -> Path:
     """A temp file of our own. Fixed names (`.backup-<minute>.db`,
     `<zip>.part`) were shared by two exports in the same minute — a
-    double-click on Export — and both failed (audit PERS-15)."""
+    double-click on Export — and both failed."""
     fd, name = tempfile.mkstemp(dir=dest_dir, prefix=prefix, suffix=suffix)
     os.close(fd)
     return Path(name)
@@ -287,7 +291,7 @@ def export_backup(base: Path, dest_dir: Path, *, include_secrets: bool = False) 
     # ones — and because `manifest.json` is written THIRD, before the thousands
     # of media entries, it was present and readable, so `read_manifest` and
     # /api/backup/inspect both reported the truncated file as a healthy backup
-    # (measured, round 23). The one restored from a year later is the one
+    # (measured). The one restored from a year later is the one
     # with the DB and almost none of the art.
     part = _temp(dest_dir, zip_path.name + ".", ".part")
     try:
@@ -315,7 +319,7 @@ def export_backup(base: Path, dest_dir: Path, *, include_secrets: bool = False) 
             z.write(tmp_db, "library.db")
             z.writestr("settings.json", json.dumps(settings, indent=2))
             _add_tree(z, base / "media", "media")
-            # the save-game snapshots (audit PERS-14) — zips already, so stored
+            # the save-game snapshots — zips already, so stored
             _add_tree(z, snapshots, "save-backups",
                       compress_type=zipfile.ZIP_STORED)
             # last, so a truncated archive can never carry a valid manifest
@@ -356,7 +360,7 @@ def restored_settings(current: dict, theirs: dict) -> dict:
       it.
     - An API key comes back only when the backup carries it — one made without
       them (the default) has them blank, and restoring that used to wipe the
-      user's keys (audit PERS-06).
+      user's keys.
     - `THIS_PC_KEYS` stay as they are here.
     """
     out = _lay_over(config.DEFAULT_SETTINGS, current, theirs)
@@ -418,7 +422,7 @@ def _stage_library(z: zipfile.ZipFile, incoming: Path) -> tuple[int, int]:
 
     The migration used to run after the swap, outside the try: a backup whose
     library could not be opened or migrated replaced the library and its
-    artwork, and only then failed (audit PERS-13).
+    artwork, and only then failed.
     """
     with z.open("library.db") as src, open(incoming, "wb") as dst:
         shutil.copyfileobj(src, dst)

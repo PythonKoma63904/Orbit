@@ -1,0 +1,19 @@
+/* Moving covers (`display.moving_covers`, off by default).
+   The animated picture is a layer laid EXACTLY over a still cover while the
+   pointer is on it (or it has couch focus) — js/moving-covers.js gives it the
+   still's own box in px and copies the still's object-fit/-position,
+   transform and filter, so nothing here sizes or frames it. Inside the card's
+   `overflow: hidden` and under its badges (it is inserted right after the
+   still, before them), and it never takes the pointer: the card's own hover,
+   lift, tilt and click are untouched. The fade is opacity only, and the layer is REMOVED when the cover is left — the wall at rest
+   holds no animated image at all. */
+.moving-cover {
+  position: absolute;
+  display: block;
+  margin: 0;
+  max-width: none;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .16s ease;
+}
+.moving-cover.on { opacity: 1; }

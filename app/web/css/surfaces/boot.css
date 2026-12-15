@@ -3,17 +3,17 @@
    Why this exists: `app.js` is a module with 70-odd dependencies, and the
    first view then fetches the library and its artwork. Until all of that has
    landed the shell is an empty sidebar and a blank `#view`, so the window sat
-   there saying nothing for as long as ten seconds, with no sign that it was
-   loading at all. This covers that gap with the orbit mark
+   there saying nothing for as long as ten seconds (which is what it looked like). This covers that gap with the orbit mark
    turning and a line naming the step actually in progress.
 
    It lives in the MARKUP (index.html), not in a view: every view module is
    downstream of the wait it is covering, so anything JS-built would appear
    only once the wait was already over.
 
-   The mark reuses the `ol-*` classes the brand logo and `orbitSpinner()`
-   already paint with (loading-and-dialogs.css owns their colour) — one mark,
-   three sizes, not a fourth drawing of the same thing. */
+   The mark is `orbitMark()` (js/orbit-mark.js), written out in index.html for
+   the first paint — the same drawing as the sidebar and `orbitSpinner()`, not
+   a fourth one. It is a LOADING mark (`om-busy`), so "orbit logo: Still"
+   leaves it moving. */
 
 #boot {
   position: fixed;
@@ -42,8 +42,8 @@
 }
 
 /* The mark is the subject of this screen, so it is sized to be looked at —
-   the sidebar wears the same drawing at 30px. */
-#boot .boot-mark { width: 168px; height: 168px; }
+   the sidebar wears the same drawing at 44–74px. */
+#boot .boot-mark { --om-size: 168px; }
 
 #boot .boot-word {
   margin: 0;
@@ -65,8 +65,8 @@
 }
 
 /* The flavour line (index.html rotates it). Quieter than the step above it, so
-   the two never compete: the real step is what the user reads, this is only
-   what tells them the window is alive while orbit has nothing true to report. Same
+   the two never compete: the real step is what the user reads, this is only what
+   tells the user the window is alive while orbit has nothing true to report. Same
    fixed height rule — "Deliberating…" and "Mulling it over…" must not move the
    mark between them. */
 #boot .boot-flavour {
@@ -79,10 +79,10 @@
 
 /* Dismissal: fade, then `hidden` takes it out of the layout for good.
    `[hidden] { display: none !important }` is stated once in tokens-and-base
-   — this file must never restate it. */
+   — this file must never restate it . */
 #boot.boot-out { opacity: 0; pointer-events: none; }
 
 /* The halo is the only thing that would keep animating behind a frozen mark,
    and `#boot` is gone before the app's own reduce-motion switch is read, so
-   the transition above is all the motion there is. theme.js pauses the SVG
-   timeline itself (animateMotion ignores CSS). */
+   the transition above is all the motion there is. The mark's planets are CSS
+   animations (orbit-mark.js), so the reduce-motion switch reaches them too. */

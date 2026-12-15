@@ -1,9 +1,8 @@
 """The start-up screen: the window must never sit there saying nothing.
 
-The complaint (2026-08-26): loading itself is fine, but the window does not
-say that anything is loading. A cold start spends seconds fetching ~70 JS
-modules, then the library, then its artwork, and until this landed the window
-showed an empty sidebar and a blank `#view` for the whole of it.
+Reported in use: the window said nothing while it loaded. A cold start spends seconds fetching ~70 JS modules, then the
+library, then its artwork, and until this landed the window showed an empty
+sidebar and a blank `#view` for the whole of it.
 
 Four things have to hold, and each one failed in a way a screenshot would have
 called fine:
@@ -53,9 +52,9 @@ def test_the_startup_screen_lives_in_the_shell_not_in_a_view():
         "it now appears only after the wait it is supposed to cover.")
     assert 'id="boot-step"' in html, "the step line is missing from the shell"
     # the mark must be the real one, not a fourth drawing of it
-    assert "ol-planet" in html.split('id="boot"')[1][:1200], (
-        "the start-up mark should wear the same ol-* classes as the sidebar "
-        "brand and orbitSpinner() — one mark, not a new one")
+    assert 'class="orbit-mark' in html.split('id="boot"')[1][:2400], (
+        "the start-up mark should be orbitMark() (js/orbit-mark.js), like the "
+        "sidebar brand and orbitSpinner() — one mark, not a new one")
 
 
 def test_the_startup_screen_is_styled_by_a_real_surface():
@@ -110,7 +109,8 @@ def booted(app_url):
           opacity: +getComputedStyle(box).opacity,
           w: Math.round(box.getBoundingClientRect().width),
           h: Math.round(box.getBoundingClientRect().height),
-          spinning: !!box.querySelector('animateMotion'),
+          spinning: !!box.querySelector('.orbit-mark') && box.querySelector('.orbit-mark')
+            .getAnimations({ subtree: true }).some(a => a.playState === 'running'),
         } : null;
         if (!line) return;
         window.__bootSteps.push(line.textContent.trim());
@@ -200,7 +200,7 @@ def test_the_startup_screen_does_not_shadow_the_sidebar_brand(booted):
 def test_the_step_line_names_what_is_loading(booted):
     """It must actually report progress, not show one frozen word.
 
-    The requirement is "Loading and then whatever it loads", so this fails if
+    The request was for "Loading" and then whatever it loads, so this fails if
     the line never changes — which is exactly what a hardcoded caption, or a
     `bootStep()` nobody calls, would look like on screen.
     """
@@ -241,11 +241,9 @@ def test_the_startup_screen_never_outlives_a_broken_boot():
 
 
 def test_the_flavour_line_is_a_second_line_and_starts_before_any_module():
-    """The request (2026-09-08), after watching a cold start: write to the
-    window what is currently being loaded — and where that is not possible,
-    instead of a boring 'Loading...', some playful text such as 'Currently
-    cooking as fast as possible', the way an AI chat says Cooking...,
-    Thinking..., Deliberating... while you wait.
+    """Reported in use, after watching a cold start: the window should say what it
+    is loading. A filler line that rotates while nothing can be named was also
+    suggested, and this test covers both.
 
     Both, not either: `#boot-step` keeps naming the step whenever orbit really
     knows it, and `#boot-flavour` carries the stretch where it honestly does

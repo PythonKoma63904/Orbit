@@ -1,5 +1,6 @@
-/* ---- game journal ("where was I?") ------------------------------------- */
-.journal-panel .jr-hint { font-size: .8rem; font-weight: 400;
+/* ---- Game journal ("where was I?") -------------------------------- */
+/* …and the Your mods count beside its heading — one hint style */
+.journal-panel .jr-hint, .mods-section .jr-hint { font-size: .8rem; font-weight: 400;
   color: var(--text-faint); margin-left: 10px; }
 .jr-composer { background: var(--surface-2); border: 1px solid var(--line);
   border-radius: 11px; padding: 12px; margin-bottom: 14px; }

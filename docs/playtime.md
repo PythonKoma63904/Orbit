@@ -93,3 +93,29 @@ zipped into `<save base>/save-backups/<game id>/` whenever one of its
 sessions ends; the newest `save_backup.keep` (default 5) are kept. Routes:
 `GET/PUT/DELETE /api/games/<id>/save-backup`, `…/save-backup/run`,
 `…/save-backup/restore`.
+
+## Hours from every source
+
+A game can have hours from three kinds of source: what orbit timed
+(`total_playtime_secs`), the store account's lifetime number
+(`account_playtime_secs`), and imported numbers in `playtime_sources`
+(migration 0035), one row per game per source such as `galaxy:xbox`.
+`games_repo.effective_playtime` decides the one number every page shows:
+the SUM of every launcher, or the single source chosen on the game page
+(`games.playtime_pick`). One launcher read twice counts once: the game's own
+store is taken as the larger of its two readings (the account number and
+GOG Galaxy's reading of the same store). The browser's
+`game-signals.js effectiveSecs` mirrors it; both are tested against the same
+table, `tests/js/fixtures/playtime-cases.json`.
+
+**GOG Galaxy import** (`app/galaxy_hours.py`, Settings → Your library →
+*Bring in hours from GOG Galaxy*). GOG Galaxy 2.0 stores per-platform hours
+in `C:\ProgramData\GOG.com\Galaxy\storage\galaxy-2.0.db`. orbit copies
+that file (and its `-wal`) to a temporary folder, reads the copy, and only
+then writes its own database, in one transaction. Galaxy releases are
+matched by release key, then by Galaxy's `allGameReleases` list, then by
+normalised title; a played game with no match is added to the library
+(owned, not installed; Xbox games keyed by `titleId`). The import never
+changes orbit's own timed hours, the account number, hand-entered hours or a
+game's title. After the first manual import, the scheduled scan re-reads the
+file when its size or modification time changes.

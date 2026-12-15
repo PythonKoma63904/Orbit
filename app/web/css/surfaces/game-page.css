@@ -10,7 +10,7 @@
   height: 100vh;
   background-size: cover;
   background-position: center top;
-  /* R1: decorative fixed layers must not eat the wheel over the side margins —
+  /* Decorative fixed layers must not eat the wheel over the side margins —
      otherwise Chromium routes the scroll to the (overflow:hidden) root. */
   pointer-events: none;
 }
@@ -44,8 +44,8 @@
   position: relative;
   z-index: 1;
   padding: 18px 34px 48px;
-  /* NO max-width (F7). It was capped at 1180px, then 1500px "to
-     use the screen" — which in a 4K window parked the page in the middle with
+  /* NO max-width. It was capped at 1180px, then 1500px "to
+     use the screen" — which on a 4K window parked the page in the middle with
      2,300px of dead margin. Only PROSE keeps a measure (`.summary` is 72ch);
      the page, the gallery and the panels use the window they are given. */
   margin: 0 auto;
@@ -53,7 +53,7 @@
   /* This is the container the two-column breakpoint below asks. The old
      breakpoint was `@media (max-width: 1000px)` — the WINDOW — but the rail
      takes 230–420px of it, so at a 1024px window the gallery column was 408px
-     (208px with the rail dragged out) under a 432px-tall stage (V2-16).
+     (208px with the rail dragged out) under a 432px-tall stage.
      `inline-size` only: it contains the width, never the height, and nothing
      inside is `position: fixed` (the lightbox and the modals are siblings). */
   container: game / inline-size;
@@ -65,6 +65,11 @@
 .ctrl-chip.ctrl-partial { color: #e0a23f; }
 .ctrl-chip.ctrl-none { color: #e0653f; }
 .ctrl-chip.ctrl-unknown { color: var(--text-dim); }
+/* How many can play: the selects' own pill (.sel-btn), so it reads
+   as one more fact the user can correct. A "?" is the warn colour — the one thing in
+   the row asking the user for something. */
+.players-btn.unknown { color: var(--warn); }
+.players-btn.unknown svg { color: var(--warn); }
 
 .game-top {
   display: flex;
@@ -74,7 +79,7 @@
 }
 .game-top-actions { display: flex; gap: 10px; }
 
-/* labelled back pill (replaces the bare floating arrow that was reported) */
+/* labelled back pill (replaces the bare floating arrow) */
 .back-pill {
   display: inline-flex;
   align-items: center;
@@ -110,17 +115,49 @@
 }
 
 .game-head { text-align: center; margin-bottom: 5vh; position: relative; }
-.game-cta { margin-top: 22px; }
+/* Play's row. A centred flex row that wraps WITH a row gap: as inline
+   buttons it wrapped (a narrow window, play actions, the update chip) with the
+   second line 2px under the first, and the play actions sat 3.5px below Play.
+   The 4.5px column gap is the space the inline row had between buttons. */
+.game-cta { margin-top: 22px; display: flex; flex-wrap: wrap; justify-content: center;
+  align-items: center; gap: 8px 4.5px; }
+/* "Still refundable on Steam": one quiet line under Play, on the
+   same dark glass as the chips above it (it sits on the hero art, so its text
+   is fixed light in every theme). Amber in the last 15 minutes or day. A flex
+   row that wraps, so a narrow window puts the link under the words instead of
+   pushing either off the page. */
+.refund-line { display: flex; flex-wrap: wrap; justify-content: center;
+  align-items: center; gap: 6px 10px; margin-top: 14px; font-size: 13px; }
+.refund-line .refund-text { display: inline-flex; align-items: center; gap: 7px;
+  max-width: 100%; padding: 5px 12px; border-radius: 999px;
+  background: #00000070; backdrop-filter: blur(6px); color: #cbd5e1; }
+.refund-line .refund-text b { color: #e9eaf0; font-weight: 600; }
+.refund-line.amber .refund-text { color: var(--warn); box-shadow: inset 0 0 0 1px #e0a23c66; }
+.refund-line.amber .refund-text b { color: var(--warn); }
+.refund-link { display: inline-flex; align-items: center; gap: 5px; padding: 4px 2px;
+  border: 0; background: none; color: #cbd5e1; font: inherit; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px; text-shadow: 0 1px 8px #000d; }
+.refund-link:hover { color: #fff; }
+/* "Update waiting" beside Play: a quiet chip on the refund line's
+   dark glass, text fixed light because it sits on the hero art in every theme.
+   A button (it opens Steam's downloads), so it lights on hover — never lifts. */
+.update-chip { display: inline-flex; align-items: center; gap: 7px;
+  height: 34px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid #ffffff2e; background: #00000070; backdrop-filter: blur(6px);
+  color: #cbd5e1; font-size: 13px; font-weight: 600; white-space: nowrap;
+  transition: background .12s, color .12s; }
+.update-chip svg { flex: none; color: #9fb4d8; }
+.update-chip:hover { background: #000000a6; color: #fff; }
 /* the source badge sits inline, centred, just above the title here */
 .game-head .src-badge {
-  /* `relative`, NOT `static` (round 17). The library's badge is absolutely
+  /* `relative`, NOT `static`. The library's badge is absolutely
      positioned on a cover; here it sits inline above the title, and `static`
      was how that was undone. But `[data-tip]` needs a positioned host — a
      `::after` on a static element cannot be lifted, so the badge carried
      `z-index: 3` that did nothing and its "From Steam" tooltip painted UNDER
-     the Steam chip and the rating stars beside it — a screenshot showed the
-     word cut to "From".
-     The utility-position rule from the other side: that rule says a utility
+     the Steam chip and the rating stars beside it. A screenshot showed the word
+     cut to "From".
+     A related rule, seen from the other side: a utility
      setting `position` must sit above the components; this is a COMPONENT
      setting `position` and quietly disabling the utility. `relative` with no
      offsets lays out identically to `static`. */
@@ -170,12 +207,12 @@
   cursor: pointer;
 }
 /* The option list is drawn by WINDOWS, and this rule was forcing it white on a
-   black app — it was reported as a bad-looking, Windows-XP-style dropdown
-   (round 14, on Sort by AND on both game-page selects).
-   `html { color-scheme: dark }` has been declared since round 10, so
+   black app — "bad looking dropdown menu especially because windowsxp
+   dropdown" (reported on Sort by AND on both game-page
+   selects). `html { color-scheme: dark }` has been declared for a long time, so
    the platform draws a dark list on its own the moment nobody overrides it.
-   The native-surfaces rule's other half: if it looks like Windows drew it,
-   Windows did — and here we were handing Windows the paint. */
+   The other half: if it looks like Windows drew it, Windows did —
+   and here we were handing Windows the paint. */
 .game-sub select option { color: var(--text); background: var(--panel-solid); }
 .game-head .completion-seg button {
   color: #cbd5e1; background: #ffffff12; border-color: #ffffff2e;
@@ -211,7 +248,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 9px;
   padding: 6px;
-  box-shadow: var(--shadow-2);   /* a dropdown (F4) — made of light on oled */
+  box-shadow: var(--shadow-2);   /* a dropdown — made of light on oled */
   z-index: 6;
 }
 #edit-dropdown button {
@@ -245,8 +282,8 @@
 }
 /* One column when the GALLERY would be narrower than ~560px — i.e. when the
    page's own content box is under 880px (560 + the rail + the gap). Asked of
-   the page, not the window, so it follows the rail the user drags (180–420px)
-   and tiled/snapped windows: 1100px with the rail at 230 is a
+   the page, not the window, so it follows the rail the user drags (180–420px) and the
+   tiled/snapped windows the user really uses: 1100px with the rail at 230 is a
    802px box, 1280px with the rail at 420 is 792px, and both were two columns
    with a ~480px stage. The stage and the rail keep their proportions; only
    where the rail sits changes. */
@@ -254,14 +291,14 @@
   .game-main { --gal-w: 100cqw; grid-template-columns: 1fr; }
 }
 
-/* feedback round: everything except the rail lives in the LEFT column, so
+/* Everything except the rail lives in the LEFT column, so
    the page has no dead space under the gallery while the rail runs long */
 .game-left { min-width: 0; display: flex; flex-direction: column; }
 .game-left .panel { margin-left: 0; margin-right: 0; }
 /* the similar shelf reads smaller + never scrolls vertically */
 /* compact fixed-size cards; the card AND its art match the 122px column,
-   or the wider default .poster width bleeds over the next card
-   (feedback: the strip rendered as clipped slices) */
+   or the wider default .poster width bleeds over the next card (as seen in a screenshot:
+   the strip rendered as clipped slices) */
 .sim-strip { grid-auto-columns: 122px; grid-template-rows: 176px;
   overflow-y: hidden; }
 .sim-strip .poster { width: 122px; height: 176px; }
@@ -365,6 +402,77 @@
 }
 .rail-empty { color: var(--text-dim); font-size: .95rem; margin-bottom: 10px; }
 .rail-why { color: var(--text-faint); font-size: .82rem; line-height: 1.45; margin-bottom: 12px; }
+/* Which of the numbers above counts everywhere else. The drop-down
+   (js/select.js) takes the rail's whole width, so a long source name shortens
+   with "…" inside its box instead of pushing out of the card. */
+.rail-pick { margin: 4px 0 12px; }
+.rail-pick > span {
+  display: block; margin-bottom: 6px; color: var(--text-faint); font-size: .72rem;
+  text-transform: uppercase; letter-spacing: 1.1px;
+}
+.rail-pick .sel-wrap { display: flex; width: 100%; }
+.rail-pick .sel-btn { width: 100%; justify-content: space-between; }
+.rail-pick .rail-why { margin: 6px 0 0; }
+/* The headline is THE number (every launcher added up) and a button —
+   pressing it opens "hours by launcher" (js/hours-view.js). It reads as the
+   big stat it replaced; the hover fill and the chevron say it can be pressed.
+   The negative margin keeps its text on the rail's left edge with the rows
+   below, the padding gives the fill room around it. No lift: nothing moves. */
+.rail-total {
+  display: block; width: calc(100% + 20px); margin: -8px -10px 6px;
+  padding: 8px 10px; border: 1px solid transparent; border-radius: 10px;
+  background: transparent; color: inherit; text-align: left;
+  transition: background .15s, border-color .15s;
+}
+.rail-total:hover { background: var(--surface-2); border-color: var(--line); }
+.rail-total b { display: block; font-size: 1.7rem; font-weight: 600; }
+.rail-total span {
+  display: inline-flex; align-items: center; gap: 2px;
+  color: var(--text-faint); font-size: .72rem;
+  text-transform: uppercase; letter-spacing: 1.1px;
+}
+.rail-total:hover span { color: var(--accent-hover); }
+
+/* "Hours by launcher" — the one dialog (appPanel) with a list of launchers.
+   The LIST takes the squeeze (css-rules: "exactly one child of a .modal may
+   grow, and it must be allowed to scroll"): `.hbl` and `.hbl-list` both
+   shrink with `min-height: 0`, so the total and the Close row stay inside
+   the panel at every window height. Rows are flex, never grid. */
+.modal.dlg.hours-view {
+  width: 520px; max-width: calc(100 * var(--zvw, 1vw) - 48px);
+}
+.hbl { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+.hbl-list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 4px;
+  flex: 0 1 auto; min-height: 0; overflow-y: auto;
+}
+.hbl-row {
+  display: flex; align-items: center; gap: 12px; flex: 0 0 auto;
+  padding: 9px 12px; border-radius: 10px; background: var(--surface-2);
+}
+.hbl-mark {
+  flex: 0 0 32px; width: 32px; height: 32px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-inset); color: var(--text-dim);
+}
+.hbl-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hbl-name b { font-weight: 600; }
+.hbl-name small { color: var(--text-faint); font-size: .78rem; line-height: 1.35;
+  overflow-wrap: anywhere; }
+.hbl-secs { flex: 0 0 auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* a launcher that recorded nothing, or one the user's pick leaves out of the total */
+.hbl-row.none .hbl-name b, .hbl-row.none .hbl-secs { color: var(--text-dim); font-weight: 500; }
+.hbl-row.none .hbl-secs { font-size: .82rem; }
+.hbl-row.off { opacity: .5; }
+.hbl-total {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  flex: 0 0 auto; margin-top: 10px; padding: 12px 12px 0; border-top: 1px solid var(--line);
+}
+.hbl-total span { color: var(--text-dim); font-size: .88rem; min-width: 0; }
+.hbl-total b { flex: 0 0 auto; font-size: 1.3rem; font-weight: 600; }
+.hbl-why { flex: 0 0 auto; margin: 6px 12px 0; color: var(--text-faint);
+  font-size: .82rem; line-height: 1.45; }
 .facts { display: flex; flex-direction: column; gap: 9px; }
 .fact-row { display: flex; justify-content: space-between; gap: 12px; font-size: .88rem; }
 .fact-row span { color: var(--text-faint); flex: 0 0 auto; }
@@ -386,7 +494,7 @@
 .review-bar span { display: block; height: 100%; background: linear-gradient(90deg, #5ad17f, #6ee7a0); }
 .review-count { color: var(--text-faint); font-size: .75rem; }
 
-/* R1: every stacked game-page section gets the same breathing room (was only
+/* Every stacked game-page section gets the same breathing room (was only
    some — achievements / notes / save backups looked glued together). */
 .about-panel, .dlc-section, .ach-section, .notes-panel, .save-bk-panel,
 .journal-panel, .cap-section, .activity-panel { margin-bottom: 18px; }

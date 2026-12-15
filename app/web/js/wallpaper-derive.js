@@ -20,7 +20,7 @@ import { dedupeGames } from "./shelf-util.js";
  * and arrangement, centred, with a `gap` of bezel between neighbours.
  * The bezel comes out of each screen at that screen's OWN proportions, so a
  * 16:9 panel stays 16:9 on the map however wide the gap: taking `gap` off the
- * width and the height alike drew 16:9 screens at 1.85:1 with the room's 26px
+ * width and the height alike drew the user's screens at 1.85:1 with the room's 26px
  * gap, and a preview cut for a 16:9 screen then lost its top and bottom.
  * (Side-by-side screens are `gap` apart; stacked ones a little less.)
  * @returns [{ id, left, top, width, height }] whole pixels
@@ -99,7 +99,7 @@ export function doneBody(set) {
   return `The picture was enlarged ${worst.toFixed(1)}×, so it may look a little soft.`;
 }
 
-// ---- the Wallpaper room (r25-wp-room) --------------------------------------
+// ---- the Wallpaper room --------------------------------------
 
 /**
  * How tall the room's desk map needs to be: the desk's own proportions at the
@@ -191,4 +191,26 @@ export function screenMarks(screens) {
     out.set(id, { label, tip });
   }
   return out;
+}
+
+// The words a screen's sharpness gets in a list ("sharp" / "a little soft (1.6× upscale)").
+const verdict = (fit) => (fit?.soft ? `a little soft (${qualityPill(fit).text})` : "sharp");
+
+/** The "Set as wallpaper" list's lines, one per screen and, with more than one
+ *  screen, one "across" line — the couch menu and the couch Wallpaper page both
+ *  build their list from this (the server decides the picture; this only words
+ *  it). `data` = GET /api/wallpaper/screens; `pick(screen)` and `span()` are the
+ *  caller's actions. Returns `[{label, do}]`. */
+export function screenLines(data, { pick, span }) {
+  const screens = data?.screens || [];
+  const many = screens.length > 1;
+  return [
+    ...screens.map((s, i) => ({
+      label: `On screen ${i + 1} · ${s.name}${s.primary ? " (main)" : ""} · ${verdict(s.fit)}`,
+      do: () => pick(s) })),
+    ...(many ? [{
+      label: `Across ${screens.length === 2 ? "both" : "all"} screens · ${
+        verdict(screens.find((s) => s.span?.soft)?.span || screens[0].span)}`,
+      do: () => span() }] : []),
+  ];
 }

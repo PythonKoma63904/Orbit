@@ -44,16 +44,16 @@ def _fetch_to(url: str, dest: Path, fetch) -> bool:
 
     Writes through `app.atomic`, which gives every write its own uniquely-named
     temp and retries the final replace. The old code used ONE fixed temp name
-    (`<dest>.tmp`) and replaced in a single attempt, which produced a real crash
-    log twice over: two writers for the same picture shared a
+    (`<dest>.tmp`) and replaced in a single attempt, which produced the user's
+    2026-08-12 crash log twice over: two writers for the same picture shared a
     temp file, and on Windows `os.replace` raises WinError 32 for as long as
-    another process holds the destination open — which for a hero the user had
-    just set as their own artwork is the WebView2 renderer, displaying it.
+    another process holds the destination open — which for a hero the user had just
+    set as the user's own artwork is the WebView2 renderer, displaying it.
 
     A failed refresh is a non-event: whatever is already on disk stays, and
     the picture on screen is the one the user chose. So it is logged as a warning,
     not as an exception with a traceback — an unreachable CDN is not a bug in
-    orbit, and a stack trace in the log made it look like one.
+    orbit, and a stack trace in the user's log made it look like one.
 
     The body has to BE a picture. A proxy or a CDN under load answers 200 with a
     page, and saving that as `7.png` made every later fetch "reuse" it.
@@ -90,6 +90,10 @@ def forget_game_art(data_dir: Path, game_id: int) -> int:
         for p in (media_root / folder).glob(f"{game_id}.*"):
             p.unlink(missing_ok=True)
             gone += 1
+    # the moving cover (app/moving_covers.py) is the old match's too
+    for p in (media_root / ".moving").glob(f"{game_id}.*"):
+        p.unlink(missing_ok=True)
+        gone += 1
     shots = media_root / "screenshots" / str(game_id)
     if shots.is_dir():
         for p in shots.iterdir():

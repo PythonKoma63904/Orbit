@@ -5,7 +5,7 @@
 // A Look is NOT a new layer in the cascade. It is a named combination of the
 // `display` keys that already exist, so picking one writes the same settings
 // the individual dials write and nothing new has to be re-proved against the
-// CSS rules. Which Look is lit is computed from the dials (`currentLook`);
+// design rules. Which Look is lit is computed from the dials (`currentLook`);
 // the name is not stored — `display.look` was, and nothing ever read it.
 //
 // Why they exist: theme(5) x accent(8) x art tint(2) x cover size(3) x
@@ -71,7 +71,7 @@ export function lookById(id) {
 // ---- "Put everything back to how orbit ships" --------------------------
 //
 // The hard part of a reset is not resetting — it is being exact about what it
-// does NOT touch, because the button sits next to the user's library and there is no
+// does NOT touch, because the button sits next to the library and there is no
 // undo. So the two lists are written out and tested against each other: they
 // must not overlap, and together they must account for every `display` key
 // (a key in neither is a key nobody decided about, which is how a reset
@@ -81,10 +81,12 @@ export function lookById(id) {
 export const RESET_KEYS = [
   // `accents` goes WITH `accent`, not with the library choices: resetting the
   // live colour while keeping the per-theme memory would put the old accent
-  // straight back the next time the theme was switched, which reads as a reset that
+  // straight back the next time the user switched theme, which reads as a reset that
   // didn't take.
   "theme", "accent", "accents", "art_accent", "reduce_motion",
-  "poster_size", "show_titles", "library_view", "default_sort",
+  // …and whether the orbit logo turns — a motion choice too
+  "logo_motion",
+  "poster_size", "show_titles", "library_view", "shelf_style", "default_sort",
   "hero_trailer", "notifications", "start_page", "sidebar_w",
   // both cover-caption switches are presentation, and they sit beside
   // show_titles for the same reason it does: this is how orbit DRAWS the wall,
@@ -92,16 +94,24 @@ export const RESET_KEYS = [
   "clean_covers", "logo_titles",
   // …and whether the badges on them are frosted glass or plain
   "glass_badges",
-  // How wide the rail is and whether it is there at all are the same
-  // question, so they answer to the same button.
-  "wall_only",
+  // …and whether one plays its animated version under the pointer
+  // Off is the shipped look, and it is a motion choice, so it
+  // goes back with `reduce_motion` and the trailers
+  "moving_covers",
+  // How wide the rail is, whether it is there at all, and whether the places
+  // live along the top instead (topbar-nav) are the same question — where the
+  // places go — so they answer to the same button.
+  "wall_only", "nav_style",
   // Which shop news is allowed to interrupt the user. It sits beside
   // `notifications` — both are about orbit's own noise, not about the games.
   "store_alerts",
   "wishlist_sort", "launch_splash", "merge_duplicates",
+  // Group by is the sort's sibling — how orbit lays out the wall,
+  // not a fact about the library — so it goes back to "Nothing" with it
+  "library_group",
 ];
 
-// What the reset's confirm dialog says it resets, in plain words. It named
+// What the reset's confirm dialog says it resets, It named
 // seven things while RESET_KEYS reset twenty (S13), so the sentence is built
 // from this and looks.test.mjs checks it covers every reset key exactly once.
 export const RESET_GROUPS = [
@@ -109,25 +119,25 @@ export const RESET_GROUPS = [
    ["theme", "accent", "accents", "art_accent"]],
   ["cover size, titles (and logo titles), \"Nothing on the artwork\" and the frosted glass on covers",
    ["poster_size", "show_titles", "logo_titles", "clean_covers", "glass_badges"]],
-  ["grid or list, how the library and the wishlist are sorted, and merged duplicates",
-   ["library_view", "default_sort", "wishlist_sort", "merge_duplicates"]],
-  ["motion, Home's trailers and the launch splash screen",
-   ["reduce_motion", "hero_trailer", "launch_splash"]],
-  ["the start page, the sidebar's width and wall-only",
-   ["start_page", "sidebar_w", "wall_only"]],
+  ["grid, list or shelf, the shelf's style, how the library and the wishlist are sorted, how the library is grouped, and merged duplicates",
+   ["library_view", "shelf_style", "default_sort", "wishlist_sort", "library_group", "merge_duplicates"]],
+  ["motion, the orbit logo's motion, moving covers, Home's trailers and the launch splash screen",
+   ["reduce_motion", "logo_motion", "moving_covers", "hero_trailer", "launch_splash"]],
+  ["the start page, the sidebar's width, wall-only and where the places live",
+   ["start_page", "sidebar_w", "wall_only", "nav_style"]],
   ["how notifications pop up and which shop alerts may speak up",
    ["notifications", "store_alerts"]],
 ];
 
-// THE USER'S — choices about their own library. Reset must never touch these, even
+// Choices about the user's own library. Reset must never touch these, even
 // though they live in the same `display` object.
 export const KEEP_KEYS = [
   "nav",                 // which sidebar sections were switched off
-  "hidden_providers",    // which launchers are hidden
-  "pinned_collections",  // what is pinned
-  "home_excluded",       // games Home was told to stop offering
-  "home_rows",           // which Home shelves are wanted
-  "home_order",          // the order they were put in
+  "hidden_providers",    // which launchers were hidden
+  "pinned_collections",  // what the user pinned
+  "home_excluded",       // games the user told Home to stop offering
+  "home_rows",           // which Home shelves the user wants
+  "home_order",          // the order the user put them in
   // Couch preferences are the TV's own behaviour, with their own menu on the
   // sofa — where couch opens, whether it makes noise, when the slideshow
   // starts. A desktop button called "put the LOOKS back" silently changing
@@ -152,7 +162,7 @@ export function resetPatch(defaults = {}) {
  * The patch a Look writes. A plain copy — callers merge it into `display`,
  * together with `rememberAccent` for the Look's theme (a Look that set
  * `accent: ""` but left the per-theme memory alone brought the old colour
- * back the next time the theme was switched — settings audit S13).
+ * back the next time the user switched theme.
  */
 export function lookPatch(id) {
   const look = lookById(id);
@@ -209,7 +219,7 @@ export function accentFor(display = {}, theme) {
     ? (map[key] || "") : (display.accent || "");
 }
 
-/** The settings patch for "this colour was picked while on this theme". */
+/** The settings patch for "the user picked this colour while on this theme". */
 export function rememberAccent(display = {}, theme, color) {
   const key = theme || display.theme || "midnight";
   return {

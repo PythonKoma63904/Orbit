@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/css/motion.css">
+<style>
+  /* The chooser's preview is a PICTURE of the couch: nothing here takes a
+     pointer, and nothing scrolls. The engine draws it with {preview: true}. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  #view { position: fixed; inset: 0; }
+  #view .fs2 { pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<script type="module" src="/js/couch-preview.js"></script>
+</body>
+</html>

@@ -244,7 +244,7 @@ def test_the_interval_still_runs_a_cycle_when_it_is_on(tmp_path):
     sched = scheduler(tmp_path, [Provider("steam")],
                       loader=lambda: {"auto_scan": {"interval_hours": 1}})
     ran = []
-    sched.run_once = lambda: ran.append(1) or {}
+    sched.run_once = lambda **kw: ran.append(1) or {}
     sched._stop = FakeStop(stops_after=2)
     sched._run()
     assert ran == [1]

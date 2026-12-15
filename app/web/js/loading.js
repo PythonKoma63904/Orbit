@@ -2,34 +2,22 @@
 // "loading" moment in the app looks intentional instead of bare grey text.
 // Pure HTML-string builders (no DOM), so they're Node-testable and usable via
 // innerHTML / insertAdjacentHTML. Reduce-motion safe: the global motion switch
-// (motion.css) freezes the spinner to a static ring and stills the shimmer.
+// (motion.css) parks the spinner's planets and stills the shimmer.
 
 // An inline spinner ring. Pass "spin-lg" for a big one in an empty pane.
 import { esc } from "./text.js";
+import { orbitMark } from "./orbit-mark.js";
 
 export function spinner(extra = "") {
   return `<span class="spin${extra ? " " + extra : ""}" aria-hidden="true"></span>`;
 }
 
-// The orbit mark, idling (feedback: "anything that loads should show
-// the app icon animating"). Two rings + planets orbiting until content lands.
+// The orbit mark, idling ("anything that loads should show
+// the app icon animating"). The ONE drawing (orbit-mark.js), as a loading mark:
+// it keeps moving when "orbit logo: Still" parks the logos, and motion.css
+// runs `.orbit-load` six times faster.
 export function orbitSpinner(size = 64) {
-  return `<svg class="orbit-load" viewBox="0 0 80 80" width="${size}"
-    height="${size}" fill="none" aria-hidden="true">
-    <g transform="rotate(18 40 40)">
-      <ellipse class="ol-ring" cx="40" cy="40" rx="32" ry="11"/>
-      <ellipse class="ol-ring" cx="40" cy="40" rx="19" ry="7" opacity=".7"/>
-      <circle class="ol-planet" r="5">
-        <animateMotion dur="2.6s" repeatCount="indefinite"
-          path="M8,40 a32,11 0 1,0 64,0 a32,11 0 1,0 -64,0"/>
-      </circle>
-      <circle class="ol-planet" r="3.6" opacity=".8">
-        <animateMotion dur="1.7s" begin="-0.6s" repeatCount="indefinite"
-          path="M21,40 a19,7 0 1,0 38,0 a19,7 0 1,0 -38,0"/>
-      </circle>
-    </g>
-    <circle class="ol-core" cx="40" cy="40" r="5"/>
-  </svg>`;
+  return orbitMark({ size, cls: "orbit-load", busy: true });
 }
 
 // A centered loading pane (the idling orbit mark + a line of text) for a
@@ -57,7 +45,7 @@ export function skeletonCards(n, variant = "skel-deal") {
   return s;
 }
 
-// The "Free to grab" band's placeholder (r7-free-skeleton). Home used to hold
+// The "Free to grab" band's placeholder. Home used to hold
 // its seat with four 220px-tall deal tiles and then drop a 560px-tall bordered
 // grid into the gap — the placeholder promised one shape and delivered another,
 // and the page grew ~340px underneath. This wears the band's OWN classes, so

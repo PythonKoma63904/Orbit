@@ -80,7 +80,7 @@ def test_a_title_id_is_the_launch_code_read_as_ascii_bytes():
 
 
 def test_the_ids_the_old_sync_table_used_still_name_the_same_rows():
-    """Existing libraries hold owned rows under these ids. Unifying the tables
+    """A real library holds owned rows under these ids. Unifying the tables
     must not re-key a single one of them."""
     old = {"21297": "s1", "21298": "s2", "5730135": "wow", "5272175": "pro",
            "22323": "w3", "1465140039": "wtcg", "1214607983": "hero", "17459": "d3",
@@ -108,6 +108,44 @@ def test_an_account_only_product_has_no_launch_uri_and_keeps_its_numeric_id(tmp_
     destiny = owned(tmp_path, "1146311730")[0]
     assert (destiny.provider_game_id, destiny.title, destiny.store_url) == (
         "1146311730", "Destiny 2", None)
+
+
+# --- a game that is a version of another: World of Warcraft: Forever ---------------------
+# Forever (Nov 2026) has no account entry of its own: it is a "Game Version" under
+# World of Warcraft, played on the same subscription. Blizzard's list says only
+# "World of Warcraft" (a real capture says exactly that), so mapping one entry
+# to one game could never show it — in the Library or in couch mode.
+
+def test_a_wow_account_brings_wow_forever_with_it(tmp_path):
+    got = {g.provider_game_id: (g.title, g.store_url)
+           for g in owned(tmp_path, 5730135)}      # an int, as the real capture has it
+    assert got == {"wow": ("World of Warcraft", "battlenet://WoW"),
+                   "wowf": ("World of Warcraft: Forever", "battlenet://WoWF")}
+
+
+def test_forever_comes_only_with_a_wow_account(tmp_path):
+    assert [g.provider_game_id for g in owned(tmp_path, "1465140039")] == ["wtcg"]
+
+
+def test_forever_is_listed_once_if_blizzard_ever_lists_it_as_well(tmp_path):
+    forever = bn.product_for_id("wowf")
+    ids = [g.provider_game_id for g in owned(tmp_path, "5730135", forever.title_id)]
+    assert sorted(ids) == ["wow", "wowf"]
+
+
+def test_an_installed_forever_is_the_row_the_account_brings(tmp_path):
+    for spelling in ("World of Warcraft: Forever", "WoW Forever"):
+        (det,) = installed(spelling).detect_installed()
+        assert (det.provider_game_id, det.title, det.launch_uri) == (
+            "wowf", "World of Warcraft: Forever", "battlenet://WoWF"), spelling
+
+    conn = make_conn(tmp_path)
+    games_repo.upsert_detected(
+        conn, "battlenet", installed("World of Warcraft: Forever").detect_installed())
+    games_repo.upsert_owned(conn, "battlenet", owned(tmp_path, 5730135))
+    assert [tuple(r) for r in conn.execute(
+        "SELECT title, installed, owned FROM games ORDER BY title")] == [
+        ("World of Warcraft", 0, 1), ("World of Warcraft: Forever", 1, 1)]
 
 
 def test_the_classic_list_folds_onto_the_same_ids(tmp_path):
@@ -158,7 +196,7 @@ def test_a_lone_legacy_row_is_re_keyed_with_everything_it_holds(tmp_path):
             only["total_playtime_secs"]) == (1, "wtcg", 1, 3600)
 
 
-def test_a_legacy_row_with_nothing_of_the_users_in_it_gives_way_to_the_account_row(tmp_path):
+def test_a_legacy_row_with_nothing_of_user_in_it_gives_way_to_the_account_row(tmp_path):
     conn = make_conn(tmp_path)
     seed_legacy(conn)
 
@@ -169,7 +207,7 @@ def test_a_legacy_row_with_nothing_of_the_users_in_it_gives_way_to_the_account_r
         "wtcg", 1, 3600)
 
 
-def test_a_legacy_row_with_the_users_data_wins_and_takes_the_account_facts(tmp_path):
+def test_a_legacy_row_with_user_data_wins_and_takes_the_account_facts(tmp_path):
     conn = make_conn(tmp_path)
     seed_legacy(conn)                                    # id 1 legacy, id 2 canonical
     games_repo.set_notes(conn, 1, "ranked ladder this season")
@@ -187,7 +225,7 @@ def test_a_legacy_row_with_the_users_data_wins_and_takes_the_account_facts(tmp_p
     assert conn.execute("SELECT COUNT(*) FROM play_sessions").fetchone()[0] == 1
 
 
-def test_when_both_rows_hold_the_users_data_neither_is_touched(tmp_path):
+def test_when_both_rows_hold_user_data_neither_is_touched(tmp_path):
     conn = make_conn(tmp_path)
     seed_legacy(conn)
     games_repo.set_favorite(conn, 1, True)
@@ -198,7 +236,7 @@ def test_when_both_rows_hold_the_users_data_neither_is_touched(tmp_path):
     assert [r["provider_game_id"] for r in rows(conn)] == ["hs_beta", "wtcg"]
 
 
-def test_a_tag_on_the_legacy_row_counts_as_the_users_data(tmp_path):
+def test_a_tag_on_the_legacy_row_counts_as_user_data(tmp_path):
     from app.db import tags_repo
     conn = make_conn(tmp_path)
     seed_legacy(conn)

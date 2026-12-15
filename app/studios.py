@@ -1,4 +1,4 @@
-"""Studios the user loves (wave 4, additions round 2).
+"""Studios the user loves.
 
 The followed list is seeded ONCE from the developers of the user's top-played,
 IGDB-matched games (their taste, projected forward) and stored in settings
@@ -11,6 +11,8 @@ from __future__ import annotations
 import logging
 import time
 from sqlite3 import Connection
+
+from app.db import games_repo
 
 logger = logging.getLogger(__name__)
 
@@ -45,13 +47,14 @@ def followed(conn: Connection, settings: dict, save,
         igdb = igdb_factory() if igdb_factory else None
         if igdb is None:
             return []                      # keyless — try again later
-        ids = [r["igdb_id"] for r in conn.execute(
-            "SELECT igdb_id FROM games WHERE igdb_id IS NOT NULL AND hidden=0"
-            # the hours the Stats deck counts (games_repo.effective_playtime):
-            # the larger of what orbit watched and what the account says
-            " ORDER BY MAX(COALESCE(total_playtime_secs, 0),"
-            " COALESCE(account_playtime_secs, 0)) DESC LIMIT ?",
-            (SEED_FROM_TOP,))]
+        # ranked by the hours the Stats deck counts — THE definition,
+        # games_repo.effective_playtime, not a SQL copy of it (the copy here
+        # knew orbit and the account, and would never have learnt imports)
+        played = sorted((dict(r) for r in conn.execute(
+            f"SELECT igdb_id, {games_repo.PLAYTIME_SQL} FROM games"
+            " WHERE igdb_id IS NOT NULL AND hidden=0")),
+            key=games_repo.effective_playtime, reverse=True)
+        ids = [r["igdb_id"] for r in played[:SEED_FROM_TOP]]
         if not ids:
             return []
         seeded = igdb.developers_for(ids)[:SEED_FROM_TOP]

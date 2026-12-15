@@ -25,19 +25,19 @@ function t(name, fn) {
 const H = 3600;
 const GAMES = [
   // never-played, highly rated, installed → pile + top-rated-untouched
-  { id: 1, title: "Pocket Comet", installed: 1, total_playtime_secs: 0,
+  { id: 1, title: "Dead Cells", installed: 1, total_playtime_secs: 0,
     genres: '["Puzzle"]', completion_status: "unset", rating: 79, hltb_main_secs: 5 * H },
   // started a little → pile + jump-back-in
-  { id: 2, title: "Clockwork Captain", installed: 1, total_playtime_secs: 2.5 * H,
+  { id: 2, title: "Celeste", installed: 1, total_playtime_secs: 2.3 * H,
     genres: '["Adventure"]', completion_status: "unset", rating: 84, hltb_main_secs: 16 * H },
-  // 300h, no hltb (endless) → ACTIVE MAIN, excluded
-  { id: 3, title: "Factorio", installed: 1, total_playtime_secs: 300 * H,
+  // 460h, no hltb (endless) → ACTIVE MAIN, excluded
+  { id: 3, title: "Factorio", installed: 1, total_playtime_secs: 460 * H,
     genres: '["Simulator"]', completion_status: "unset", rating: 86, hltb_main_secs: 0 },
   // marked completed → finished, excluded from pile, counts as finished
-  { id: 4, title: "Portal 2", installed: 1, total_playtime_secs: 10 * H,
+  { id: 4, title: "Portal 2", installed: 1, total_playtime_secs: 12 * H,
     genres: '["Puzzle"]', completion_status: "completed", rating: 95 },
   // junk: test server → excluded
-  { id: 5, title: "Skyward Realms Online Public Test Server", installed: 0,
+  { id: 5, title: "Hollow Knight Public Test Server", installed: 0,
     total_playtime_secs: 0, completion_status: "unset", rating: null },
   // hidden → excluded
   { id: 6, title: "Hidden RPG", installed: 1, hidden: 1, total_playtime_secs: 0,
@@ -57,7 +57,7 @@ t("inPile keeps unfinished real owned games, drops finished/hidden/junk/mains", 
 
 t("a long playthrough under its HLTB length is NOT a main", () => {
   assert.equal(D.isActiveMain(GAMES[7]), false);   // 40h of 100h
-  assert.equal(D.isActiveMain(GAMES[2]), true);    // 300h, endless
+  assert.equal(D.isActiveMain(GAMES[2]), true);    // 460h, endless
 });
 
 t("installedOnly drops not-installed games", () => {
@@ -101,7 +101,7 @@ t("MOODS: coop = REAL co-op, not any online play; short = hltb <= 6h", () => {
   assert.equal(coop.match(BG({ coop: 1, multiplayer: "online" })), true);
   assert.equal(coop.match(BG({ coop: 1, multiplayer: "none" })), true);   // couch only
   assert.equal(coop.match(BG({ multiplayer: "lan_online" })), true);      // LAN co-op flag
-  // competitive shooters / platform fighters: online, but not co-op
+  // Apex / CS2 / Arena Blitz: online, but not co-op
   assert.equal(coop.match(BG({ coop: 0, multiplayer: "online" })), false);
   assert.equal(coop.match(BG({ multiplayer: "online" })), false);         // never asked yet
   assert.equal(coop.match(BG({ multiplayer: "none" })), false);
@@ -115,6 +115,13 @@ t("mergeCopies: co-op known on one copy belongs to the game", () => {
   assert.equal(D.mergeCopies([a, b])[0].coop, 1);
 });
 
+t("mergeCopies: a player count known on one copy belongs to the game", () => {
+  const a = BG({ id: 1, igdb_id: 5, players_online: null, same_screen: null }),
+        b = BG({ id: 2, igdb_id: 5, players_online: 4, same_screen: 1, players_typed: 6 });
+  const m = D.mergeCopies([a, b])[0];
+  assert.deepEqual([m.players_online, m.same_screen, m.players_typed], [4, 1, 6]);
+});
+
 t("applyMood filters, preserves order, null/unknown mood = same list", () => {
   const a = BG({ id: 1, genres: '["Puzzle"]' }), b = BG({ id: 2, genres: '["Shooter"]' });
   assert.deepEqual(D.applyMood([a, b], "chill").map((g) => g.id), [1]);
@@ -122,7 +129,7 @@ t("applyMood filters, preserves order, null/unknown mood = same list", () => {
   assert.deepEqual(D.applyMood([a, b], "nope").map((g) => g.id), [1, 2]);
 });
 
-t("mergeCopies: cross-provider copies collapse, playtime/last-played maxed", () => {
+t("mergeCopies: cross-provider copies collapse, playtime added, last-played maxed", () => {
   const steam = BG({ id: 1, igdb_id: 77, provider: "steam", installed: 0,
     total_playtime_secs: 0, account_playtime_secs: 10 * H,
     account_last_played_at: "2026-05-01T00:00:00+00:00" });
@@ -137,6 +144,32 @@ t("mergeCopies: cross-provider copies collapse, playtime/last-played maxed", () 
   assert.equal(D.played(m), true);              // so it can't land in "never started"
 });
 
+t("mergeCopies: imported hours and the user's pick survive the merge", () => {
+  const epic = BG({ id: 1, igdb_id: 70, provider: "epic", total_playtime_secs: 0,
+    account_playtime_secs: null });
+  const xbox = BG({ id: 2, igdb_id: 70, provider: "xbox", total_playtime_secs: 0,
+    imported_playtime_secs: 760 * H,
+    imported_last_played_at: "2023-11-02T09:15:00+00:00" });
+  const [m] = D.mergeCopies([epic, xbox]);
+  assert.equal(D.effectivePlaytime(m), 760 * H);
+  assert.equal(m.imported_last_played_at, "2023-11-02T09:15:00+00:00");
+  const picked = BG({ ...xbox, id: 3, playtime_pick: "orbit" });
+  assert.equal(D.effectivePlaytime(D.mergeCopies([epic, picked])[0]), 0);
+});
+
+t("mergeCopies: copies on two launchers ADD UP, each store once", () => {
+  // Steam copy: Steam says 10 h, Galaxy reads Steam as 9 h (one launcher),
+  // orbit timed 2 h. Epic copy: Galaxy says 5 h on Epic and 3 h on Xbox, and
+  // the user typed 1 h. The game's hours are every launcher once: 10+2+5+3+1.
+  const steam = BG({ id: 1, igdb_id: 71, provider: "steam", total_playtime_secs: 2 * H,
+    account_playtime_secs: 10 * H, store_import_secs: 9 * H });
+  const epic = BG({ id: 2, igdb_id: 71, provider: "epic", total_playtime_secs: 0,
+    account_playtime_secs: null, store_import_secs: 5 * H,
+    imported_playtime_secs: 3 * H, manual_playtime_secs: 1 * H });
+  assert.equal(D.effectivePlaytime(D.mergeCopies([steam, epic])[0]), 21 * H);
+  assert.equal(D.effectivePlaytime(D.mergeCopies([epic, steam])[0]), 21 * H);
+});
+
 t("mergeCopies: any finished copy makes the merged one finished", () => {
   const a = BG({ id: 1, igdb_id: 5, completion_status: "completed" });
   const b = BG({ id: 2, igdb_id: 5 });
@@ -144,17 +177,17 @@ t("mergeCopies: any finished copy makes the merged one finished", () => {
 });
 
 // A tile shows the strongest status of its copies, but it is the ROWS that get
-// written. Ember Hollow: Epic "plan" (not installed), Steam "unset" (installed, so the
+// written. ARK: Epic "plan" (not installed), Steam "unset" (installed, so the
 // tile's id). The undo used to put the tile's "plan" back on the Steam row,
 // which never held it — an undo that changes something is not an undo.
 t("amnestyPlan: a merged tile writes every row, and undoes each to its OWN status", () => {
   const epic = BG({ id: 1, igdb_id: 9, installed: 0, completion_status: "plan" });
   const steam = BG({ id: 2, igdb_id: 9, installed: 1, completion_status: "unset" });
-  const [twoCopy] = D.mergeCopies([epic, steam]);
-  assert.equal(twoCopy.id, 2);
-  assert.equal(twoCopy.completion_status, "plan");     // the tile: strongest wins
-  const plan = D.amnestyPlan([twoCopy], [2], "abandoned");
-  assert.equal(plan.count, 1, "one game was picked");
+  const [ark] = D.mergeCopies([epic, steam]);
+  assert.equal(ark.id, 2);
+  assert.equal(ark.completion_status, "plan");     // the tile: strongest wins
+  const plan = D.amnestyPlan([ark], [2], "abandoned");
+  assert.equal(plan.count, 1, "the user picked one game");
   assert.deepEqual(plan.ids, [2]);
   assert.deepEqual([...plan.writes].sort(), [1, 2]);
   const byStatus = Object.fromEntries(plan.restore.map((g) => [g.status, g.ids]));
@@ -180,12 +213,12 @@ t("mergeCopies records every row and every store behind a tile", () => {
   const a = BG({ id: 105, igdb_id: 9, provider: "epic", installed: 0 });
   const b = BG({ id: 169, igdb_id: 9, provider: "steam", installed: 1 });
   const solo = BG({ id: 7, igdb_id: 4, provider: "gog" });
-  const [twoCopy, oneCopy] = D.mergeCopies([a, b, solo]);
-  assert.deepEqual(twoCopy._ids, [105, 169]);
-  assert.deepEqual(twoCopy._providers, ["epic", "steam"]);
-  assert.equal(twoCopy.id, 169);                       // still the installed copy
-  assert.deepEqual(oneCopy._ids, [7]);
-  assert.deepEqual(oneCopy._providers, ["gog"]);
+  const [ark, gwent] = D.mergeCopies([a, b, solo]);
+  assert.deepEqual(ark._ids, [105, 169]);
+  assert.deepEqual(ark._providers, ["epic", "steam"]);
+  assert.equal(ark.id, 169);                       // still the installed copy
+  assert.deepEqual(gwent._ids, [7]);
+  assert.deepEqual(gwent._providers, ["gog"]);
   assert.equal(a._ids, undefined, "the originals are never written to");
 });
 
@@ -210,7 +243,7 @@ t("mergeCopies: a heart, a rating or a tag on ANY copy belongs to the game", () 
 t("mergeCopies: a status the user set beats 'unset', a verdict beats a plan", () => {
   const pick = (...st) => D.mergeCopies(st.map((s, i) =>
     BG({ id: i + 1, igdb_id: 5, completion_status: s })))[0].completion_status;
-  assert.equal(pick("unset", "plan"), "plan");     // Ember Hollow: Epic unset + Steam plan
+  assert.equal(pick("unset", "plan"), "plan");     // ARK: Epic unset + Steam plan
   assert.equal(pick("plan", "playing"), "playing");
   assert.equal(pick("playing", "abandoned"), "abandoned");
   assert.equal(pick("completed", "plan"), "completed");
@@ -244,7 +277,7 @@ t("backlogPool honours the merge_duplicates display setting", () => {
   assert.equal(D.backlogPool([a, b], { merge_duplicates: false }).length, 2);
 });
 
-// ---- Round 20: the wall's sort order -------------------------------------
+// ---- the wall's sort order -------------------------------------
 t("PILE_SORTS: four axes, and NOT 'longest owned'", () => {
   const ids = D.PILE_SORTS.map((s) => s.id);
   assert.deepEqual(ids, ["best", "new", "cold", "quick"]);
@@ -339,9 +372,9 @@ t("nothing selected is a plan that does nothing", () => {
 // ---- w3-whats-left: "done with it" is not "finished it" ------------------
 // Two lists that look the same and are not. `isFinished` (DONE_WITH) answers
 // "has this left the pile" and includes `abandoned`; FINISHED_STATUSES answers
-// "was it finished" and must not. The sidebar's Finished wall and the pile
+// "did the user finish it" and must not. The sidebar's Finished wall and the pile
 // ribbon's `finished` number both read the second one, so a drift here would
-// quietly put every game given up on into a wall of accomplishments.
+// quietly put every game the user gave up on into a wall of accomplishments.
 
 t("FINISHED_STATUSES is beaten + completed, and nothing else", () => {
   assert.deepEqual([...D.FINISHED_STATUSES].sort(), ["beaten", "completed"]);
@@ -350,7 +383,7 @@ t("FINISHED_STATUSES is beaten + completed, and nothing else", () => {
 t("isFinished is the WIDER question and still includes abandoned", () => {
   // The two exist on purpose and this pins the difference, so neither can
   // absorb the other the next time someone tidies them up: `isFinished` asks
-  // "has this left the pile" and `FINISHED_STATUSES` asks "was it finished".
+  // "has this left the pile" and `FINISHED_STATUSES` asks "did the user finish it".
   assert.equal(D.isFinished({ completion_status: "abandoned" }), true);
   assert.ok(!D.FINISHED_STATUSES.includes("abandoned"),
     "'not for me' is not an achievement");

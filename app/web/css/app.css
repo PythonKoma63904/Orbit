@@ -11,9 +11,11 @@
    tests/test_js_hygiene.py, packaging/smoke_test.py). */
 
 @import "surfaces/tokens-and-base.css";   /* fonts, :root tokens, the reset, `hidden`, scrollbars, grain */
+@import "surfaces/orbit-mark.css";   /* the orbit mark, the one logo: sidebar, start-up screen, spinner (js/orbit-mark.js) */
 @import "surfaces/boot.css";   /* the start-up screen that covers the window until Home is ready */
 @import "surfaces/sidebar.css";   /* the left rail: brand, nav rows, folders, collections */
 @import "surfaces/shell.css";   /* the main view frame, topbar, art picker, notification bell */
+@import "surfaces/topbar.css";   /* the top bar (topbar-nav): the places along the top when Settings says so */
 @import "surfaces/poster-grid.css";   /* the cover wall and everything that sits ON a poster */
 @import "surfaces/library-list.css";   /* the library's list (non-poster) view */
 @import "surfaces/home.css";   /* Home: hero carousel, shelves, collection + deal cards */
@@ -38,6 +40,7 @@
 @import "surfaces/discover.css";   /* the Game Pass / discover catalogue grid */
 @import "surfaces/couch.css";   /* couch mode: the shell, nav, shelves, wall, overlay, keyboard, menus */
 @import "surfaces/couch-tv-features.css";   /* couch's heart badge, achievements screen and store screen */
+@import "surfaces/couch-bands.css";   /* couch's Bands shell: the group bar, the page row and the map */
 @import "surfaces/store.css";   /* Free-to-grab cards, the Store page and the cheapest-key line */
 @import "surfaces/backlog.css";   /* the Backlog: the stage, the wall, the filter floor */
 @import "surfaces/toasts.css";   /* the global toast stack */
@@ -52,8 +55,17 @@
 @import "surfaces/wishlist-extras.css";   /* Game Pass / demo flags, the budget filter, the wishlist detail page */
 @import "surfaces/game-journal.css";   /* the game journal and the your-captures gallery */
 @import "surfaces/couch-attract.css";   /* couch's idle attract slideshow */
+@import "surfaces/couch-rail.css";   /* couch's Rail shell: the icon rail, the labelled panel, the header tabs (default layout) */
 @import "surfaces/cover-fallback.css";   /* the drawn cover for a game with no artwork */
 @import "surfaces/context-menu.css";   /* the context-menu flyout */
-@import "surfaces/wallpaper.css";   /* "Set as wallpaper": the game-page button and the map of the user's screens */
+@import "surfaces/wallpaper.css";   /* "Set as wallpaper": the game-page button and the map of the screens */
+@import "surfaces/moving-covers.css";   /* the animated layer over a hovered / couch-focused cover (opt-in) */
+@import "surfaces/library-groups.css";   /* the Library's Group by headings and its A–Z strip */
+@import "surfaces/library-shelf.css";   /* the Shelf in the desktop Library: the host the engine fills */
+@import "surfaces/shelf.css";   /* the Shelf view: the engine chrome (stage, info, scrubber, strip, hero) */
+@import "surfaces/shelf-glide.css";   /* the Shelf's Glide style looks */
+@import "surfaces/shelf-orbit.css";   /* the Shelf's Orbit style looks */
+@import "surfaces/shelf-spines.css";   /* the Shelf's Spines style looks */
+@import "surfaces/key-assistant.css";   /* the API key assistant: a card per service in Settings → General and the welcome wizard */
 @import "surfaces/fit-whole-cards.css";   /* LATE: the whole-card fit pass — overrides shelf and card sizing set above */
 @import "surfaces/library-toolbar.css";   /* LATE: the library toolbar, which overrides earlier toolbar sizing */

@@ -69,7 +69,7 @@ export function pileCounts(games, opts = {}) {
   return { total: pile.length, neverStarted, inProgress, finished };
 }
 
-// ---- Round 20: how the wall is ordered ----
+// ---- How the wall is ordered ----
 //
 // The sorting was asked to be looked at. Every one of these is a real axis
 // in a real library — no invented "relevance" score. What is deliberately
@@ -170,7 +170,11 @@ const IDENTITY = ["id", "provider", "provider_game_id", "install_dir",
   "exe_path", "launch_uri", "installed", "owned", "store_url"];
 // What one copy may have and another lack (a folder copy before its metadata).
 const GAPS = ["cover_path", "background_path", "logo_path", "hltb_main_secs",
-  "hltb_full_secs", "coop"];
+  "hltb_full_secs", "coop", "players_online", "players_local", "same_screen",
+  "players_typed",
+  // only the Steam copy is ever asked about Early Access (app/early_access.py),
+  // and Home's banner must still find the game when another copy is the tile
+  "left_early_access_at"];
 
 // The same game owned on several stores is 2+ rows (e.g. a Steam copy with the
 // hours and an untouched Ubisoft copy) — counting both inflates the pile AND
@@ -213,11 +217,26 @@ export function mergeCopies(games) {
         || (!g.installed && !prev.installed && g.owned && !prev.owned)) {
       for (const f of IDENTITY) prev[f] = g[f];
     }
-    prev.total_playtime_secs =
-      Math.max(prev.total_playtime_secs || 0, g.total_playtime_secs || 0);
-    prev.account_playtime_secs =
-      Math.max(prev.account_playtime_secs || 0, g.account_playtime_secs || 0);
-    for (const f of ["last_played_at", "account_last_played_at"]) {
+    // Hours ADD (a game's hours are every launcher, summed). Each
+    // copy's orbit sessions, typed hours and imports are filed on that row
+    // alone, so the tile adds them. A copy's own store (its account number,
+    // or Galaxy's reading of that same store — once, the larger) can't share
+    // the tile's one account column, so it joins the imported sum.
+    prev.total_playtime_secs = (prev.total_playtime_secs || 0)
+      + (g.total_playtime_secs || 0);
+    prev.manual_playtime_secs = (prev.manual_playtime_secs || 0)
+      + (g.manual_playtime_secs || 0);
+    prev.imported_playtime_secs = (prev.imported_playtime_secs || 0)
+      + (g.imported_playtime_secs || 0)
+      + Math.max(g.account_playtime_secs || 0, g.store_import_secs || 0);
+    // a source the user picked on ANY copy is the user's choice for the game (the first
+    // one wins), together with the number it names
+    if (!prev.playtime_pick && g.playtime_pick) {
+      prev.playtime_pick = g.playtime_pick;
+      prev.picked_import_secs = g.picked_import_secs;
+    }
+    for (const f of ["last_played_at", "account_last_played_at",
+                     "imported_last_played_at"]) {
       if (g[f] && (!prev[f] || g[f] > prev[f])) prev[f] = g[f];
     }
     if ((STATUS_RANK[g.completion_status] || 0)

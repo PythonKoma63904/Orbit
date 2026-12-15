@@ -1,7 +1,7 @@
 // Home — a Netflix/Steam-style start screen: a hero carousel on top, then a
 // MIX of shelves (cinematic wide cards, poster strips, and a live store-deals
 // shelf) so it isn't just "hero + endless identical cards".
-import { artSrc, mediaUrl, WIDTHS } from "../game-art.js";
+import { artSrc, mediaUrl, WIDTHS, focusStyleFor } from "../game-art.js";
 import { getGames, getSettings, getDeals, getStoreFree, getStoreNews, getStoreUpcoming, getStorePrices, getCollections, getWishlistDrops, launchGame, installGame, openExternal } from "../api.js";
 import { appAlert, appConfirm, appPrompt, appChoice } from "../dialogs.js";
 import { presetFilter } from "./library.js";
@@ -16,6 +16,7 @@ import { pileGames, played, backlogPool } from "../backlog-derive.js";
 import { esc, firstSentence, cssUrl, formatPlaytime, localIso } from "../text.js";
 import { coverFallback } from "../cover-fallback.js";
 import { playedAny, lastPlayedMax } from "../game-signals.js";
+import { justOutOfEarlyAccess } from "../early-access-derive.js";
 import { orderRows, dedupeShelves } from "../home-order.js";
 import { cardActionsHTML, wireCardActions, hltbChip } from "../card-actions.js";
 import { revealOnScroll } from "../reveal.js";
@@ -86,7 +87,7 @@ function miniPoster(g) {
   // wide is often unusable cropped to 140px portrait (check-69)
   const art = artSrc(g, "card", gameArt);
   el.innerHTML = (art
-    ? `<img decoding="async" src="${art}" alt="">`
+    ? `<img decoding="async" src="${art}" style="${focusStyleFor(g, "card", gameArt)}" alt="">`
     : coverFallback(g.title, providerLabel(g.provider), "ph"))
     + sourceBadge(g.provider)
     + hltbChip(g)
@@ -122,7 +123,8 @@ async function mountResumeBand(rows, games) {
   const el = document.createElement("section");
   el.className = "resume-band";
   el.innerHTML = `
-    ${art ? `<span class="rb-art"><img src="${esc(art)}" alt=""></span>` : ""}
+    ${art ? `<span class="rb-art"><img src="${esc(art)}"
+      style="${focusStyleFor(game, "hero", gameArt)}" alt=""></span>` : ""}
     <span class="rb-shade"></span>
     <span class="rb-in">
       <span class="rb-eyebrow">Where you left off</span>
@@ -149,7 +151,8 @@ function wideCard(g) {
   el.className = "wide-card";
   el.dataset.gid = g.id;      // the taskbar paints the running-game glow
   el.innerHTML = `
-    ${art ? `<img class="wide-art" decoding="async" src="${art}" alt="">`
+    ${art ? `<img class="wide-art" decoding="async" src="${art}"
+              style="${focusStyleFor(g, "home", gameArt)}" alt="">`
           : '<div class="wide-art ph"></div>'}
     <div class="wide-shade"></div>
     ${sourceBadge(g.provider)}
@@ -162,10 +165,10 @@ function wideCard(g) {
   return el;
 }
 
-// P4: a collection card for the Home "Collections" shelf — cover key-art (first
+// A collection card for the Home "Collections" shelf — cover key-art (first
 // member with art) + name + count; opens the collection page.
 function collectionCard(coll, members, lead = null) {
-  // the user's chosen lead art (round 3) wins over the first-member default
+  // the user's chosen lead art wins over the first-member default
   const art = lead
     || members.find((g) => g.background_path)?.background_path
     || members.find((g) => g.cover_path)?.cover_path || null;
@@ -238,10 +241,16 @@ let heroRO = null;
 
 function renderHero(box, g, trailerOn) {
   const bg = artSrc(g, "hero", gameArt) || null;
+  // "Out of Early Access": the week a game reached 1.0 it leads the
+  // banner, and says why it is there
+  const fresh = justOutOfEarlyAccess([g]).length > 0;
   box.innerHTML = `
-    <div class="home-hero-bg"${bg ? ` style="background-image:url('${cssUrl(bg)}')"` : ""}></div>
+    <div class="home-hero-bg"${bg ? ` style="background-image:url('${cssUrl(bg)}');${
+      focusStyleFor(g, "hero", gameArt, "background-position")}"` : ""}></div>
     <div class="home-hero-shade"></div>
     <div class="home-hero-content">
+      ${fresh ? `<p class="home-hero-eyebrow">${icon("rocket", { size: 14 })}
+        Out of Early Access</p>` : ""}
       ${g.logo_path
         ? `<img class="home-hero-logo" src="${mediaUrl(g.logo_path, WIDTHS.logo)}" alt="${esc(g.title)}">`
         : `<h1>${esc(g.title)}</h1>`}
@@ -259,7 +268,7 @@ function renderHero(box, g, trailerOn) {
   // pairing as the library posters).
   box.querySelector(".play-big").addEventListener("click", async () => {
     try { await (g.installed ? launchGame(g.id) : installGame(g.id)); }
-    catch (err) { appAlert(err.message); }
+    catch (err) { (await import("../repair.js")).launchFailed(g, err); }
   });
   box.querySelector(".hero-more").addEventListener("click", () => {
     location.hash = `#/game/${g.id}`;
@@ -286,7 +295,7 @@ function renderHero(box, g, trailerOn) {
         el.style.top = "50%";
         el.style.transform = "translate(-50%, -50%)";
         // cover the hero box in BOTH dimensions, crop the smaller overflow,
-        // centre it — no hard top/bottom cut from a width-only fit. P5: re-fit on
+        // centre it — no hard top/bottom cut from a width-only fit. re-fit on
         // resize so it keeps covering when the window changes size.
         const fit = () => {
           const w = box.clientWidth, bh = box.clientHeight;
@@ -317,9 +326,9 @@ function renderHero(box, g, trailerOn) {
 // only once it scrolls within 600px. Until then its skeleton HOLDS STILL: the
 // shimmer is a background-position animation, so even below the fold it
 // repainted Home sixty times a second for as long as the page sat open, and
-// these shelves sit unfetched until the user scrolls (measured: 9% of the main
-// thread on an idle Home). It starts shimmering at the same 600px the fetch
-// starts at, so the skeleton the user does see is moving.
+// these shelves sit unfetched until the user scrolls (9% of the main thread on
+// an idle Home). It starts shimmering at the
+// same 600px the fetch starts at, so the skeleton the user does see is moving.
 function whenNear(slot, load) {
   if (!("IntersectionObserver" in window)) { load(); return; }   // very old engines
   slot.classList.add("skel-far");
@@ -332,7 +341,7 @@ function whenNear(slot, load) {
   io.observe(slot);
 }
 
-// The user's per-surface art choices (settings.game_art), refreshed each render.
+// The per-surface art choices (settings.game_art), refreshed each render.
 // Module-scoped rather than threaded through eight call sites — the card
 // builders below are called from several places and none of them owns settings.
 let gameArt = {};
@@ -346,23 +355,23 @@ export async function renderHome(view) {
   } catch { /* defaults */ }
   const rowsOn = display.home_rows ?? {};
   const [allCopies, hiddenGames] = await Promise.all([getGames(), getGames(true)]);
-  // so every ＋Wishlist button on this page starts honest (round 6)
+  // so every ＋Wishlist button on this page starts honest
   loadWishlistState();
   // "Merge the same game owned on several stores" is app-wide: the library
   // grid, the backlog and couch all honour it, but Home built every shelf off
-  // the raw rows — so a game owned four times filled half a row, and the hero
+  // the raw rows — so an ARK owned four times filled half a row, and the hero
   // could serve the same game as two slides. backlogPool is that shared rule
   // (it also picks the installed copy as the launch target).
   const { backlogPool } = await import("../backlog-derive.js");
   // "Not interested" (right-click a shelf card): still in the library, just
   // never offered here again. Merged FIRST, then dropped if ANY copy is on the
   // list: filtering the raw rows dropped one store's copy and the merge served
-  // the other, so a game owned twice came straight back (V3).
+  // the other, so a game owned twice came straight back.
   const offHome = new Set(display.home_excluded || []);
   const games = backlogPool(allCopies, display)
     .filter((g) => !(g._ids ?? [g.id]).some((id) => offHome.has(id)));
-  // Three awaits above: if the user has already moved on, this Home is detached
-  // and must not repaint the sidebar of whatever page is on screen now (V12).
+  // Three awaits above: if the user has already moved on, this Home is detached and
+  // must not repaint the sidebar of whatever page the user is on now.
   if (!view.isConnected) return;
   renderSidebarNav({
     games: allCopies, hiddenGames, active: { kind: "home" },
@@ -388,7 +397,7 @@ export async function renderHome(view) {
   // each visit. The whole set is loaded up front (all dots present from the
   // start — no jarring mid-scroll "+3 dots") and the carousel loops SEAMLESSLY
   // (wrap last→first / first→last), so it scrolls forever.
-  // FIVE, not twelve (r7-hero-slides): twelve dots read as a progress bar for a
+  // FIVE, not twelve: twelve dots read as a progress bar for a
   // job you didn't start, and nobody watches a banner that far. The shuffle
   // means a different five every visit, so nothing is lost.
   const HERO_SLIDES = 5;
@@ -397,7 +406,12 @@ export async function renderHome(view) {
     ? keyArt : games.filter((g) => g.background_path || g.cover_path);
   const untouched = arted.filter((g) => !playedAny(g));   // incl. account history
   const pool = untouched.length >= HERO_SLIDES ? untouched : arted;
-  const picks = shuffle(pool).slice(0, HERO_SLIDES);
+  // A game that left Early Access this week goes FIRST — played
+  // or not, it is the day to come back. The shuffled five fill the rest.
+  const fresh = justOutOfEarlyAccess(games)
+    .filter((g) => g.background_path || g.cover_path);
+  const picks = [...fresh, ...shuffle(pool).filter((g) => !fresh.includes(g))]
+    .slice(0, HERO_SLIDES);
 
   const multi = picks.length > 1;
   view.innerHTML = `
@@ -418,7 +432,7 @@ export async function renderHome(view) {
       <div id="home-rows"></div>
     </div>`;
   // Now-playing lives in the bottom task strip + a neon border on the
-  // running game's cards (feedback round) — no bar here any more.
+  // running game's cards — no bar here any more.
 
   // Home search: typing filters the shelves LIVE — cards
   // that don't match fade out and empty rows fold away; Enter still jumps
@@ -491,7 +505,7 @@ export async function renderHome(view) {
         go(i + 1);
       }, 12000); // slow auto-advance
     };
-    // Round 4: clicking the banner/trailer itself opens the game page
+    // Clicking the banner/trailer itself opens the game page
     // (the buttons keep their own actions; the trailer iframe is
     // pointer-events:none so the click lands here). Bound once, reads the
     // slide currently on screen.
@@ -518,18 +532,18 @@ export async function renderHome(view) {
   const heroId = picks.length ? picks[0].id : null;
   const seeAll = () => { presetFilter({ kind: "all" }); location.hash = "#/library"; };
 
-  // Build every shelf into a key→section map, then append in the user's
+  // Build every shelf into a key→section map, then append in the
   // declared order (home-order.js). The layout is single-sourced there, so a
   // reorder is one line — not a tangle of insertBefore() calls.
   // Collect every library shelf's GAME LIST first (cards come later): the
   // de-duplication below has to run in DISPLAY order, and the display order
-  // isn't known until home-order.js has had its say (r7-shelf-overlap — a real
+  // isn't known until home-order.js has had its say (the user's
   // Home had "Make a dent" and "Top rated" showing all 12 of the same games).
   const plans = {};
   for (const [key, label, style, select] of ROW_DEFS) {
     if (rowsOn[key] === false) continue;
     // shelves now scroll horizontally, so carry a deep row (~24) and let the
-    // user scroll — "All games →" still jumps to the full library.
+    // scroll — "All games →" still jumps to the full library.
     const list = select(games).filter((g) => g.id !== heroId)
       .slice(0, style === "wide" ? 16 : 24);
     if (!list.length) continue;
@@ -559,8 +573,8 @@ export async function renderHome(view) {
     }
   }
 
-  // P4: Favorites shelf (cinematic wide cards) — only if the user has favorites.
-  // The default order pulls this up to the 5th row (right after "untouched").
+  // Favorites shelf (cinematic wide cards) — only if the user has favorites.
+  // The user's order pulls this up to the 5th row (right after "untouched").
   if (rowsOn.favorites !== false) {
     const favs = games.filter((g) => g.favorite);
     if (favs.length) {
@@ -590,7 +604,7 @@ export async function renderHome(view) {
   let freeSlot = null;
   if (rowsOn.free !== false && navigator.onLine) {
     freeSlot = document.createElement("div");
-    // the band's own shape, not a strip of deal tiles (r7-free-skeleton)
+    // the band's own shape, not a strip of deal tiles 
     freeSlot.innerHTML = freeBandSkeleton();
     built.free = freeSlot;
   }
@@ -619,7 +633,7 @@ export async function renderHome(view) {
     built.wishlist_drops = dropsSlot;
   }
 
-  // Coming up (wave 4): wishlist release dates + studio releases, next 60
+  // Coming up: wishlist release dates + studio releases, next 60
   // days. DB + cached endpoints — appears only when something's coming.
   let comingUpSlot = null;
   if (rowsOn.coming_up !== false) {
@@ -627,11 +641,11 @@ export async function renderHome(view) {
     built.coming_up = comingUpSlot;
   }
 
-  // "What changed" Home row REMOVED (feedback round, answer 2a) —
+  // "What changed" Home row REMOVED —
   // updates live in each game page's Updates panel instead.
 
   // Collections (Fallout, The Witcher…) — async + fail-soft. Like deals, a
-  // placeholder slot holds its declared position (the default order LEADS the
+  // placeholder slot holds its declared position (the user's order LEADS the
   // shelves with Collections) and the real row replaces it once the data lands.
   let collectionsSlot = null;
   if (rowsOn.collections !== false) {
@@ -641,11 +655,11 @@ export async function renderHome(view) {
   }
 
   // Append every built shelf in the declared order (absent keys drop out);
-  // the user's own order (Settings → Home, wave 8) wins when set.
+  // the user's own order (Settings → Home) wins when set.
   for (const key of orderRows(built, display.home_order)) rows.append(built[key]);
 
   // "Where you left off" goes ABOVE every shelf, and only when it has
-  // something true to say (w3-resume). Not in `home_order`: it is not a
+  // something true to say . Not in `home_order`: it is not a
   // shelf the user arranges, it is an answer to "where was I" that is absent most of
   // the time. Built last, inserted first, so a slow journal fetch can never
   // hold up the rest of Home.
@@ -737,7 +751,7 @@ export async function renderHome(view) {
     }).catch(() => dropsSlot.remove());
   }
 
-  // Coming up (wave 4) — release dates ahead, linking to the calendar page.
+  // Coming up — release dates ahead, linking to the calendar page.
   if (comingUpSlot) {
     Promise.all([
       import("../calendar-derive.js"),
@@ -767,7 +781,7 @@ export async function renderHome(view) {
     }).catch(() => comingUpSlot.remove());
   }
 
-  // P4: Collections shelf (Fallout, The Witcher…) — fill its leading slot once
+  // Collections shelf (Hades II, Celeste…) — fill its leading slot once
   // the data resolves (cards open the collection), or drop the slot if none.
   if (collectionsSlot) {
     Promise.all([getCollections(),

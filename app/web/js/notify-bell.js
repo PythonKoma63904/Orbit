@@ -1,4 +1,4 @@
-// Notification bell (feedback round 2): toasts vanish fast — the bell
+// Notification bell: toasts vanish fast — the bell
 // in the sidebar header keeps them. The badge counts unread (notices +
 // wishlist price drops); the panel lists the recent feed and opening it
 // marks everything read. With the "silent" notification style this panel IS
@@ -7,12 +7,13 @@ import { mediaUrl, WIDTHS } from "./game-art.js";
 import { icon } from "./icons.js";
 import { esc, formatDate } from "./text.js";
 import { fmtMoney } from "./money.js";
+import { placeChrome } from "./topbar.js";
 
 let unread = 0;
 let panelEl = null;        // the panel, once initBell has built it
 
 // Notices were stored with an emoji at the front of the title ("<gift> Free:
-// …") and older freebie notices may still carry one. Windows emoji are
+// …") and three freebie notices still carry one. Windows emoji are
 // banned in the UI, so every place that PAINTS a notice title goes
 // through this — the bell rows and the toasts both. Only a LEADING run goes:
 // the monochrome glyphs the UI uses on purpose (★ ✓ → …) are text-presentation
@@ -23,8 +24,8 @@ export const noticeTitle = (title) => String(title ?? "").replace(LEADING_EMOJI,
 
 // In the panel an achievement row sits under the "Achievements" heading with
 // orbit's trophy on it, so the stored "Achievement unlocked — " prefix said
-// nothing — and it filled the row, so every row read the same cut-off words and
-// the achievement's NAME was the part lost (QA r31 P07). The prefix is written
+// nothing — and it filled the row, so 33 rows read the same cut-off words and
+// the achievement's NAME was the part lost. The prefix is written
 // by app/achievement_poll.py and the orbit-badge route; a toast keeps it.
 const rowTitle = (n) => {
   const t = noticeTitle(n.title);
@@ -53,13 +54,14 @@ export function closeBellPanel() {
 }
 
 export function initBell() {
-  const host = document.getElementById("sidebar");
+  const host = document.getElementById("sidebar");   // created in the rail; placeChrome moves it
   if (!host || document.getElementById("bell")) return;
   const btn = document.createElement("button");
   btn.id = "bell";
   btn.dataset.tip = "Notifications";
   btn.innerHTML = `${icon("bell", { size: 16 })}<span id="bell-badge" hidden></span>`;
   host.append(btn);
+  placeChrome();                 // the top bar keeps it, when that is the navigation
   const panel = document.createElement("div");
   panel.id = "bell-panel";
   panel.hidden = true;
@@ -136,11 +138,10 @@ export function initBell() {
       p.textContent = "Nothing yet — release days, freebies and price drops land here.";
       panel.append(p);
     }
-    // Grouped, and told apart at a glance (round 14 feedback: "no icon for
-    // differenciation … make subgroubs of offers and deals and achievements").
+    // Grouped, and told apart at a glance .
     // The picture is the GAME'S own art wherever a notice carries one; what
     // KIND of news it is rides on the border colour — green for free, amber
-    // for a price cut — which is the requested rule, not an invention:
+    // for a price cut — which is a rule, not an invention:
     //   "for the Offers and Deals i would make the Picture the game the Border
     //    indicating What it is: green for free, yellow sale yk what i mean."
     // Achievements get orbit's own trophy on a purple-black tile instead,
@@ -149,6 +150,9 @@ export function initBell() {
       ["Achievements", ["achievement"]],
       ["Offers & deals", ["freebie", "freenow", "bundle", "drop"]],
       ["Coming out", ["release"]],
+      // A game the user owns or played reached 1.0 — quiet (app.js never
+      // toasts it), so it waits here
+      ["Out of Early Access", ["early_access"]],
       ["Your folders", ["moved"]],
       ["orbit updates", ["update"]],
     ];
@@ -166,6 +170,7 @@ export function initBell() {
         : `<span class="bell-art bell-glyph">${icon(
           r.kind === "achievement" ? "trophy"
             : r.kind === "update" ? "download"
+            : r.kind === "early_access" ? "rocket"
             : tone === "folder" ? "folder"
             : tone === "free" ? "sparkles"
               : tone === "sale" ? "tag" : "calendar", { size: 17 })}</span>`;
@@ -178,6 +183,12 @@ export function initBell() {
       } else if (r.kind === "update") {
         el.addEventListener("click", () => {
           import("./update.js").then((m) => m.restartToUpdate()).catch(() => {});
+        });
+      } else if (r.url?.startsWith("#/")) {
+        // a page in orbit (the game that left Early Access), not a website
+        el.addEventListener("click", () => {
+          panel.hidden = true;
+          location.hash = r.url;
         });
       } else if (r.url) {
         el.addEventListener("click",

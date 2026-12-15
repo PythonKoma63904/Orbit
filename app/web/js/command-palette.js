@@ -1,6 +1,6 @@
 // Global Ctrl+K command palette: fuzzy-search games + quick "go to" commands +
 // surprise me. Mounted once from app.js. Vanilla, no deps.
-import { mediaUrl, WIDTHS } from "./game-art.js";
+import { mediaUrl, WIDTHS, focusStyle } from "./game-art.js";
 import { getGames, getSettings, launchGame } from "./api.js";
 import { lastPlayedMax } from "./game-signals.js";
 import { fuzzyScore } from "./search.js";
@@ -23,6 +23,8 @@ const COMMANDS = [
   { label: "Settings", hint: "go", run: () => { location.hash = "#/settings"; } },
   { label: "What should I play? — a smart pick", hintIcon: "sparkles", run: () => openWhatToPlay() },
   { label: "Surprise me — pick a random game", hint: "▶", run: () => randomGame() },
+  { label: "Redeem a key — Steam, GOG, Epic…", hintIcon: "key",
+    run: () => import("./key-redeem.js").then((m) => m.askForKey()) },
 ];
 
 export function randomGame(pool) {
@@ -61,7 +63,7 @@ function render() {
         .filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 8).map((x) => x.g)
     // Nothing typed yet? Show what was last being played, not whatever the API
     // happened to return first (which was alphabetical, so the palette always
-    // opened on "Amber Lantern"). Round 9.
+    // opened on "Amber Lantern").
     : [...games]
         .sort((a, b) => lastPlayedMax(b) - lastPlayedMax(a))
         .slice(0, 6);
@@ -76,7 +78,8 @@ function paint() {
     li.className = "cmdk-row" + (i === sel ? " sel" : "");
     li.innerHTML = r.type === "game"
       ? `${r.g.cover_path
-          ? `<img class="cmdk-thumb" src="${esc(mediaUrl(r.g.cover_path, WIDTHS.thumb))}" alt="">`
+          ? `<img class="cmdk-thumb" src="${esc(mediaUrl(r.g.cover_path, WIDTHS.thumb))}"
+              style="${focusStyle(r.g, r.g.cover_path)}" alt="">`
           : `<span class="cmdk-ph">${icon("gamepad", { size: 14 })}</span>`}
         <span class="cmdk-label">${esc(r.g.title)}</span>
         <span class="cmdk-hint">${r.g.installed ? "▶ play" : "open"}</span>`

@@ -8,7 +8,7 @@ import { renderSidebarNav } from "../nav.js";
 import { onViewGone } from "../router.js";
 import { icon } from "../icons.js";
 import { esc, cssUrl, formatDate } from "../text.js";
-import { mediaUrl, WIDTHS } from "../game-art.js";
+import { mediaUrl, WIDTHS, focusOf } from "../game-art.js";
 import { mostPlayed, genresByTime, acclaimed,
          signatureGenre, effSecs, score100, daysPlayed, genreList,
          playstyleAxes, gamingStyleVerdict, guiltyPleasure, rhythmBars,
@@ -17,10 +17,10 @@ import { mostPlayed, genresByTime, acclaimed,
 
 /* ──────────────────────────────────────────────────────────────────────────
    Stats — the all-time cinematic scrollytelling page.
-   Ten full-viewport chapters carried by REAL cover/hero/logo art (design rule:
+   Ten full-viewport chapters carried by REAL cover/hero/logo art (user taste:
    art over charts — the charts are the hexagon playstyle radar in c4 and the
-   year grid + session bands in c9, and each of those was approved one by one
-   in review). Everything is derived client-side from the
+   year grid + session bands in c9, and each of those was reviewed card by card
+   before it shipped). Everything is derived client-side from the
    already-loaded /api/games + /api/stats — compute_stats stays an aggregator
    (its one concession is `session_lengths`, raw). Thin libraries hide chapters
    gracefully: every chapter function returns "" rather than an empty shell.
@@ -64,6 +64,10 @@ const wideArt = (g) => mediaUrl(g && (g.background_path || g.cover_path),
 const coverArt = (g) => mediaUrl(g && (g.cover_path || g.background_path),
                                  STATS_W.poster) || null;
 const logoArt = (g) => mediaUrl(g && g.logo_path, STATS_W.logo) || null;
+// the point the user chose on that same picture (game-art.js `focusOf`) —
+// "" leaves each chapter's own `background-position` in charge
+const widePos = (g) => (g ? focusOf(g, g.background_path || g.cover_path) : "");
+const coverPos = (g) => (g ? focusOf(g, g.cover_path || g.background_path) : "");
 const MEDIA = coverArt;   // legacy alias: the vault wall's small tiles
 
 // A deterministic tinted gradient so an art-less tile still looks intentional.
@@ -76,9 +80,9 @@ function phStyle(seed) {
 // Build a background-image declaration, stripping quotes/parens/backslashes so the
 // url can never break out of the CSS string (defensive; today's paths are int-named).
 const bgUrl = (url) => `background-image:url('${cssUrl(url)}')`;
-function artLayer(url, seed, cls) {
+function artLayer(url, seed, cls, pos = "") {
   return url
-    ? `<div class="${cls}" style="${bgUrl(url)}"></div>`
+    ? `<div class="${cls}" style="${bgUrl(url)}${pos ? `;background-position:${pos}` : ""}"></div>`
     : `<div class="${cls} ph" style="${phStyle(seed)}"></div>`;
 }
 // Chapter backdrop: prefer a game that actually HAS landscape hero art (so the
@@ -86,7 +90,7 @@ function artLayer(url, seed, cls) {
 function chapterBg(list, seed, cls = "bg") {
   const arr = (list || []).filter(Boolean);
   const hero = arr.find((g) => g.background_path) || arr.find((g) => g.cover_path) || arr[0];
-  return artLayer(wideArt(hero), seed, cls);
+  return artLayer(wideArt(hero), seed, cls, widePos(hero));
 }
 // Inline a count-up target on an element: data-count drives countUp() on reveal.
 const count = (n) => `data-count="${Math.round(Number(n) || 0)}"`;
@@ -141,10 +145,10 @@ function spotlightHTML(g, t) {
   const since = g.added_at ? yearOf(g.added_at) : null;
   const last = relDays(lastPlayedOf(g));
   return `<section class="chapter c1" data-cap="Your #1">
-    ${artLayer(url, g.title, "bg")}
+    ${artLayer(url, g.title, "bg", widePos(g))}
     <div class="heroscrim"></div>
     <div class="herostack">
-      <a class="heroposter" href="#/game/${g.id}">${cover ? `<div class="hpa" style="${bgUrl(cover)}"></div>` : `<div class="hpa ph" style="${phStyle(g.title)}"></div>`}
+      <a class="heroposter" href="#/game/${g.id}">${cover ? artLayer(cover, g.title, "hpa", coverPos(g)) : `<div class="hpa ph" style="${phStyle(g.title)}"></div>`}
         <span class="pbadge">${icon("trophy", { size: 12 })}Most played</span></a>
       <div class="hgstats">
         ${since ? `<div class="s"><b>${esc(since)}</b><span>in orbit since</span></div>` : ""}
@@ -181,7 +185,7 @@ function mostPlayedHTML(rest) {
     <header class="cw"><div class="eyebrow rv d1">${icon("trophy", { size: 15 })}Most played</div><h2 class="h2 rv d1">And the rest you <em>live in</em></h2></header>
     <div class="cw body">
       <div class="feature">
-        <a class="fposter rv d2" href="#/game/${feat.id}">${artLayer(coverArt(feat), feat.title, "pa")}<span class="medal">${icon("trophy", { size: 13 })}#2</span></a>
+        <a class="fposter rv d2" href="#/game/${feat.id}">${artLayer(coverArt(feat), feat.title, "pa", coverPos(feat))}<span class="medal">${icon("trophy", { size: 13 })}#2</span></a>
         <div class="fmeta">
           ${logo ? `<img class="flogo rv d3" src="${logo}" alt="${esc(feat.title)}">` : `<div class="fname rv d3">${esc(feat.title)}</div>`}
           <div class="fhours rv d3"><b ${count(hrs(effSecs(feat)))}>0</b><span class="lab">hours played</span></div>
@@ -190,7 +194,7 @@ function mostPlayedHTML(rest) {
         </div>
       </div>
       <div class="grid">${grid.map((g, i) =>
-        `<a class="pcard rv d${3 + (i % 4)}" href="#/game/${g.id}">${artLayer(coverArt(g), g.title, "pa")}<div class="pscrim"></div>
+        `<a class="pcard rv d${3 + (i % 4)}" href="#/game/${g.id}">${artLayer(coverArt(g), g.title, "pa", coverPos(g))}<div class="pscrim"></div>
           <span class="pnum">${i + 3}</span>
           <div class="pinfo"><b>${esc(g.title)}</b><div class="h">${num(hrs(effSecs(g)))}<small> h</small></div></div></a>`).join("")}</div>
     </div>
@@ -214,7 +218,7 @@ function genresHTML(genres, genreCount) {
       `<div class="headstat rv d2"><b ${count(genreCount || genres.length)}>0</b><span>GENRES IN YOUR LIBRARY</span></div>`)}
     <div class="cw body">
       <div class="feature">
-        <a class="fposter rv d2" href="#/library" data-genre="${esc(lead.name)}">${artLayer(coverArt(lead.top), lead.name, "pa")}<span class="fmedal">${icon("trophy", { size: 13 })}YOUR #1 GENRE</span></a>
+        <a class="fposter rv d2" href="#/library" data-genre="${esc(lead.name)}">${artLayer(coverArt(lead.top), lead.name, "pa", coverPos(lead.top))}<span class="fmedal">${icon("trophy", { size: 13 })}YOUR #1 GENRE</span></a>
         <div class="fmeta">
           <div class="feyebrow rv d3">Where most of your hours went</div>
           <div class="fname rv d3">${esc(shortGenre(lead.name))}</div>
@@ -225,7 +229,7 @@ function genresHTML(genres, genreCount) {
       </div>
       <div class="others">${rest.map((g, i) => `
         <a class="gcard rv d${3 + (i % 3)}" href="#/library" data-genre="${esc(g.name)}">
-          <div class="gcover">${artLayer(coverArt(g.top), g.name, "pa")}</div>
+          <div class="gcover">${artLayer(coverArt(g.top), g.name, "pa", coverPos(g.top))}</div>
           <div class="cap"><div class="captop"><span class="cgenre">${esc(shortGenre(g.name))}</span><span class="cpct">${g.pct}%</span></div>
             <div class="chrs"><b>${num(hrs(g.secs))} h</b> · ${g.games} ${g.games === 1 ? "game" : "games"}</div></div></a>`).join("")}</div>
     </div>
@@ -296,7 +300,8 @@ function tasteHTML(axes, games) {
       <div class="shaped">
         ${shaped.length ? '<div class="shapedlab rv d3">The games that shaped it</div>' : ""}
         ${shaped.map((s, i) => `<a class="scard rv d${3 + i}" href="#/game/${s.g.id}">
-          ${artLayer(mediaUrl(s.g && s.g.cover_path, STATS_W.chip) || null, s.g.title, "scover")}
+          ${artLayer(mediaUrl(s.g && s.g.cover_path, STATS_W.chip) || null, s.g.title, "scover",
+            s.g ? focusOf(s.g, s.g.cover_path) : "")}
           <div class="sinfo"><div class="sdim"><b>${esc(s.ax.axis)}</b><span class="v">${s.ax.score}</span></div>
             <div class="sgame">${esc(s.g.title)}</div></div></a>`).join("")}
       </div>
@@ -333,7 +338,7 @@ function greatsHTML(games) {
       "Your highest-reviewed games — the ones you actually put hours into.",
       `<div class="headstat rv d2"><b ${count(avg)}>0</b><span>AVG SCORE OF WHAT YOU PLAYED</span></div>`)}
     <div class="cw body greatsbody">${list.map((g, i) =>
-      `<a class="bigcard${i === 0 ? " best" : ""} rv d${2 + i}" href="#/game/${g.id}">${artLayer(coverArt(g), g.title, "pa")}<div class="pscrim"></div>
+      `<a class="bigcard${i === 0 ? " best" : ""} rv d${2 + i}" href="#/game/${g.id}">${artLayer(coverArt(g), g.title, "pa", coverPos(g))}<div class="pscrim"></div>
         ${i === 0 ? `<span class="besttag">${icon("star", { size: 11, fill: true })}<i>BEST-RATED</i></span>` : ""}
         <span class="score">${icon("star", { size: 13, fill: true })}${Math.round(score100(g))}</span>
         <div class="bcap"><div class="t">${esc(g.title)}</div><div class="g">${esc(genreList(g).slice(0, 1).map(shortGenre).join("") || "—")}</div></div></a>`).join("")}</div>
@@ -348,7 +353,7 @@ function greatsHTML(games) {
 }
 
 // The one small chart in this chapter: the whole tracked history as bars,
-// each one saying what it is on hover (round 6). CSS-only tooltip —
+// each one saying what it is on hover. CSS-only tooltip —
 // no JS, so it can't leak a listener into the deck's teardown.
 function rhythmStrip(daily) {
   const bars = rhythmBars(daily, { maxBars: 34 });
@@ -373,9 +378,10 @@ function rhythmHTML(s, t, games) {
   const busiest = t.busiest_day && t.busiest_day.secs ? t.busiest_day
     : active.reduce((a, d) => (d.secs > a.secs ? d : a), active[0]);
   const avg = tracked / (active.length || 1);
-  // WITH the sessions: without them this returned the most-played game of all
-  // time, so the medal could name a game over a streak that held hours of
-  // another game and not one second of the one it named (audit).
+  // WITH the sessions: without them this returned the user's most-played game of all
+  // time, so the medal read 'Anchored by Terraria' over an eight-day run
+  // that contained four hours of HELLDIVERS 2 and not one second of
+  // Terraria (audit, 2026-09-08).
   const anchor = streakAnchor(games, (s && s.session_lengths) || []);
   const fmtH = (secs) => {
     const { h, m } = clockHM(secs);
@@ -391,7 +397,7 @@ function rhythmHTML(s, t, games) {
       `<div class="headstat rv d2"><b ${count(t.sessions)}>0</b><span>SESSIONS LOGGED · ALL-TIME</span></div>`)}
     <div class="cw body">
       <div class="feature">
-        ${anchor ? `<a class="fposter rv d2" href="#/game/${anchor.id}">${artLayer(coverArt(anchor), anchor.title, "pa")}<span class="fmedal">${icon("trophy", { size: 13 })}LONGEST STREAK</span></a>` : ""}
+        ${anchor ? `<a class="fposter rv d2" href="#/game/${anchor.id}">${artLayer(coverArt(anchor), anchor.title, "pa", coverPos(anchor))}<span class="fmedal">${icon("trophy", { size: 13 })}LONGEST STREAK</span></a>` : ""}
         <div class="fmeta">
           <div class="feyebrow rv d3">Days played in a row</div>
           <div class="fhours rv d3"><b ${count(t.longest_streak)}>0</b><span class="lab">${t.longest_streak === 1 ? "day" : "days"}</span></div>
@@ -420,20 +426,20 @@ function rhythmHTML(s, t, games) {
 }
 
 /* ══ C9 — A YEAR OF PLAYING: the day grid, and how long a sitting lasts ═══
-   Two approved cards in ONE chapter (`w3-heatmap` and `w3-session-shape`,
+   Two user-approved cards in ONE chapter (`w3-heatmap` and `w3-session-shape`,
    both `yes`, no notes). They answer the same question from two sides — the
    grid says WHICH days you played, the bands say how long you stay once you
    start — and the deck's standing rule is that charts lose to real art. So
    they share one slide, behind the same key art every other chapter uses,
    rather than taking two chart slides in a row.
 
-   That is why the grid is not a contribution graph. The GitHub-style
-   52-week heatmap was thrown out of the old Stats page — "you just changed
-   the order … still just like a GitHub account profile" — and re-colouring it
-   was explicitly not enough. What was approved this time is "the least
-   chart-like chart there is; a picture rather than a graph", so: the chapter's
+   The grid is not a contribution graph. The user dropped the GitHub-style
+   52-week heatmap from the old Stats page because it still looked like a
+   GitHub account profile, and re-colouring it was not enough. The approved
+   version is the least chart-like chart there is, a picture rather than a
+   graph, so: the chapter's
    own accent instead of contribution green, no weekday gutter, no Less/More
-   legend, and the left half of the slide is a real cover — the game of the
+   legend, and the left half of the slide is a real cover — the game of the user's
    longest single sitting, which is a fact only this data knows. */
 function yearHTML(s, games, top) {
   const grid = yearGrid(s.daily || []);
@@ -452,7 +458,7 @@ function yearHTML(s, games, top) {
       `<div class="headstat rv d2"><b ${count(grid.activeDays)}>0</b><span>DAYS YOU PLAYED THIS YEAR</span></div>`)}
     <div class="cw body">
       ${hero ? `<div class="feature">
-        <a class="fposter rv d2" href="#/game/${hero.id}">${artLayer(coverArt(hero), hero.title, "pa")}<span class="fmedal">${icon("clock", { size: 13 })}LONGEST SITTING</span></a>
+        <a class="fposter rv d2" href="#/game/${hero.id}">${artLayer(coverArt(hero), hero.title, "pa", coverPos(hero))}<span class="fmedal">${icon("clock", { size: 13 })}LONGEST SITTING</span></a>
         <div class="fmeta rv d3">
           <div class="fhours"><b>${esc(spent(shape.longest.secs))}</b></div>
           <div class="fname">${esc(hero.title)}</div>
@@ -503,15 +509,14 @@ function yearHTML(s, games, top) {
 }
 
 /* ══ C8 — CLOSEST TO FINISHED: achievements get their own chapter ═════════
-   Round 11, `r11-stats-ninth` = yes. This is the NINTH chapter of a deck
-   that was locked at eight — the additive alternative (one figure in c5's
-   footer) was offered and this was chosen instead, so that figure is gone rather
+   This is the ninth chapter of a deck
+   that was locked at eight — the user was shown the additive alternative (one
+   figure in c5's footer) and chose this instead, so that figure is gone rather
    than duplicated two chapters apart. It sits after "Your rhythm" and before
    the finale, which stays the last word.
 
-   A review note is why the ring says "84%" and not "84": *"add a % sign to the
-   Number within the Artwork of each Card else it could theoretically mean the
-   amount of achievements itself."* The library cover's chip is unaffected — it
+   The ring says "84%" and not "84", because a bare number could be read as the
+   amount of achievements itself. The library cover's chip is unaffected — it
    reads "12/40", which cannot be misread the same way.
 
    Cards reuse `.bigcard` from c5 rather than minting a sixth card family; five
@@ -528,7 +533,7 @@ function achievementsHTML(wall, ach) {
       `${ach.games} of your games have an achievement list — these are the ones you could actually finish.`,
       `<div class="headstat rv d2"><b ${count(pct)}>0</b><span>OF EVERY LIST YOU OWN</span></div>`)}
     <div class="cw body greatsbody">${top.map((w, i) =>
-      `<a class="bigcard${w.done ? " best" : ""} rv d${2 + i}" href="#/game/${w.game.id}">${artLayer(coverArt(w.game), w.game.title, "pa")}<div class="pscrim"></div>
+      `<a class="bigcard${w.done ? " best" : ""} rv d${2 + i}" href="#/game/${w.game.id}">${artLayer(coverArt(w.game), w.game.title, "pa", coverPos(w.game))}<div class="pscrim"></div>
         ${w.done ? `<span class="besttag">${icon("trophy", { size: 11 })}<i>FINISHED</i></span>` : ""}
         <span class="achring" role="img" aria-label="${w.pct} per cent unlocked">
           <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
@@ -564,7 +569,7 @@ function finaleHTML(t, top, verdict, stores, sig, ach) {
   // #1 is the centred lead (last in DOM → highest z); up-to-four others fan out around it.
   const cards = [...top.slice(1, 5).map((g, i) => ({ g, L: slots[i] })), { g: top[0], L: center }];
   return `<section class="chapter c7" data-cap="Finale">
-    ${artLayer(wideArt(top[0]), "finale", "artbg")}
+    ${artLayer(wideArt(top[0]), "finale", "artbg", widePos(top[0]))}
     <div class="stagebg"></div><div class="vig"></div><canvas></canvas>
     <div class="grid7">
       <div class="left">
@@ -579,7 +584,7 @@ function finaleHTML(t, top, verdict, stores, sig, ach) {
       <div class="fan">${cards.map(({ g, L }) => {
         const sub = L.lead ? "your most-played game" : `${num(hrs(effSecs(g)))} h`;
         return `<a class="fw" href="#/game/${g.id}" style="--r:${L.r};--x:${L.x};--y:${L.y};--z:${L.z}">
-          <div class="fc${L.lead ? " lead" : ""}" style="--h:${L.h};${coverArt(g) ? bgUrl(coverArt(g)) : phStyle(g.title)}">
+          <div class="fc${L.lead ? " lead" : ""}" style="--h:${L.h};${coverArt(g) ? bgUrl(coverArt(g)) + (coverPos(g) ? `;background-position:${coverPos(g)}` : "") : phStyle(g.title)}">
             ${L.lead ? `<span class="crown">${icon("trophy", { size: 12 })}#1 · ${num(hrs(effSecs(g)))} h</span>` : ""}
             <div class="cl"><div class="ct">${esc(g.title)}</div><div class="cm">${esc(sub)}</div></div></div></a>`;
       }).join("")}</div>
@@ -907,7 +912,7 @@ export async function renderStats(view) {
   autoBtn.addEventListener("click", () => setAuto(!playing));
   // "Watch again" plays the WHOLE story again from the intro, the way Auto-play
   // does once it has reached the end. It used to re-run only the finale's own
-  // reveal, which left the user on the last slide (QA r31 P08).
+  // reveal, which left the user on the last slide .
   finaleEl?.querySelector(".replay7")?.addEventListener("click", () => setAuto(true));
 
   // wheel / trackpad / keys → one slide per gesture (locked while the crossfade plays)
@@ -930,7 +935,7 @@ export async function renderStats(view) {
     if (e.key === "ArrowDown" || e.key === " ") { e.preventDefault(); setAuto(false); stepBy(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAuto(false); stepBy(-1); }
     else if (e.key === "Escape") { location.hash = "#/library"; }
-    // 1–9 (and 0 for the tenth) jump straight to a chapter (round 6) —
+    // 1–9 (and 0 for the tenth) jump straight to a chapter —
     // ten full-screen slides and the only way to the one you want was
     // scrolling past the rest. The deck grew past nine when the year chapter
     // landed, and a key range fixed at 1–9 silently stops covering the deck.

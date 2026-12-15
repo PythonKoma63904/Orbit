@@ -1,12 +1,11 @@
 """Frontend hygiene guards — documented hard rules, machine-enforced.
 
-Each of these bans is a standing rule that once shipped anyway; a doc rule
+Each of these bans was once shipped anyway; a doc rule
 nobody's tooling checks WILL be broken again, so they live here:
   * esc() single-source (a drifted weaker copy = markup injection),
   * native alert()/confirm()/prompt() ban (raw "127.0.0.1 says…" chrome,
     shipped twice — use dialogs.js appAlert/appConfirm/appPrompt/appChoice),
-  * CSS aspect-ratio ban (WebView2 mispaints intrinsic grid rows —
-    docs/web-ui.md, CSS section).
+  * CSS aspect-ratio ban (WebView2 mispaints intrinsic grid rows).
 """
 import pathlib
 import re
@@ -86,8 +85,7 @@ def test_no_native_alert_confirm_prompt():
     """
     offenders = _native_dialog_hits(_js_views())
     assert not offenders, (
-        "Native alert()/confirm()/prompt() are BANNED (a standing rule since "
-        "2026-07-07, shipped twice) — use dialogs.js "
+        "Native alert()/confirm()/prompt() are BANNED (shipped twice) — use dialogs.js "
         f"appAlert/appConfirm/appPrompt/appChoice: {offenders}")
 
 
@@ -119,7 +117,15 @@ def test_style_url_interpolations_go_through_cssurl():
 #   backlog-derive.js mergeCopies() merges the raw per-copy fields
 #   game.js           "Your time here" deliberately shows LOCAL hours ("played here")
 #   stats.js          offline fallback maps compute_stats' playtime_secs onto the field
+# EVERY raw hours field is fenced, not just the
+# local one: a view reading `imported_playtime_secs` itself would skip the
+# per-game pick exactly the way the old copies skipped the account. The sum
+# (migration 0040) includes the hours the user typed and the store's
+# imported reading: both are terms of the sum, and a view adding up its own
+# columns would count Steam twice or drop the typed hours.
 PLAYTIME_ALLOWED = {"game-signals.js", "backlog-derive.js", "game.js", "stats.js"}
+RAW_HOURS = re.compile(r"\b(total|account|imported|manual)_playtime_secs\b"
+                       r"|\b(picked|store)_import_secs\b")
 
 
 def test_playtime_reads_go_through_game_signals():
@@ -129,7 +135,7 @@ def test_playtime_reads_go_through_game_signals():
             continue
         for i, line in enumerate(
                 path.read_text(encoding="utf-8").splitlines(), 1):
-            if "total_playtime_secs" in line:
+            if RAW_HOURS.search(line):
                 offenders.append(f"{path.relative_to(JS_ROOT)}:{i}")
     assert not offenders, (
         "read playtime through game-signals.js (effectiveSecs/playedAny/"
@@ -138,17 +144,17 @@ def test_playtime_reads_go_through_game_signals():
 
 
 # Same fence for the DATE half of the same drift (found 2026-08-06: the
-# free-up-space page called a game with hundreds of hours on Steam "never played here",
+# free-up-space page called a game with 300 h on Steam "never played here",
 # couch's Recent shelf and the stats streak anchor skipped account-only games).
 #   game-signals.js   the single source itself
 #   backlog-derive.js mergeCopies() merges the raw per-copy fields
 # game.js used to be on this list "because the rail deliberately labels local vs
 # account separately". It never did: it read `last_played_at ?? account_last_
 # played_at`, so orbit's date won whenever it existed and a LATER Steam session was
-# ignored (a game showed an August date while Steam said October), and the 21-day
+# ignored (HELLDIVERS 2 showed 17 Aug while Steam said 4 Oct), and the 21-day
 # journal reminder could fire on a game played yesterday. An exemption with a
 # false reason is a hole in the fence, not a feature — game.js reads
-# lastPlayedMax like everyone else (audit V2-05).
+# lastPlayedMax like everyone else .
 LAST_PLAYED_ALLOWED = {"game-signals.js", "backlog-derive.js"}
 
 
@@ -208,14 +214,14 @@ def _auto_fill_offenders(views):
 
 
 def test_an_auto_fill_grid_uses_a_fixed_track():
-    """Explicit pixel tracks, the other half — and the only WebView2 grid rule
-    that had no guard until round 10.
+    """Explicit pixel tracks, the other half — and the only rule from the WebView2
+    post-mortem that had no guard for a long time.
 
     `aspect-ratio` (below) was banned and machine-checked; "every grid sets
     explicit pixel tracks" was written down and never enforced, and one
     violation had drifted in: the couch genre grid used
     `repeat(auto-fill, minmax(240px, 1fr))` over a fixed `grid-auto-rows: 66px`
-    — a stretching track above a fixed row, which is the no-stretching-track rule's exact
+    — a stretching track above a fixed row, which is the same rule's exact
     failure mode (`minmax(…, 1fr)` was tried twice on the library wall and
     pushed 180px covers to 206px).
 
@@ -230,7 +236,7 @@ def test_an_auto_fill_grid_uses_a_fixed_track():
     offenders = _auto_fill_offenders(_style_views())
     assert not offenders, (
         "an auto-fill grid must name a FIXED track — a stretching column over "
-        "a fixed row height squashes the art (put the "
+        "a fixed row height squashes the art (see the grid rules; put the "
         f"slack in the gaps with justify-content): {offenders}")
 
 
@@ -257,13 +263,14 @@ def _intrinsic_row_offenders(views):
 
 def test_no_intrinsic_grid_auto_rows():
     """The original WebView2 bug: an intrinsic row height on a JS-populated
-    grid painted at the wrong size. `grid-auto-rows` must always resolve to a
-    length — `auto`, `min-content`, `max-content`,
+    grid painted at the wrong size (
+    webview2-grid-bug-postmortem.md, commit 80f5b13). `grid-auto-rows` must
+    always resolve to a length — `auto`, `min-content`, `max-content`,
     `minmax()`, `fit-content()` and `Nfr` are all intrinsic."""
     offenders = _intrinsic_row_offenders(_style_views())
     assert not offenders, (
-        "grid-auto-rows must be an explicit length, never intrinsic "
-        f"(WebView2 mispaints intrinsic rows): {offenders}")
+        "grid-auto-rows must be an explicit length, never intrinsic (D9 — "
+        f"WebView2 mispaints intrinsic rows): {offenders}")
 
 
 # `aspect-ratio` in a stylesheet, `el.style.aspectRatio = …`, a `"aspect-ratio"`
@@ -293,7 +300,7 @@ def test_no_css_aspect_ratio():
     string, or the splash/hotkey pages could all carry the banned property."""
     offenders = _aspect_offenders(_style_views())
     assert not offenders, (
-        "aspect-ratio is BANNED (WebView2 mispaints intrinsic rows; "
+        "aspect-ratio is BANNED (D9 — WebView2 mispaints intrinsic rows; "
         "use explicit pixel tracks / height): " + str(offenders))
 
 
@@ -405,14 +412,14 @@ def test_no_emoji_anywhere_in_the_app():
     The rule was written down twice (the stats redesign spec and the
     polish-wave design doc: "Line icons only, no emojis") but lived only
     inside those documents, so a later wave plan specified 🚀 🎁 🕹️ 📦 for
-    notice kinds and nobody noticed. A review found 💡 and 🎲 on the Backlog
-    and ✨ in the command palette in round 9. A rule that only exists in prose
+    notice kinds and nobody noticed. Emoji turned up on the Backlog
+    and ✨ in the command palette. A rule that only exists in prose
     gets broken again — so it is a test now.
 
     If you need a new pictogram, add a path to `icons.js` and use
     `icon("name")`.
 
-    **Its scope is the rule** (round 23). For two rounds this walked only
+    **Its scope is the rule.** For two rounds this walked only
     `app/web/**` with suffix `.js/.html/.css`, and every single violation named
     in the docstring above was somewhere else — so the guard was green while
     the exact set it was written to stop sat in the tree:
@@ -462,13 +469,13 @@ NATIVE_TIP_PROP = re.compile(
 def test_no_native_windows_tooltip():
     """`title="…"` IS the Windows tooltip — the one that waits a second, gives
     up after five, and doesn't appear at all if you got there quickly. It is
-    why a user reported that hovering "takes too long and unreliable" and
-    that the now-playing pop-up "looks bad and janky" (round 9). Use
+    why hovering was reported as "takes too long and unreliable" and
+    the now-playing pop-up as "looks bad and janky". Use
     `[data-tip]`, which orbit styles, holds, and can wrap a sentence.
 
     This guard exists because the sweep that removed ~50 of them was measured
     by grepping ONE spelling: six `title="` and thirteen `el.title =` survived
-    a batch that reported itself complete. Round 10 found the same failure a
+    a batch that reported itself complete. A later pass found the same failure a
     third time, one level up: the guard itself only walked `app/web/js`, so
     `index.html`'s `#version-pill` kept its `title="What's new…"` through two
     sweeps that both reported themselves finished. **It scans `.html` too now**
@@ -511,10 +518,10 @@ def test_no_native_windows_tooltip():
 def test_the_rich_hover_card_is_built_in_one_place():
     """One implementation per concept, applied to the hover card.
 
-    Round 13 deliberately added a SECOND hover surface — `[data-tip]` for one
+    A later change deliberately added a SECOND hover surface — `[data-tip]` for one
     line, `js/hover-card.js` for anything with a title plus detail — because a
     CSS `::after` cannot carry four fields. The ruling is written up in
-    docs/web-ui.md, and the whole value of it depends on there
+    the CSS rules, and the whole value of it depends on there
     never being a third. This project has already shipped six hover halos,
     three shelf scrollers and four playtime formatters by exactly this route:
     the second one is a decision, the third one is drift.
@@ -539,7 +546,7 @@ def test_the_rich_hover_card_is_built_in_one_place():
 def test_the_undo_bar_is_built_in_one_place():
     """One implementation per concept, applied to the undo bar.
 
-    It was written for the library's bulk edit in round 6 — twenty games change
+    It was written for the library's bulk edit — twenty games change
     at once and the only way back was finding each one again — and the
     Backlog's amnesty needs exactly the same affordance for exactly the same
     reason: one press, many rows, no undo. A second copy is how this codebase
@@ -566,13 +573,13 @@ def test_every_logo_image_is_contained_never_filled():
     """A logo is artwork with a fixed shape; a box is not.
 
     `object-fit` defaults to `fill`, which stretches the picture to whatever
-    box it is given. On the Home rows that flattened an IRONGLASS lockup from
+    box it is given. On the Home rows that flattened a wide logo lockup (Hades II) from
     its own 8.41 width-to-height ratio to 3.47 — measured against the file on
     disk, so not a crop and not a different asset. It was reported twice
     before there was proof.
 
-    Couch mode had the identical bug and fixed it in round C8 (a wide logo
-    squeezed until it was unreadable); the desktop twin was never given the same treatment. That
+    Couch mode had the identical bug and fixed it from the start
+    (a wide logo squashed into a square box); the desktop twin was never given the same treatment. That
     is the real lesson and the reason this is a guard rather than a one-line
     fix: **two surfaces sharing a component need the same fix at the same
     time.**
@@ -663,7 +670,7 @@ def test_every_icon_name_exists_in_icons_js():
     so the "below the price you asked for" note was concatenated onto the ICON
     NAME rather than the title: `icon("bell (below your €20)")` → not in PATHS →
     a gamepad on a price alert, and the note never reached the screen at all.
-    Exactly the alert the user had configured, wearing the wrong face (round 23).
+    Exactly the alert the user had configured, wearing the wrong face.
     """
     icons_js = (JS_ROOT / "icons.js").read_text(encoding="utf-8")
     known = set(re.findall(r"^\s{2}([A-Za-z0-9_]+)\s*:",
@@ -694,10 +701,9 @@ def test_media_urls_are_built_in_one_place():
     most on: the resizing endpoint `/media/thumb/<w>/` shipped in v3.27.0 and
     was still wired to ONE screen months later, because sixty-odd hand-written
     template strings across twenty files each built their own full-size URL.
-    Home was pulling over 100 MB of artwork per launch — several hundred MB
-    once decoded — to paint a screen whose largest picture slot is 320x180,
-    with nearly all of its images decoded at 2x or more the width they were
-    drawn at (2026-08-26).
+    Home was pulling ~114 MB of artwork per launch — 705 MB once decoded — to
+    paint a screen whose largest picture slot is 320x180, with 124 of its 125
+    images decoded at 2x or more the width they were drawn at (2026-08-26).
 
     One builder means one place to decide a width, and a new card type gets
     the right size for free instead of inheriting the full-size default.
@@ -750,7 +756,7 @@ def test_every_module_using_the_media_helper_imports_it():
 
 
 # ===================================================================== CSS audit
-# Guards for the 2026-10-27 static CSS audit (the fix-css round). They read the
+# Guards for a static CSS audit. They read the
 # CSS the way the browser does — every surface file plus motion.css — and each
 # one was written to fail against the code it replaced.
 
@@ -799,13 +805,13 @@ HIDDEN_RULE_ALLOWED = {
 
 
 def test_no_per_component_hidden_display_rule():
-    """`hidden` means hidden — through ONE rule (F12).
+    """`hidden` means hidden — through ONE rule.
 
     `el.hidden = true` is beaten by any component rule that sets `display`, so
     six components each shipped visible-when-hidden and each patched it with a
     private `.thing[hidden] { display: none }`. tokens-and-base.css now states
     `[hidden] { display: none !important }` once, and the next patch is exactly
-    the "seventh" the rules forbid: fifteen of them had piled up beside the
+    the "seventh" that the rule forbids: fifteen of them had piled up beside the
     real one (the filter panel's alone carried three comments explaining
     itself). They are redundant at best and, written as `display: flex` for a
     visible state, a second source of truth for what `hidden` does at worst.
@@ -935,7 +941,7 @@ def test_the_bottom_edge_is_stacked_not_shared():
 
 
 def test_reduced_motion_zeroes_delays_as_well_as_durations():
-    """F11: `animation-duration: .001ms` does not make a DELAYED animation instant,
+    """`animation-duration: .001ms` does not make a DELAYED animation instant,
     it makes it late. `.wlg2-art` is `animation: wlg-art-in 2.2s ease 3.2s
     forwards` over an `opacity: 0` base, so with only the durations cut the
     wishlist page's backdrop sat invisible for 3.2s and then popped in — the
@@ -952,7 +958,7 @@ def test_reduced_motion_zeroes_delays_as_well_as_durations():
 
 
 def test_a_js_filled_auto_fill_grid_sizes_its_rows():
-    """F6, explicit px tracks: `repeat(auto-fill|auto-fit, …)` columns are always a
+    """`repeat(auto-fill|auto-fit, …)` columns are always a
     JS-filled wall, and a grid with no row sizing lays out on IMPLICIT AUTO ROWS
     — the WebView2 bug's exact shape. `test_an_auto_fill_grid_uses_a_fixed_track`
     checked the columns and `test_no_intrinsic_grid_auto_rows` rejected an
@@ -972,7 +978,7 @@ def test_a_js_filled_auto_fill_grid_sizes_its_rows():
             offenders.append(f"{path.name}: {selector}")
     assert not offenders, (
         "an auto-fill grid with no `grid-auto-rows` sizes its rows from content "
-        f"(explicit px tracks): {offenders}")
+        f"(explicit pixel tracks): {offenders}")
 
 
 def test_couch_and_dialog_viewport_units_go_through_the_zoom_vars():
@@ -992,7 +998,7 @@ def test_couch_and_dialog_viewport_units_go_through_the_zoom_vars():
 
 
 def test_favorite_is_spelled_one_way_on_screen():
-    """QA r31 P12: the sidebar said FAVORITES while the Wallpaper page's tab
+    """The sidebar said FAVORITES while the Wallpaper page's tab
     beside it said "Favourites", and Settings offered "Your favourites" two
     rows from a "Favorites" switch. The UI uses the US spelling almost
     everywhere (the sidebar, Home, the library, couch mode), so every word on
@@ -1018,7 +1024,7 @@ def test_favorite_is_spelled_one_way_on_screen():
                 hits.append(f"{p.relative_to(app_root)}:{n.lineno}")
     # What's new is screen too: ui_code_views() has no .json, so the version
     # window kept ten "favourites" — one in the very note announcing this rule
-    # (v3.53.0) — until r37 rewrote it.
+    # (v3.53.0) — until a later changelog rewrote it.
     log = (WEB_ROOT / "changelog.json").read_text(encoding="utf-8")
     hits += [f"changelog.json: …{m.group(0)}…"
              for m in re.finditer(r"\w*favourit\w*", log, re.I)]

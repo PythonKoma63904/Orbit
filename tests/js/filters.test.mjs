@@ -14,8 +14,12 @@ const sigUrl = "data:text/javascript," + encodeURIComponent(sigSrc);
 const searchSrc = readFileSync(join(here, "../../app/web/js/search.js"), "utf8")
   .replace("./game-signals.js", sigUrl);
 const searchUrl = "data:text/javascript," + encodeURIComponent(searchSrc);
+const playersSrc = readFileSync(join(here, "../../app/web/js/players-derive.js"), "utf8")
+  .replace("./game-signals.js", sigUrl);
+const playersUrl = "data:text/javascript," + encodeURIComponent(playersSrc);
 let filtersSrc = readFileSync(join(here, "../../app/web/js/filters.js"), "utf8");
-filtersSrc = filtersSrc.replace("./search.js", searchUrl);
+filtersSrc = filtersSrc.replace("./search.js", searchUrl)
+  .replace("./players-derive.js", playersUrl);
 const { emptyModel, isEmpty, matchModel, applyFilters, activeChips, removeChip,
         facetCounts, serializeView, deserializeView } =
   await import("data:text/javascript," + encodeURIComponent(filtersSrc));
@@ -124,7 +128,7 @@ t("serialize/deserialize round-trips (text dropped, v:1)", () => {
   assert.equal(back.model.text, "");
 });
 
-// --- facet counts (round 9, F113: "counts on every option") ---------------
+// --- facet counts ("counts on every option") ---------------
 // The rule: a count is measured against every OTHER active facet, never
 // against its own. That is what makes ticking a second box inside one facet
 // ADD to the wall, and it is why the numbers don't all collapse to 0 the
@@ -189,6 +193,41 @@ t("a merged tile is on every store it is owned on (facet and counts)", () => {
   assert.equal(c.providers.epic, 1);
   assert.equal(c.providers.steam, 1);
   assert.equal(c.providers.xbox, 1);
+});
+
+// ---- "how many of you": the Players facet ----------------------
+const PARTY = [
+  { id: 1, title: "Deep Rock", coop: 1, multiplayer: "online", igdb_id: 1,
+    players_online: 4, same_screen: 0 },
+  { id: 2, title: "Terraria", coop: 1, multiplayer: "lan_online", igdb_id: 2,
+    players_online: 255, same_screen: 0 },
+  { id: 3, title: "Baldur's Gate 3", coop: 1, multiplayer: "online", igdb_id: 3,
+    players_online: null, players_local: null, same_screen: 0 },
+  { id: 4, title: "Hollow Knight", multiplayer: "none", igdb_id: 4, same_screen: 0 },
+];
+t("players: a chip keeps the games that take at least that many", () => {
+  assert.deepEqual(ids(applyFilters(PARTY, { ...emptyModel(), players: ["4"] })), [1, 2]);
+  assert.deepEqual(ids(applyFilters(PARTY, { ...emptyModel(), players: ["9"] })), [2]);
+  assert.equal(isEmpty({ ...emptyModel(), players: ["4"] }), false);
+});
+t("players: 'not known yet' finds the '?' games, and ORs with a chip", () => {
+  assert.deepEqual(ids(applyFilters(PARTY, { ...emptyModel(), players: ["unknown"] })), [3]);
+  assert.deepEqual(ids(applyFilters(PARTY, { ...emptyModel(), players: ["9", "unknown"] })), [2, 3]);
+});
+t("players: counts never count the facet against itself", () => {
+  const c = facetCounts(PARTY, { ...emptyModel(), players: ["9"] });
+  assert.equal(c.players["2"], 2);
+  assert.equal(c.players["4"], 2);
+  assert.equal(c.players["5"], 1);
+  assert.equal(c.players.unknown, 1);
+});
+t("players: a chip in the bar, removable, and a saved view keeps it", () => {
+  const m = { ...emptyModel(), players: ["4"] };
+  assert.deepEqual(activeChips(m).map((c) => [c.facet, c.value]), [["players", "4"]]);
+  assert.deepEqual(removeChip(m, "players", "4").players, []);
+  assert.deepEqual(deserializeView(serializeView(m, "title", 1)).model.players, ["4"]);
+  // a view saved before the facet existed reads as "any number"
+  assert.deepEqual(deserializeView({ v: 1, filter: { providers: [] } }).model.players, []);
 });
 
 if (failed) { console.error(`\n${failed} test(s) failed`); process.exit(1); }

@@ -26,17 +26,22 @@ CSS = (pathlib.Path(__file__).resolve().parents[1] / "app" / "web" / "css"
 # class -> why it is not a permanent overlay sitting on cover art
 EXEMPT = {
     "chip": "generic chip base class, not a cover overlay",
+    "fs-nav-badge": "couch Rail: the count on a rail icon or panel row (a price drop, new achievements), never on cover art",
+    "fs-chip": "couch status line: the running-task and now-playing chips beside the clock, never on cover art",
     "chip-clear": "the filter bar's clear button",
     "chip-x": "the remove affordance inside a filter chip",
     "filter-chip": "library filter bar",
     "fchips": "filter chip container",
     "tag-chip": "tag pills on the game page",
+    "fsb-badge": "Bands' group-bar count and dot — on the bar, never on a cover",
+    "update-chip": "'Update waiting' beside Play on the game page's button row — never on a cover",
     "wl-chip": "wishlist row price chip — a list row, not a cover",
     "ac-chip": "the accent swatch inside the Settings colour button",
     "ap-chip": "art-picker chrome",
     "hchip": "hover-card detail chip (only visible while hovering)",
     "hchips": "hover-card chip container",
     "jr-chip": "journal entry chip on the game page",
+    "mod-chip": "one of the user's mods in the game page's Your mods section, not on a cover",
     "jr-chips": "journal chip container",
     "pcgw-chips": "PCGamingWiki row on the game page",
     "fq-chip-n": "fetch-queue counter in Settings",
@@ -177,7 +182,7 @@ def test_the_favourite_heart_rests_invisible_under_clean_covers():
 
     `.poster-fav` rests at opacity .82, so it is permanently on every cover —
     a fact the badge-counting probe missed entirely and the SCREENSHOT caught.
-    Left alone, "Nothing on the artwork" would leave a heart on every cover
+    Left alone, "Nothing on the artwork" would leave a heart on all 294 covers
     and its own label would be false. So it goes hover-only rather than away:
     nothing at rest, reachable the moment you point at the card.
     """

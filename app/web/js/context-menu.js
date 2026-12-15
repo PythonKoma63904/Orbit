@@ -3,6 +3,7 @@ import { appAlert, appConfirm, appPrompt, appChoice } from "./dialogs.js";
 import { deleteGame, installGame, launchGame, openExternal, openGameFolder,
          patchGame, uninstallGame } from "./api.js";
 import { icon } from "./icons.js";
+import { canRepair, launchFailed, repairFiles } from "./repair.js";
 import { esc } from "./text.js";
 
 const PRETTY = { steam: "Steam", epic: "Epic Games", gog: "GOG",
@@ -18,7 +19,7 @@ const STATUS = [["plan", "Plan to play"], ["playing", "Playing"],
 export const copyIds = (g) => g._ids ?? [g.id];
 
 // Write one change to EVERY copy behind a card (V3). Writing the tile's own id
-// changed one store's row: hiding Lantern Drift (Steam + Epic) hid the Steam copy, the
+// changed one store's row: hiding ARK (Steam + Epic) hid the Steam copy, the
 // toast said it was gone, and the Epic copy took the tile over on the next
 // refresh. Bulk Hide has always sent every id; this is the same rule for one.
 export async function patchCopies(g, body) {
@@ -51,7 +52,7 @@ function btn(ic, label, onClick, danger = false) {
 function sep() { const d = document.createElement("div"); d.className = "ctx-sep"; return d; }
 
 // A row that opens a flyout to the right. Six statuses inline made the menu
-// tall enough to fill half the window (round 9).
+// tall enough to fill half the window.
 function submenu(ic, label, buildRows) {
   const wrap = document.createElement("div");
   wrap.className = "ctx-fly";
@@ -68,8 +69,7 @@ function submenu(ic, label, buildRows) {
 
 // Uninstalling belongs to whichever launcher owns the game; these are the two
 // that take a documented link for it. Everything else gets an honest choice
-// instead of a button that quietly does nothing (round 9: the uninstall option
-// could not be found at all).
+// instead of a button that quietly does nothing.
 // The LINK is built by the server (`POST /api/games/<id>/uninstall`, from the
 // row's own provider id). This list only decides which dialog to show first,
 // and test_uninstall_route.py holds it to the server's table. (FE-2: the menu
@@ -78,8 +78,8 @@ function submenu(ic, label, buildRows) {
 const UNINSTALL_BY_LAUNCHER = new Set(["steam", "epic"]);
 
 // A real store PAGE, or nothing. `store_url` on a library row is the launcher's
-// INSTALL link (`steam://install/…`, `goggalaxy://…`) — on every launcher
-// row — so "Open store page" handed it to /api/open-url and got a 400 for
+// INSTALL link (`steam://install/…`, `goggalaxy://…`) — every one of its
+// rows — so "Open store page" handed it to /api/open-url and got a 400 for
 // every game. Steam's page can be named from the app id; for the rest there is
 // no page to open, and an honest menu leaves the row out.
 function storePage(g) {
@@ -201,7 +201,10 @@ export function showContextMenu(x, y, g, onChange = () => {}) {
   });
   const rows = [];
   if (g.installed) {
-    rows.push(btn(icon("play", { fill: true, size: 15 }), "Play", () => act(() => launchGame(g.id))));
+    rows.push(btn(icon("play", { fill: true, size: 15 }), "Play", async () => {
+      closeMenu();
+      try { await launchGame(g.id); onChange(); } catch (e) { launchFailed(g, e); }
+    }));
   } else if (g.owned) {
     rows.push(btn(icon("download", { size: 15 }), "Install", () => act(() => installGame(g.id))));
   }
@@ -221,6 +224,12 @@ export function showContextMenu(x, y, g, onChange = () => {}) {
   if (g.install_dir) {
     rows.push(btn(icon("folder", { size: 15 }), "Open folder",
       () => act(() => openGameFolder(g.id))));
+  }
+  // Uninstall's twin: Steam repairs by link, GOG opens on the game,
+  // the rest are told which button to press — repair.js.
+  if (canRepair(g)) {
+    rows.push(btn(icon("wrench", { size: 15 }), "Repair files…",
+      () => { closeMenu(); repairFiles(g); }));
   }
   if (g.installed) {
     rows.push(btn(icon("trash", { size: 15 }), "Uninstall…", async () => {

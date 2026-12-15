@@ -1,18 +1,15 @@
 """Game art on the Windows desktop — one screen at a time, or across all of them.
 
-The requirement: the downloaded game art usable as a desktop background, set
-on any number of detected monitors. Four concepts were approved (`r25-wp-*`):
-a button on the game page, a Wallpaper room, a rotation, and the game being
-played spread across the whole desk (that last one a switch, OFF by default).
-This module is the floor all four stand on; the button is the first thing
-built on it.
+The wallpaper can be set from the game page, a Wallpaper room, a rotation,
+and the game being played can be spread across the desk (that last one a
+switch, OFF by default). This module is the floor all of these
+stand on; the button is the first thing built on it.
 
 Three layers, each replaceable on its own:
 
 1. **Geometry (pure).** `cover_crop` cuts a picture to one screen's shape,
-   `desk_layout` turns Windows' monitor rectangles into the desk as the user
-   SEES it, and `span_crops` cuts one picture across several screens by that
-   layout.
+   `desk_layout` turns Windows' monitor rectangles into the desk as the user SEES it,
+   and `span_crops` cuts one picture across several screens by that layout.
    No Windows, no Pillow — tested with plain numbers.
 2. **The picture.** `render` cuts and resizes with Pillow and writes a finished
    JPEG into `<data>/wallpapers/`. Windows is never pointed at a file inside
@@ -26,8 +23,8 @@ Three layers, each replaceable on its own:
    fake and never touch the desktop of the PC they run on.
 
 **Why orbit cuts the picture itself.** Windows' own "Span" lays one bitmap
-over the virtual desktop in raw PIXELS. Take a 4K screen at 150% beside a
-1440p screen at 100% — two panels of the same physical size — so Windows'
+over the virtual desktop in raw PIXELS. A typical desk is a 4K screen at 150% beside
+a 1440p screen at 100% — two panels of the same physical size — so Windows'
 Span shows the left half at two thirds the size of the right and the horizon
 breaks at the bezel. orbit lays the screens out by their SCALED size instead
 (pixels / Windows scaling), which is what the scaling setting exists to
@@ -50,7 +47,6 @@ NOT the vtable order:
   6 GetMonitorDevicePathCount(UINT *count)
   7 GetMonitorRECT(LPCWSTR monitorID, RECT *rect)
  10 SetPosition(DESKTOP_WALLPAPER_POSITION)            — DWPOS_FILL = 4
-Details: docs/web-ui.md (Wallpaper section).
 """
 from __future__ import annotations
 
@@ -67,12 +63,11 @@ KEEP = 24                 # how many old finished files survive a prune
 SOFT_AT = 1.3             # enlarged more than this, the UI says "a little soft"
 # Enlarged more than this, a picture is a BLUR, and nothing automatic (the
 # rotation) ever puts it up. Not SOFT_AT: sharp 3840-wide banners are 1.74x
-# on a 4K main screen — "a little soft" to the picker, "sharp" to the approved
-# concept — and a bar at 1.3 would leave such a screen with nothing to show.
-# The 1920-wide half (3.5x there, 2.3x on a 1440p screen) stays out.
+# on a 4K screen — "a little soft" to the picker, "sharp" to the user — and a bar at 1.3 would leave the main screen with nothing to show.
+# The 1920-wide half (3.5x there, 2.3x on the LG) stays out.
 BLURRY_AT = 2.0
 # Where a game's logo sits on the main screen when it is spread across the desk
-# (r25-wp-nowplaying, as the approved mockup drew it): from the left and bottom
+# from the left and bottom
 # edges, and the largest share of the screen it may take, as fractions.
 LOGO_LEFT, LOGO_BOTTOM, LOGO_MAX_W, LOGO_MAX_H = 0.05, 0.13, 0.38, 0.26
 LOGO_MAX_ENLARGE = 2.0    # a small logo is not blown up into a blur either
@@ -118,9 +113,9 @@ def _align(a0, alen, la0, lalen, b0, blen, lblen, a_scale):
     Windows stores the arrangement in raw pixels, so "the 1440p screen is
     bottom-aligned with the 4K one" reads as a 720px offset. Read as a FRACTION
     of the slack between the two (0 = first edges aligned, 1 = last edges
-    aligned), the same alignment carries over to the scaled desk — where those
-    two panels are the same height and the offset correctly becomes 0. A screen
-    that overhangs (fraction outside 0..1) or two of equal pixel size keep the raw
+    aligned), the same alignment carries over to the scaled desk — where two
+    panels are the same height and the offset correctly becomes 0. A screen that
+    overhangs (fraction outside 0..1) or two of equal pixel size keep the raw
     offset, converted with A's scaling."""
     slack = alen - blen
     if abs(slack) > 1:
@@ -256,7 +251,8 @@ def art_for(game: dict, settings: dict, media_dir: Path) -> Path | None:
 def art_size(path: Path) -> tuple[int, int]:
     from PIL import Image
     try:
-        with Image.open(path) as im:
+        from app.images import open_image
+        with open_image(path) as im:
             return im.size
     except (OSError, Image.DecompressionBombError) as exc:
         raise WallpaperError("orbit couldn't read this game's picture. Try "
@@ -278,7 +274,8 @@ def render(src: Path, box, size: tuple[int, int], dest: Path,
     from app import atomic
     import io
     try:
-        with Image.open(src) as im:
+        from app.images import open_image
+        with open_image(src) as im:
             alpha = (im.mode in ("RGBA", "LA")
                      or (im.mode == "P" and "transparency" in im.info))
             im = im.convert("RGBA" if alpha else "RGB")
@@ -309,7 +306,8 @@ def _lay_logo(canvas, logo: Path) -> None:
     wallpaper is still worth having without it."""
     from PIL import Image
     try:
-        with Image.open(logo) as im:
+        from app.images import open_image
+        with open_image(logo) as im:
             mark = im.convert("RGBA")
     except (OSError, Image.DecompressionBombError):
         logger.warning("wallpaper: the logo %s couldn't be read", logo)
@@ -345,9 +343,9 @@ FILE_NAME = re.compile(r"^(\d+)-[0-9a-f]{12}\.jpg$")
 
 def made_by_orbit(data_dir: Path, path: str) -> tuple[int, str] | None:
     """`(game id, file name)` when `path` — what Windows says a screen shows —
-    is one of orbit's own finished files, else None (the user's own picture, a
-    colour, a slideshow). The id is the one `_file_for` wrote into the name;
-    the room uses it to say what is on each screen right now."""
+    is one of orbit's own finished files, else None (the user's own picture, a colour,
+    a slideshow). The id is the one `_file_for` wrote into the name; the room
+    uses it to say what is on each screen right now."""
     if not path:
         return None
     try:
@@ -381,14 +379,14 @@ def _prune(folder: Path, keep: set[Path]) -> None:
 def apply(desktop, data_dir: Path, game_id: int, src: Path, target: str,
           logo: Path | None = None) -> dict:
     """Make the finished picture(s) and put them on the desktop. With `logo`,
-    the game's logo is laid on the MAIN screen's picture (r25-wp-nowplaying).
+    the game's logo is laid on the MAIN screen's picture.
 
     Returns `{"set": [{id, name, upscale, soft}], "previous": {id: path}}` —
     `previous` is what each touched screen showed before, for Undo (and for a
-    rotation that has to put the user's own wallpaper back when it is switched
-    off). All files are made BEFORE anything is set, and if Windows refuses a
-    screen halfway, the screens already changed are put back: the user gets the
-    old desk or the new one, not a mix and an error."""
+    rotation that has to put the user's own wallpaper back when it is switched off).
+    All files are made BEFORE anything is set, and if Windows refuses a screen
+    halfway, the screens already changed are put back: the desk is either the old
+    one or the new one, not a mix and an error."""
     with _LOCK:
         screens = desktop.screens()
         if not screens:

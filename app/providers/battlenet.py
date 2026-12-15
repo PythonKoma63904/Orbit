@@ -27,6 +27,7 @@ class Product(NamedTuple):
     name: str                    # the title on the card
     title_id: str                # what the account API calls it (see below)
     aliases: tuple = ()          # other spellings of `name` an uninstall entry may use
+    comes_with: str | None = None  # id of the product whose account includes this one
 
 
 # Blizzard's titleId is the ASCII bytes of the launch code read as one number
@@ -37,6 +38,11 @@ class Product(NamedTuple):
 PRODUCTS = (
     Product("pro", "Pro", "Overwatch", "5272175"),
     Product("wow", "WoW", "World of Warcraft", "5730135"),
+    # A "Game Version" under World of Warcraft (Nov 2026), played on the WoW
+    # subscription: the account list never names it, so a WoW account brings it.
+    # Blizzard hasn't published the code; community launch scripts use WoWF.
+    Product("wowf", "WoWF", "World of Warcraft: Forever", "1466914630",
+            ("WoW Forever",), comes_with="wow"),
     Product("d3", "D3", "Diablo III", "17459"),
     Product("fen", "Fen", "Diablo IV", "4613486"),
     Product("s2", "S2", "StarCraft II", "21298"),
@@ -84,6 +90,11 @@ def product_for_id(product_id) -> Product | None:
 
 def product_for_title_id(title_id) -> Product | None:
     return _BY_TITLE_ID.get(str(title_id))
+
+
+def products_on_account(product: Product) -> tuple:
+    """`product` plus every product its account includes (WoW -> WoW Forever)."""
+    return (product, *(p for p in PRODUCTS if p.comes_with == product.id))
 
 
 def launch_uri_for(product: Product | None) -> str | None:

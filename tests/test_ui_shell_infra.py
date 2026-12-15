@@ -17,7 +17,7 @@ of it shipped broken behind a green suite:
 
 Each case starts from a fresh document (`?t=` BEFORE the fragment) and moves
 around INSIDE the SPA by hash, because a reload rebuilds the sidebar and hides
-exactly the state bugs this file is for (docs/testing.md, round 9).
+exactly the state bugs this file is for.
 Nothing here launches a game: the popup pages are only typed into, never
 confirmed with Enter.
 """
@@ -41,7 +41,7 @@ pytestmark = pytest.mark.skipif(EDGE is None, reason=(
 
 VIEW = (1600, 1000)
 WALL = "document.querySelectorAll('#grid .poster').length >= 12"
-GIFT = "\U0001F381"        # what some stored freebie notices begin with
+GIFT = "\U0001F381"        # what three of the user's stored freebie notices begin with
 
 
 def _png(path, width, height, rgb):
@@ -54,14 +54,14 @@ def _png(path, width, height, rgb):
 def _seed(data_dir):
     """32 owned games — enough to fill and overflow the library wall, to give
     the launcher popup more than eight hits, and two titles with an apostrophe
-    (a real library has many such titles)."""
+    (the user's real library has twelve such titles)."""
     from app import config, db
 
     config.save_settings(data_dir, {**config.DEFAULT_SETTINGS, "onboarded": True})
     _png(data_dir / "media" / "covers" / "1.jpg", 120, 180, (40, 44, 60))
     conn = db.connect(data_dir / "library.db")
     titles = [f"Game {i:02d}" for i in range(30)] + [
-        "Baldur's Gate 3", "Don't Feed the Comets"]
+        "Baldur's Gate 3", "Lantern's Rest"]
     for i, title in enumerate(titles):
         conn.execute(
             "INSERT INTO games (title, sort_title, provider, provider_game_id,"
@@ -253,7 +253,7 @@ def _scroll_round_trip(browser, app_url, interfere):
 
 
 def test_back_returns_to_the_exact_spot(browser, app_url):
-    """Control for the cases below: without it, 'you scrolled and it stayed' is
+    """Control for the cases below: without it, 'the user scrolled and it stayed' is
     also what a restore that never happens looks like."""
     assert _scroll_round_trip(browser, app_url, None) == 600
 
@@ -334,6 +334,29 @@ def test_switching_straight_to_another_game_announces_the_first(
       return 1;""")
     titles = _toast_titles(browser)
     assert titles and "added to Probe Game" in titles[0], titles
+
+
+def test_a_window_made_again_after_the_game_still_announces_it(
+        browser, app_url):
+    """With "Close the hidden window while I play" on, the page that
+    watched the game is gone; the new one asks the server once which game
+    ended while it was away (POST /api/window/just-ended) and must say "2 h
+    added" all the same."""
+    _go(browser, f"{app_url}/#/library", WALL)
+    _js(browser, PLAYING + """
+      window.__sessions = [{ended_at: new Date(Date.now()).toISOString(),
+                            duration_secs: 7200}];
+      const inner = window.fetch;
+      window.fetch = async (url, opts) => String(url).includes(
+          '/api/window/just-ended')
+        ? new Response(JSON.stringify({game: {id: 1, title: 'Probe Game',
+                                              cover_path: null}}),
+                       {status: 200, headers: {'Content-Type': 'application/json'}})
+        : inner(url, opts);
+      (await import('/js/taskbar.js'))._testHooks.announceEndedWhileAway();
+      return 1;""")
+    titles = _toast_titles(browser)
+    assert titles and titles[0].startswith("2 h")         and titles[0].endswith("added to Probe Game"), titles
 
 
 # ---------------------------------------------------------------------------
@@ -562,8 +585,8 @@ NOTICES = r"""
        url: null, image: null, seen_at: '2026-10-02',
        created_at: '2026-10-02T10:00:00+00:00'},
       {id: 3, kind: 'achievement',
-       title: 'Achievement unlocked — Clockwork Captain',
-       body: 'Wind 6 springs in a single run', url: null, image: null,
+       title: 'Achievement unlocked — Automation Activation',
+       body: 'Activate 6 turrets in a single run', url: null, image: null,
        seen_at: '2026-10-03', created_at: '2026-10-03T10:00:00+00:00'}]});
     if (u.includes('/api/notices/ack-all')) return J({ok: true});
     return realFetch(url, opts);
@@ -603,15 +626,15 @@ def test_the_bell_panel_paints_above_the_page(browser, app_url):
 
 
 def test_the_bell_panel_shows_no_emoji(browser, app_url):
-    """Windows emoji are banned in the UI. Stored freebie notices have been
-    saved with a gift emoji at the front of the title."""
+    """Windows emoji are banned in the UI. Three of the user's stored freebie notices
+    were saved with a gift emoji at the front of the title."""
     got = _open_bell(browser, app_url)
     assert "Free: Probe Game" in got["text"], got["text"]
     assert GIFT not in got["text"], got["text"]
 
 
 def test_an_achievement_row_in_the_bell_shows_the_achievement_name(browser, app_url):
-    """QA r31 P07. Every achievement row read "Achievement unlocked ..." — the
+    """Every achievement row read "Achievement unlocked ..." — the
     stored prefix filled the one ellipsised line and the NAME was what got cut."""
     _open_bell(browser, app_url)
     got = _js(browser, """
@@ -619,7 +642,7 @@ def test_an_achievement_row_in_the_bell_shows_the_achievement_name(browser, app_
       return b && {text: b.textContent, sw: b.scrollWidth, cw: b.clientWidth,
                    sh: b.scrollHeight, ch: b.clientHeight};""")
     assert got, "no achievement row in the bell panel"
-    assert "Clockwork Captain" in got["text"], got
+    assert "Automation Activation" in got["text"], got
     assert got["sw"] <= got["cw"] + 1 and got["sh"] <= got["ch"] + 1, (
         f"the achievement's name is cut off in the bell: {got}")
 
@@ -665,7 +688,7 @@ def test_scan_my_launchers_comes_back_after_the_scan(browser, app_url):
 def test_a_folder_linked_in_settings_is_in_the_sidebar_at_once(
         browser, app_url, tmp_path):
     """Settings says a linked folder "shows up as its own category in the
-    sidebar" — and it did not until you left the page: the sidebar was painted
+    sidebar" — and it did not until the user left the page: the sidebar was painted
     again from the games list it already had, which has none of the new
     folder's games (the sidebar's own ＋ did the same). Outside the app window
     "Add folder" asks for the path in orbit's own dialog, as here."""
@@ -737,11 +760,11 @@ def _summon(browser, app_url, query, body):
 
 
 @pytest.mark.parametrize("query,title", [("baldur", "Baldur's Gate 3"),
-                                         ("comets", "Don't Feed the Comets")])
+                                         ("lantern", "Lantern's Rest")])
 def test_the_launcher_shows_a_title_with_an_apostrophe_as_written(
         browser, app_url, query, title):
     """`esc()` DELETED & < > " ' instead of escaping them, so the launcher
-    listed "Baldurs Gate 3" and "Dont Feed the Comets" (and every other such title)."""
+    listed "Baldurs Gate 3" and "Lanterns Rest" (twelve titles in a real library)."""
     got = _summon(browser, app_url, query, """
       return [...document.querySelectorAll('#list .row b')]
         .map((b) => b.textContent);""")
@@ -780,8 +803,8 @@ LONG_NAME = "The Elder Scrolls Anthology and Every Expansion Ever Made"
 
 def test_a_cut_off_collection_name_shows_in_full_on_hover_and_only_then(
         browser, app_url):
-    """The sidebar clamps a name to two lines, and "THE SUNKEN CITY OF…" was all you
-    could read of a collection. Hovering a row that is cut shows the full
+    """The sidebar clamps a name to two lines, and "THE LORD OF…" was all the user
+    could read of the user's collection. Hovering a row that is cut shows the full
     name (the one `[data-tip]` card); a row that fits carries no tip at all."""
     _go(browser, f"{app_url}/#/", "document.querySelector('#nav .nav-item')")
     _js(browser, f"""

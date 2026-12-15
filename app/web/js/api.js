@@ -26,14 +26,16 @@ async function json(method, url, body) {
     throw new Error(NO_ANSWER);
   }
   if (!res.ok) {
-    let message = null, field = null;
+    let message = null, field = null, repair = false;
     try {
       const body = await res.json();
       message = body.error ?? null;
       field = body.field ?? null;     // which input it is about (settings PUT)
+      repair = body.repair === true;  // a launch a repair could fix (repair.js)
     } catch { /* not json */ }
     const err = new Error(message || plainError(res.status));
     if (field) err.field = field;
+    if (repair) err.repair = true;
     throw err;
   }
   // Any successful mutation may change the game list — drop the cache so the
@@ -46,17 +48,36 @@ export const getGames = (hidden = false) =>
   gamesCache.get(hidden, () =>
     json("GET", hidden ? "/api/games?hidden=1" : "/api/games"));
 export const getGame = (id) => json("GET", `/api/games/${id}`);
+export const getMovingCover = (id) => json("GET", `/api/games/${id}/moving-cover`);
 export const patchGame = (id, body) => json("PATCH", `/api/games/${id}`, body);
 export const scanProviders = (provider) =>
   json("POST", provider ? `/api/providers/scan?provider=${encodeURIComponent(provider)}`
                         : "/api/providers/scan");
-export const launchGame = (id, action) =>
-  json("POST", `/api/games/${id}/launch`, action != null ? { action } : undefined);
+// launchGame(id), launchGame(id, actionIndex), launchGame(id, {via: "couch"}) —
+// couch passes `via: "couch"` so the game's end (or a start that failed) brings
+// couch back to the front (app/couch_return.py); nobody else ever does.
+export const launchGame = (id, action, opts = {}) => {
+  if (action && typeof action === "object") { opts = action; action = null; }
+  const body = { ...(action != null ? { action } : {}),
+                 ...(opts.via ? { via: opts.via } : {}) };
+  return json("POST", `/api/games/${id}/launch`,
+              Object.keys(body).length ? body : undefined);
+};
+// What became of the last Play (app/launch_outcome.py): {state, title,
+// message, next, repair, exit_code} — "watching" until it knows, "none" when
+// orbit can't watch this game. takeLaunchOutcome() hands the newest finished
+// answer from a couch launch over ONCE ({} when there is none).
+export const getLaunchOutcome = (id) => json("GET", `/api/games/${id}/launch-outcome`);
+export const takeLaunchOutcome = () => json("POST", "/api/launch-outcome/take");
 export const getActive = () => json("GET", "/api/playtime/active");
 // League's client time: does it count as playtime? (the library holds the switch)
 export const getClientTime = () => json("GET", "/api/playtime/client-time");
 export const setClientTime = (counts) =>
   json("PUT", "/api/playtime/client-time", { counts });
+// Hours from GOG Galaxy's own file: the Settings row's state, and
+// "Bring in hours from GOG Galaxy" (re-runnable; reads a copy, nothing online)
+export const getGalaxyHours = () => json("GET", "/api/playtime/galaxy");
+export const importGalaxyHours = () => json("POST", "/api/playtime/galaxy");
 export const getSettings = () => json("GET", "/api/settings");
 
 // ---- settings writes: only what changed, one at a time ---------------------
@@ -99,6 +120,8 @@ export const saveDisplay = (patch) => patchSettings(typeof patch === "function"
 export const getRegion = () => json("GET", "/api/region");
 /** Is this PC a gaming handheld? {device, setting, handheld} (app/handheld.py). */
 export const getHandheld = () => json("GET", "/api/handheld");
+// {present, percent, charging} — present false on a PC without one (app/battery.py)
+export const getBattery = () => json("GET", "/api/battery");
 /** Ask ITAD for every wishlist row's price now (a no-op without an ITAD key). */
 export const checkWishlistPrices = () => json("POST", "/api/wishlist/check-prices");
 export const getSettingsDefaults = () => json("GET", "/api/settings/defaults");
@@ -159,6 +182,15 @@ export const installUpdate = () => json("POST", "/api/update/install");
 export const getAutostart = () => json("GET", "/api/autostart");
 export const setAutostart = (b) => json("POST", "/api/autostart", b);
 export const getNowPlaying = () => json("GET", "/api/now-playing");
+// couch mode's ☰ power lines (app/power.py): is a game still running, and
+// sleep | restart | shutdown — refused while one is
+export const getPower = () => json("GET", "/api/power");
+export const powerAction = (action) => json("POST", "/api/power", { action });
+// Settings → Automation → Couch mode: this PC's screens and sound outputs by
+// name, right now (app/couch_devices.py)
+export const getCouchDevices = () => json("GET", "/api/couch/devices");
+// the game that ended while the window was let go — answered once
+export const getJustEnded = () => json("POST", "/api/window/just-ended");
 export const endNowPlaying = () => json("POST", "/api/now-playing/end");
 export const getGameNews = (id) => json("GET", `/api/games/${id}/news`);
 export const setCaptureBackground = (id, i, name) =>
@@ -171,6 +203,9 @@ export const resolveStudio = (name) =>
   json("GET", `/api/studios/resolve?name=${encodeURIComponent(name)}`);
 export const ackNotice = (id) => json("POST", "/api/notices/ack", { id });
 export const openExternal = (url) => json("POST", "/api/open-url", { url });
+// The API key assistant's ear: `since` null takes a baseline (nothing is
+// read); after that, a key-shaped word copied since, or null (key-assistant.js)
+export const clipboardKey = (since = null) => json("POST", "/api/clipboard/key", { since });
 export const pickFile = (kind) =>
   json("POST", kind ? `/api/dialog/pick-file?kind=${kind}` : "/api/dialog/pick-file");
 export const exportBackup = (body = {}) => json("POST", "/api/backup/export", body);
@@ -184,6 +219,10 @@ export const applyArt = (id, kind, url) => json("POST", `/api/games/${id}/art`, 
 // media/ and records the local path — never the artwork site's URL (V2-02)
 export const applyArtSurface = (id, surface, url) =>
   json("POST", `/api/games/${id}/art-surface`, { surface, url });
+// which part of ONE picture shows: a point in percent, or null for
+// "automatic" again. Answers the game row (`art_focus` is on it).
+export const setArtFocus = (id, path, point) => json("PUT", `/api/games/${id}/focus`,
+  point ? { path, x: point[0], y: point[1] } : { path, x: null });
 // one-time: per-place choices saved as a remote URL → files on disk
 export const localizeGameArt = () => json("POST", "/api/art/localize");
 export const resetInfo = (id) => json("POST", `/api/games/${id}/reset-info`);
@@ -227,6 +266,10 @@ export const getCollectionMore = (keyspec) =>
   json("GET", `/api/collections/${keyspec}/more`);
 export const getStoreExtras = (id) => json("GET", `/api/games/${id}/store-extras`);
 export const getDlc = (id) => json("GET", `/api/games/${id}/dlc`);
+// the mods the user switched on, read from the game's own list (app/mods.py)
+export const getGameMods = (id) => json("GET", `/api/games/${id}/mods`);
+// the picture each save keeps, newest first (app/save_pictures.py)
+export const getGameSaves = (id) => json("GET", `/api/games/${id}/saves`);
 export const getConnections = () => json("GET", "/api/connections");
 export const connectAccount = (id, creds) =>
   json("POST", `/api/connections/${id}/connect`, creds);
@@ -258,7 +301,7 @@ export const getGameTags = (id) => json("GET", `/api/games/${id}/tags`);
 export const setGameTags = (id, tagIds) =>
   json("PUT", `/api/games/${id}/tags`, { tag_ids: tagIds });
 // rename/delete for the three list kinds — the routes existed from day one
-// but nothing ever called them (round 6: "Your lists" in Settings)
+// but nothing ever called them ("Your lists" in Settings)
 export const renameTag = (id, name) =>
   json("PATCH", `/api/tags/${id}`, { name });
 export const deleteTag = (id) => json("DELETE", `/api/tags/${id}`);
@@ -291,7 +334,13 @@ export const openGameFolder = (id) => json("POST", `/api/games/${id}/open-folder
 // via "launcher" (Steam/Epic's own uninstall) or "apps" (Windows' Installed apps)
 export const uninstallGame = (id, via = "launcher") =>
   json("POST", `/api/games/${id}/uninstall`, { via });
+// "Repair files…": Steam validates, GOG Galaxy opens on the game (repair.js)
+export const repairGame = (id) => json("POST", `/api/games/${id}/repair`, {});
 export const getHltb = (id) => json("GET", `/api/games/${id}/hltb`);
+// "Update waiting": {waiting, bytes} from Steam's own content log, or
+// {} — and the chip's hand-off to Steam's downloads page
+export const getSteamUpdate = (id) => json("GET", `/api/games/${id}/steam-update`);
+export const openSteamDownloads = () => json("POST", "/api/steam/downloads", {});
 // the "Free up space" page: installs with measured sizes, and the walk that fills
 // in the missing ones (it used to be a raw fetch with no res.ok check — V2-12)
 export const getStorage = () => json("GET", "/api/storage");

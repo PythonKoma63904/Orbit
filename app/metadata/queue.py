@@ -64,15 +64,15 @@ def choose_match(title: str, results: list[dict]) -> Match:
     * a candidate whose `game_type` is an add-on (DLC, expansion, bundle, pack,
       season...) is DEMOTED, not removed. The search returns add-ons next to
       the game, and the one whose name normalises the same used to win on list
-      order — one base game became a bundle, another a bundle too, Anno 1800 a
-      season-pass DLC. An add-on whose own exact name is the title still
-      wins ("Lantern Drift: Ember Isles").
+      order — 'Sky Quest' became a bundle, 'Grid Racer' a bundle, 'Farm Town'
+      a season-pass DLC. An add-on whose own exact name is the title still
+      wins ("Celeste: Summit Pack").
     * A floor, because `best_match` ranks but never rejects: with the right game
-      simply absent from IGDB's results, 'Mudfrog' scored 0.619 against 'Mundaun'
-      and 'Balatro' 0.809 against 'Balan Wonderworld' — and the art, summary and
+      simply absent from IGDB's results, 'Mine Crawl' scored 0.676 against 'Mundane Dun'
+      and 'Card Stack' 0.809 against 'Balloon World' — and the art, summary and
       genres were written anyway. Below the floor nothing is written; a game
       with no cover is recoverable, a game wearing another game's cover looks
-      like data (round 23).
+      like data.
     * A MARGIN, because a high score is not confidence — see `best_match`. A
       near-tie is "one of these four", so it gets the needs_review chip rather
       than being silently stamped `auto`.
@@ -133,7 +133,7 @@ def process_game(conn, data_dir: Path, game: dict, igdb, sgdb,
         # (the art step reuses the stored SGDB id and any file already on
         # disk, so only the text facts ever changed) — and the wrong game's
         # time-to-beat and controller level, which are only ever fetched when
-        # the column is empty. What was pinned by hand stays.
+        # the column is empty. What the user pinned by hand stays.
         media_cache.forget_game_art(data_dir, game["id"])
         emptied = games_repo.forget_old_match(conn, game["id"])
         game = {**game, **dict.fromkeys(emptied), "sgdb_id": None}
@@ -154,14 +154,13 @@ def process_game(conn, data_dir: Path, game: dict, igdb, sgdb,
             bridged = True
     if igdb_id is None:
         # search with a CLEANED query (drop ™/®, edition/variant suffixes) so a
-        # store-decorated name like "Pocket Comet®" or "Skyward Realms Online Public
-        # Test Server" still returns the right catalogue hit; score against the raw
-        # title below.
+        # store-decorated name like "Overwatch®" or "Hollow Knight Public Test Server"
+        # still returns the right catalogue hit; score against the raw title below.
         query = search_title(game["title"])
         results = igdb.search(query)
         match = choose_match(game["title"], results)
         if match.status is None:
-            # A folder named "MYTHTheDarkAges" is searched as one unbroken word
+            # A folder named "MorningTideSaga" is searched as one unbroken word
             # and finds nothing. Ask once more for the words it spells — only
             # when there is something to split and the first answer was empty
             # handed, so a title that matches costs exactly one request.
@@ -174,10 +173,9 @@ def process_game(conn, data_dir: Path, game: dict, igdb, sgdb,
         if match.status is None:
             if game.get("igdb_id"):
                 # A row that is already showing a guess (cover, summary,
-                # time-to-beat) may not now claim to know nothing: a folder
-                # game "RH6" wore Rally Horizon 6 while its status said
-                # `unmatched`. The guess is usually right; it stays, labelled
-                # for review.
+                # time-to-beat) may not now claim to know nothing: a "Sky Quest" row
+                # wore Sky Quest II while its status said `unmatched`. The
+                # guess is usually right; it stays, labelled for review.
                 games_repo.set_match_status(conn, game["id"], "needs_review")
                 report["outcome"] = "review"
             else:
@@ -200,8 +198,8 @@ def process_game(conn, data_dir: Path, game: dict, igdb, sgdb,
                          else "matched" if status in ("auto", "confirmed")
                          else "review")
 
-    # A match the USER picked by hand also fixes the name — an automatic
-    # match never does, and a title typed by hand is locked.
+    # A match the user picked by hand also fixes the name — an
+    # automatic match never does, and a title the user typed is locked.
     if forced_igdb_id and meta.get("title"):
         if "title" not in games_repo.locked_set(conn, game["id"]):
             games_repo.rename_to_match(conn, game["id"], meta["title"])
@@ -337,7 +335,7 @@ class MetadataWorker:
         """Queue a fetch per game. The same job asked for twice is queued once:
         the scan scheduler queues every NEW game twice (`enqueue(new_ids)`, then
         `enqueue_unmatched()` right behind it), and each copy was a complete IGDB
-        + SteamGridDB fetch. The key includes the forced id and the mode, so a
+        + SteamGridDB fetch. The key includes the forced id and the mode, so the user's
         Fix match is never swallowed by an ordinary refresh already waiting."""
         with self._lock:
             for gid in game_ids:
@@ -434,12 +432,15 @@ class MetadataWorker:
         return len(ids)
 
     def enqueue_coop_missing(self) -> int:
-        """Fill `coop` for matched games that have never been asked. One cheap
-        IGDB read each; a game answered once is never queued again."""
+        """Fill `coop` and the player numbers (0036) for matched games that
+        have never been asked. One cheap IGDB read each; a game answered once
+        is never queued again. `same_screen` is the 0036 marker: every game
+        whose `coop` was answered before that migration is asked once more."""
         conn = db.connect(self._db_path)
         try:
             rows = conn.execute(
-                "SELECT id FROM games WHERE hidden = 0 AND coop IS NULL"
+                "SELECT id FROM games WHERE hidden = 0"
+                " AND (coop IS NULL OR same_screen IS NULL)"
                 " AND igdb_id IS NOT NULL").fetchall()
         finally:
             conn.close()
@@ -510,12 +511,12 @@ class MetadataWorker:
         MISS and the mode fires one `store.steampowered.com/api/appdetails`
         request per Steam game with nothing between them — measured at exactly
         1.0 request/game, 20 games in 0.12s of wall clock. Steam's storefront
-        budget is ~200 requests per 5 minutes per IP, so on a library of a few
-        hundred games roughly the first 200 filled and the rest silently stayed blank
+        budget is ~200 requests per 5 minutes per IP, so on a 234-game library
+        roughly the first 200 games filled and the rest silently stayed blank
         (`_safe` swallows the 429 and returns None, which isn't cached, so
         nothing recorded the failure) — and the IP block then broke the game
         page's Steam extras, store deals and price compare for minutes.
-        It is a rate-limited API like any other (round 23).
+        It is a rate-limited API like any other.
 
         Nothing a job does may escape: the first lines run before the try on
         purpose (they cannot raise), and the database connection is opened
@@ -573,15 +574,18 @@ class MetadataWorker:
                 return appid is not None
             if mode == "coop":
                 # lightweight: one IGDB read for a matched game, nothing else
-                # (no art, no SteamGridDB). The Backlog's Co-op mood reads it.
+                # (no art, no SteamGridDB). The Backlog's Co-op mood reads
+                # `coop`; the player chips and the sofa row read the numbers.
                 _stage("coop")
                 igdb = self._igdb_factory()
                 if igdb is None or not game.get("igdb_id"):
                     return False
                 raw = igdb.game_by_id(game["igdb_id"])
-                coop = parse_game(raw)["coop"] if raw else None
-                if coop is not None:
+                parsed = parse_game(raw) if raw else None
+                coop = parsed["coop"] if parsed else None
+                if parsed:
                     games_repo.set_coop_auto(conn, gid, coop)
+                    games_repo.set_players_auto(conn, gid, parsed)
                 report = {"source": ["IGDB"], "outcome": "coop", "art": {},
                           "paths": {}, "genres": 0, "screens": 0, "coop": coop}
                 return True
@@ -608,7 +612,7 @@ class MetadataWorker:
             elif report["outcome"] in ("matched", "reused", "art"):
                 games_repo.reset_match_strikes(conn, gid)
         except IGDBAuthError:
-            # Twitch refused the keys. That is one fact about the Settings, not
+            # Twitch refused the keys. That is one fact about the user's Settings, not
             # a bug in this game's fetch: no stack trace, no strike, and no
             # throttle (nothing was asked of IGDB — the verdict is remembered
             # on the credentials), so the rest of the queue drains at once.

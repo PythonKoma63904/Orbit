@@ -1,8 +1,8 @@
 """Smoke-test the FROZEN exe — does the shipped artifact carry the change?
 
-Why this file exists: round 9's session log recorded a "17/17" smoke run and
-that "cascade ORDER is now part of the smoke test". Round 10 went looking for
-that smoke test and there wasn't one — the run was ad hoc and left no artifact,
+Why this file exists: an earlier smoke run was recorded as passing ("17/17")
+with the claim that "cascade ORDER is now part of the smoke test". A later pass
+went looking for that smoke test and there wasn't one — the run was ad hoc and left no artifact,
 so the claim described a guard that did not exist. It exists now.
 
 pytest proves the SOURCE tree works. This proves the thing the user actually
@@ -120,7 +120,7 @@ def main() -> int:
     check("achievement" in js.lower(), "the shipped JS carries the achievements UI")
     check("setManualAchievement" in js, "the shipped JS can tick one by hand")
 
-    # Round 11's new frontend files. A missing view module is invisible to
+    # New frontend files. A missing view module is invisible to
     # pytest (it never imports the browser tree) and blanks the screen in the
     # real window — which is the whole reason this file exists.
     for rel in ("js/views/achievements.js", "js/achievements-derive.js"):
@@ -136,17 +136,17 @@ def main() -> int:
         list(DIST.rglob("0025_achievement_unlocks.sql"))
     check(bool(mig), "the build ships migration 0025")
 
-    # Round 12: no new file, but a behaviour a stale build would silently undo.
+    # No new file, but a behaviour a stale build would silently undo.
     # The Connections card must stop describing Battle.net's login-time snapshot
     # as a fresh sync — and a page that shipped yesterday's JS still renders
     # perfectly, so only the shipped bytes can say.
     check("Library captured" in js,
           "the shipped JS says 'Library captured' for a capture-only account")
 
-    # Round 13: the achievement hover card. Exactly the shape this file exists
+    # The achievement hover card. Exactly the shape this file exists
     # for — a NEW module plus a base-layer CSS law. A stale build renders the
     # game page perfectly and simply shows nothing when a tile is hovered, which
-    # is the bug this round was asked to fix in the first place.
+    # is the bug this change was made to fix in the first place.
     check((web / "js/hover-card.js").exists(),
           "the build ships js/hover-card.js")
     check("attachHoverCard" in js,
@@ -161,7 +161,7 @@ def main() -> int:
                     css_text) is not None,
           "the shipped CSS makes `hidden` mean hidden")
 
-    # Round 14: two new modules and a settings key. A stale build renders every
+    # Two new modules and a settings key. A stale build renders every
     # page perfectly and simply has no drag handle and no sort box — the exact
     # class of silent regression this file exists for.
     for rel in ("js/sidebar-resize.js", "js/wishlist-sort.js"):
@@ -172,7 +172,7 @@ def main() -> int:
           "the sidebar handle outranks motion.css's `#sidebar > *`")
     check("WISHLIST_SORTS" in js, "the shipped JS can sort the wishlist")
 
-    # Round 17: orbit's own drop-down. A stale build renders every page
+    # orbit's own drop-down. A stale build renders every page
     # perfectly and opens a white Windows list the moment anything is sorted —
     # the thing reported three times.
     check((web / "js/select.js").exists(), "the build ships js/select.js")
@@ -182,20 +182,69 @@ def main() -> int:
     # trailer.js fails and Home, couch, the game page and the wishlist all die.
     check((web / "js/trailer.js").exists(), "the build ships js/trailer.js")
     check("--card-glow-rest" in css_text, "the shipped CSS has the unlit card glow")
-    # Round 26: "Set as wallpaper". The picker is lazy-imported by the game
+    # "Set as wallpaper". The picker is lazy-imported by the game
     # page, so a build missing it renders the page perfectly and fails only on
     # the click. The Python half (app/wallpaper.py, plain ctypes COM) is asked
     # over HTTP below — collect_submodules("app") should carry it.
     for name in ("js/wallpaper-picker.js", "js/wallpaper-derive.js",
                  # Settings → Updates and the "Restart and update" question
                  # (the toast and the bell lazy-import update.js on a click)
-                 "js/update.js", "js/update-derive.js"):
+                 "js/update.js", "js/update-derive.js",
+                 # The player count (Backlog, Library filter,
+                 # couch rows), the refund line, Repair files and paste-a-key
+                 # (key-redeem.js is lazy: a build without it dies on Ctrl+V)
+                 "js/players-derive.js", "js/refund-derive.js",
+                 "js/repair.js", "js/key-derive.js", "js/key-redeem.js",
+                 # Moving covers (opt-in; lazy layer over the still cover)
+                 "js/moving-covers.js",
+                 # "Choose the focus" — lazy-imported by the
+                 # game page's art chooser, so a build without it dies on the click
+                 "js/art-focus.js",
+                 # Couch screen + sound, wall groups, Early Access
+                 "js/couch-devices-derive.js", "js/wall-groups-derive.js",
+                 "js/early-access-derive.js",
+                 # the API key assistant (Settings → General and the wizard
+                 # both import it: a build without it blanks both screens)
+                 "js/key-assistant.js", "js/api-keys-derive.js",
+                 "js/clipboard.js",
+                 # v3.61.0: hours by launcher, Update waiting, Your saves
+                 "js/hours-view.js", "js/steam-update-derive.js",
+                 "js/save-pictures.js", "js/saves-derive.js",
+                 # v3.62.0: couch is carved into an engine, shells and pages —
+                 # a build missing one of these opens no couch at all
+                 "js/couch/engine.js", "js/couch/shells/index.js",
+                 "js/couch/shells/guide.js", "js/couch/pages/home.js",
+                 "js/couch/pages/game.js", "js/orbit-mark.js",
+                 "js/library-sort.js", "js/game-actions-derive.js",
+                 "js/settings-model.js", "js/couch-nav-derive.js",
+                 "js/couch-menu-derive.js", "js/battery-derive.js",
+                 # v3.63.0: the three shells, the shared pages, the chooser
+                 "js/couch/shells/rail.js", "js/couch/shells/bands.js",
+                 "js/couch/pages/nav.js", "js/couch/pages/settings.js",
+                 "js/couch/pages/stats.js", "js/couch/pages/wishlist.js",
+                 "js/couch/pages/outcome.js", "js/couch/ask.js",
+                 "js/couch-layout-picker.js", "js/couch-preview.js",
+                 "js/couch-library-derive.js", "js/couch-ask-derive.js",
+                 # v3.64.0: every remaining page in couch, search, the top bar
+                 "js/couch/pages/shelf-page.js", "js/couch/pages/discover.js",
+                 "js/couch/pages/backlog.js", "js/couch/pages/calendar.js",
+                 "js/couch/pages/storage.js", "js/couch/pages/wallpaper.js",
+                 "js/couch/pages/search.js", "js/topbar.js",
+                 # v3.65.0: the Shelf view, one engine and three styles
+                 "js/shelf-derive.js", "js/shelf/engine.js",
+                 "js/shelf/styles/glide.js", "js/shelf/styles/orbit.js",
+                 "js/shelf/styles/spines.js", "js/shelf/styles/shared.js"):
         check((web / name).exists(), f"the build ships {name}")
+    check(".ka-card" in css_text, "the shipped CSS styles the API key assistant's cards")
     check(".wp-screen" in css_text, "the shipped CSS styles the map of the screens")
+    check(".shelf-info" in css_text and ".shelf-ttl" in css_text,
+          "the shipped CSS styles the Shelf view's info block")
+    check('html[data-nav="topbar"]' in css_text,
+          "the shipped CSS styles the top bar (Settings, Navigation)")
     check("object-fit: contain" in css_text,
           "the shipped CSS contains logo images (they were being stretched)")
 
-    # Round 19: the four TV features. No new module this time — everything went
+    # The four TV features. No new module this time — everything went
     # into fullscreen.js and fs-input.js — which makes a stale build MORE
     # dangerous, not less: couch mode would boot, look completely normal, and
     # simply not have the two new tabs or a working favourite button. Only the
@@ -205,10 +254,19 @@ def main() -> int:
     # The achievements screen belongs in the Quick menu rather than the tab
     # row ("doesnt need to be at the genres"), so assert BOTH halves — a stale
     # build would put it back in the tabs and look perfectly fine doing it.
-    check("openAchievements" in js and '{ label: "Achievements"' in js,
+    # v3.63.0: the ☰ lines come from couch-menu-derive's model (one list for
+    # every layout), so the marker is the model's line, not a hand-written label
+    check("openAchievements" in js and 'id: "achievements", kind: "go"' in js,
           "the shipped JS opens achievements from the couch Quick menu")
-    check('label: "Achievements", filter' not in js
-          and 'id: "achievements"' not in js,
+    # v3.62.0: the tab row is the Guide shell's TABS list now. The whole-JS
+    # search for `id: "achievements"` stopped meaning "a couch tab" once the
+    # ☰ menu model and the game page's own tabs legitimately carried that id,
+    # so read the tab list itself.
+    guide = web / "js" / "couch" / "shells" / "guide.js"
+    tabs = guide.read_text(encoding="utf-8").split("const TABS = [", 1)[-1].split("];", 1)[0] \
+        if guide.exists() else ""
+    check(bool(tabs) and 'label: "Store"' in tabs and "achievements" not in tabs.lower()
+          and 'label: "Achievements", filter' not in js,
           "achievements is NOT a couch tab")
     check("toggleFavorite" in js and "fs-fav-badge" in js,
           "the shipped JS can favourite a game with the pad")
@@ -226,16 +284,16 @@ def main() -> int:
     for cls in (".fs-ach-wall", ".fs-orbit-tile", ".fs-wl-price", ".fs-wl-cap",
                 ".fs-fav-badge", ".fs-hero-resume"):
         check(cls in css_text, f"the shipped CSS styles {cls}")
-    # …and the clearance that was 4.4px before this round. A wall is not a
+    # …and the clearance that was 4.4px before this change. A wall is not a
     # shelf: it must NOT pay its reserve back with a negative margin.
     wall = re.search(r"\.fs-ach-wall\s*\{[^}]*\}", css_text)
     check(wall is not None and "var(--fs-card-lift)" in wall.group(0)
           and "margin-top: -" not in wall.group(0),
           "the couch achievements wall keeps its whole focus-lift reserve")
 
-    # Round 21: the Backlog redesign. A stale build is at its most dangerous
+    # The Backlog redesign. A stale build is at its most dangerous
     # here — it would ship the OLD Backlog, which renders perfectly and simply
-    # is not the approved page. So assert both halves: the new page's own
+    # is not the intended page. So assert both halves: the new page's own
     # markers are present, and the replaced panel's are gone.
     check((web / "js/views/backlog.js").exists(),
           "the build ships js/views/backlog.js")
@@ -273,7 +331,7 @@ def main() -> int:
           "the build ships the fonts' OFL.txt next to the fonts")
     ffm = list(internal.rglob("ffmpeg-win-x86_64-*.exe"))
     check(len(ffm) == 1, "the build ships the ffmpeg encoder (clip recording)")
-    # dead weight kept out (round 27): build tools and OpenCV's video DLL
+    # dead weight kept out: build tools and OpenCV's video DLL
     check(not (internal / "PyInstaller").exists()
           and not list(internal.rglob("opencv_videoio_ffmpeg*.dll")),
           "no PyInstaller package and no OpenCV ffmpeg DLL in the build")
@@ -332,7 +390,7 @@ def main() -> int:
                       f"{len(items)} items")
             except Exception as exc:                          # noqa: BLE001
                 check(False, "orbit's own achievements answer", repr(exc))
-            # Round 11: the wall and the cover count both read `games`, and a
+            # The wall and the cover count both read `games`, and a
             # backend module dropped from the spec would 500 this route rather
             # than fail quietly.
             try:
@@ -343,7 +401,7 @@ def main() -> int:
                       "the summary answers with per-game counts", str(payload)[:80])
             except Exception as exc:                          # noqa: BLE001
                 check(False, "the summary answers with per-game counts", repr(exc))
-            # Round 12: the card's wording is driven by this field. A backend
+            # The card's wording is driven by this field. A backend
             # that dropped it would fall back to "Last synced" on every account
             # and quietly restore the lie about Battle.net.
             try:
@@ -391,8 +449,8 @@ def main() -> int:
                 display = json.loads(body).get("display", {})
                 # This used to assert `cover_achievements` was present. That
                 # setting was DELETED in v3.28.0 — its feature came off covers
-                # in round 16 and the key outlived it, read by nothing, for
-                # several rounds. Checking for the settings the packaged build
+                # earlier and the key outlived it, read by nothing, for
+                # several releases. Checking for the settings the packaged build
                 # actually serves keeps the same guarantee (the frozen exe has
                 # the current schema, not yesterday's) without pinning a key
                 # that is supposed to be gone.
@@ -401,8 +459,7 @@ def main() -> int:
                           f"the frozen build knows the {key} setting")
                 check("cover_achievements" not in display,
                       "the deleted cover-count setting is gone from the build")
-                # `display.look` went the same way in round 25 (settings audit
-                # S15: written, read by nothing) — and this list still asked
+                # `display.look` went the same way earlier (written, read by nothing) — and this list still asked
                 # for it, so the first build after the removal failed here.
                 check("look" not in display,
                       "the deleted Look-name setting is gone from the build")
@@ -411,7 +468,7 @@ def main() -> int:
                       repr(exc))
             check((data_dir / "library.db").exists(),
                   "it created its database in the THROWAWAY dir")
-            # Round 25 added three migrations (0028 sessions, 0029 stores,
+            # Three migrations were added (0028 sessions, 0029 stores,
             # 0030 game ids never reused). The frozen exe migrating its own
             # fresh database to the newest one proves they are IN the bundle
             # and apply in order — a missing .sql is a build that boots on an
@@ -424,7 +481,7 @@ def main() -> int:
                     has_floor = con.execute(
                         "SELECT count(*) FROM sqlite_master "
                         "WHERE name = 'game_id_floor'").fetchone()[0]
-                    # round 26: League's client time (0032) - the view every
+                    # League's client time (0032) - the view every
                     # playtime reader asks
                     has_counted = con.execute(
                         "SELECT count(*) FROM sqlite_master "
@@ -465,7 +522,7 @@ def main() -> int:
                                 ("backup-diff-derive.js",
                                  "export function backupDiffLine"),
                                 ("couch-prefs.js", "export const COUCH_DEFAULTS"),
-                                # round 25's new modules: the one applier of
+                                # The new modules: the one applier of
                                 # display settings (app.js and settings.js
                                 # both import it), the scroll trail, the
                                 # storage page's maths and the wishlist's
@@ -504,7 +561,7 @@ def main() -> int:
                 check(False, "the shipped build serves css/surfaces/boot.css",
                       repr(exc))
 
-            # Round 21: the thumbnail endpoint. This is the one check in this
+            # The thumbnail endpoint. This is the one check in this
             # file that can only be made against a FROZEN build — the endpoint
             # degrades gracefully by serving the original when Pillow cannot
             # decode, so a spec that dropped PIL still answers 200 with a

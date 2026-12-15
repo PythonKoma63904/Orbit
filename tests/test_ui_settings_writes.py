@@ -341,7 +341,7 @@ def test_sync_all_says_which_account_failed_and_counts_only_the_rest(browser, ap
 
 
 def test_the_rescan_field_shows_the_hours_that_were_saved(browser, app_url):
-    """QA r31 P12: typing 999, -3 or 7.5 into "Re-scan every N hours" saved
+    """Typing 999, -3 or 7.5 into "Re-scan every N hours" saved
     168, 0 and 7 — and the field went on showing 999, -3 and 7.5, so what the
     user read was not what orbit would do. "Keep N snapshots" always snapped back."""
     assert _goto(browser, f"{app_url}/#/settings/automation",
@@ -357,3 +357,20 @@ def test_the_rescan_field_shows_the_hours_that_were_saved(browser, app_url):
         shown = browser.eval("document.querySelector('#as-interval').value")
         assert shown == str(saved), (
             f"typed {typed}, saved {saved}, but the field still shows {shown!r}")
+
+
+def test_couch_library_picked_on_the_desktop_is_saved_as_the_couch_key(browser, app_url):
+    """The desktop's "Couch library" row (the same setting as the couch page's
+    Show: line) writes display.couch.wall_view and nothing else."""
+    _reset(couch={**_on_disk()["display"]["couch"], "wall_view": "cards"})
+    assert _goto(browser, f"{app_url}/#/settings/automation",
+                 "document.querySelector('#couch-wall-view')")
+    browser.eval("""(() => {
+      const sel = document.querySelector('#couch-wall-view');
+      sel.value = 'shelf';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    })()""")
+    s = _until(lambda s: s["display"]["couch"]["wall_view"] == "shelf")
+    assert s["display"]["couch"]["wall_view"] == "shelf", (
+        "the desktop's Couch library row did not save display.couch.wall_view")
+    assert s["display"]["couch"]["openOn"] == _on_disk()["display"]["couch"]["openOn"]

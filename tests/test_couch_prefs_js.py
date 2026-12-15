@@ -1,11 +1,11 @@
 """Runs the JavaScript couch-preferences suite (tests/js/couch-prefs.test.mjs).
 
 Couch settings moved out of the app window's localStorage and into
-settings.json (`knobs-couch`). An earlier version put them in localStorage as
+settings.json. The first version put them in localStorage as
 "client-only toggles, no backend churn" — but that meant **none of them were in
 the backup zip**, none came back on a new PC, and clearing the WebView2 profile
-lost the lot. Transferring all app data is one of the app's stated
-priorities, so this was a defect rather than a preference.
+lost the lot. Carrying all app data over to a new PC is a stated priority,
+so this was a defect rather than a preference.
 
 The risky part of a move like this is not the move, it is the people already
 using the old home: `mergePrefs` carries existing localStorage values across
@@ -50,8 +50,16 @@ def test_couch_settings_are_in_the_schema_and_therefore_the_backup():
 
 
 def _code(rel):
-    """Source with comments stripped — prose about the old keys is not a use."""
-    text = (JS / rel).read_text(encoding="utf-8")
+    """Source with comments stripped — prose about the old keys is not a use.
+
+    Couch mode is no longer one file: `views/fullscreen.js`
+    is the route, and the couch itself is every module under `couch/`. A guard
+    that opened only the route would pass forever, so that name opens them all.
+    """
+    paths = [JS / rel]
+    if rel == "views/fullscreen.js":
+        paths += sorted((JS / "couch").rglob("*.js"))
+    text = "\n".join(p.read_text(encoding="utf-8") for p in paths)
     text = re.sub(r"/\*(?:.|\n)*?\*/", "", text)
     return re.sub(r"(?<!:)//.*$", "", text, flags=re.M)
 

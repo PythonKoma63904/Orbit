@@ -1,7 +1,7 @@
 // Backlog — "the pile". One continuous surface: a full-bleed piece of tonight's
 // key art that DISSOLVES into a wall of every unfinished game you own.
 //
-// The shape came out of round 20, after four others were rejected (a card
+// The shape came out of a design review, after four others were rejected (a card
 // deck, three written shapes, a head-to-head duel, and four versions of an
 // "orbit" control). What survived, in the reviewers' words:
 //   · the wall IS the screen — hundreds of covers, bright, bleeding off the edges
@@ -20,7 +20,7 @@ import { offerUndo, dismissUndo } from "../undo-bar.js";
 import { renderSidebarNav } from "../nav.js";
 import { onViewGone } from "../router.js";
 import { presetFilter } from "./library.js";
-import { artSrc, mediaUrl, WIDTHS } from "../game-art.js";
+import { artSrc, mediaUrl, WIDTHS, focusOf, focusStyle, focusStyleFor } from "../game-art.js";
 import { icon } from "../icons.js";
 import { attachHoverCard, hoverCardHTML } from "../hover-card.js";
 import { extractAccent } from "../art-color.js";
@@ -33,6 +33,8 @@ import { effectiveSecs } from "../game-signals.js";
 import { amnestyPlan, pileGames, PILE_SORTS, sortPile, MOODS, applyMood,
          effectivePlaytime, backlogPool } from "../backlog-derive.js";
 import { esc, cssUrl, formatPlaytime, firstSentence } from "../text.js";
+import { PLAYER_CHIPS, fitsPlayers, partyWords, playersLabel, playersState }
+  from "../players-derive.js";
 
 // Covers are painted between 58px and 180px wide; the originals are 600×900 and
 // average ~596 KB, so the wall would otherwise pull ~135 MB and decode about
@@ -117,6 +119,16 @@ export async function renderBacklog(view) {
             `<button class="bl-opt${id === "browse" ? " on" : ""}"
                data-zoom="${id}">${esc(label)}</button>`).join("")}</div>
         </div>
+        <!-- "How many of you tonight?": ABOVE the moods, as the user
+             approved it. Hidden when nothing in the pile is played with
+             anyone — a question with no answer is the near-empty section the
+             taste rule hides. -->
+        <div class="bl-party" id="bl-party" hidden>
+          <span class="bl-party-q">${icon("users", { size: 14 })}How many of you tonight?</span>
+          <div class="bl-party-n" id="bl-party-n">${PLAYER_CHIPS.map((c) =>
+            `<button class="bl-opt" data-party="${c.n}">${esc(c.label)}</button>`).join("")}</div>
+          <span class="bl-party-read" id="bl-party-read"></span>
+        </div>
         <div class="bl-bar">
           <div class="bl-sorts" id="bl-sorts">${PILE_SORTS.map((s, i) =>
             `<button class="bl-opt${i === 0 ? " on" : ""}"
@@ -176,11 +188,13 @@ export async function renderBacklog(view) {
   let front = artA;
   let sortId = PILE_SORTS[0].id, mood = null, zoom = "browse", pick = 0;
   let tagId = null;                      // the tag filter, or null for all
+  let party = 0;                         // "how many of you": 0 = any
   const gone = new Set();
 
   const shown = () => sortPile(
     applyMood(pileGames(games), mood)
       .filter((g) => tagId == null || (g.tag_ids ?? []).includes(tagId))
+      .filter((g) => !party || fitsPlayers(g, party))
       .filter((g) => !gone.has(g.id)), sortId);
 
   // ---- filter by tag ------------------------------------------------------
@@ -215,6 +229,31 @@ export async function renderBacklog(view) {
          esc(t.name)}</button>`).join("");
   }
   paintTags();
+
+  // ---- how many of you tonight -----------------------------------
+  // A chip keeps the games that take at least that many — players-derive.js,
+  // the one answer the Library filter and couch mode read too. A game IGDB has
+  // no number for is NOT on the narrowed wall (it might not fit); the line
+  // beside the chips names those instead, as links to the page where the user types
+  // the number once. The covers stay clean (no badge, nothing dimmed).
+  const partyRow = view.querySelector("#bl-party");
+  const partyRead = view.querySelector("#bl-party-read");
+  partyRow.hidden = !pileGames(games).some((g) =>
+    fitsPlayers(g, 2) || playersState(g) === "unknown");
+  function paintParty() {
+    view.querySelectorAll("#bl-party-n .bl-opt").forEach((b) =>
+      b.classList.toggle("on", Number(b.dataset.party) === party));
+    if (!party) { partyRead.textContent = ""; return; }
+    const pile = pileGames(games).filter((g) => !gone.has(g.id));
+    const fit = pile.filter((g) => fitsPlayers(g, party)).length;
+    const unknown = pile.filter((g) => playersState(g) === "unknown");
+    const names = unknown.slice(0, 3).map((g) =>
+      `<a href="#/game/${g.id}">${esc(g.title)}</a>`).join(", ");
+    partyRead.innerHTML = `<b>${fit}</b> game${fit === 1 ? "" : "s"} for ${
+      esc(partyWords(party))} of you${unknown.length ? ` · <span class="bl-party-q2">?</span> ${
+      unknown.length} ${unknown.length === 1 ? "doesn't" : "don't"} say how many: ${names}${
+      unknown.length > 3 ? ` and ${unknown.length - 3} more` : ""}` : ""}`;
+  }
 
   // ---- the wall -----------------------------------------------------------
   // Solve for the largest cover at which every game still fits the window.
@@ -267,7 +306,8 @@ export async function renderBacklog(view) {
     el.dataset.id = g.id;
     el.setAttribute("aria-label", g.title);
     el.innerHTML = g.cover_path
-      ? `<img loading="lazy" decoding="async" src="${THUMB(g.cover_path)}" alt="">`
+      ? `<img loading="lazy" decoding="async" src="${THUMB(g.cover_path)}"
+          style="${focusStyle(g, g.cover_path)}" alt="">`
       : coverFallback(g.title, "", "bl-fallback");
     return el;
   }
@@ -280,8 +320,9 @@ export async function renderBacklog(view) {
   function paintWall() {
     const list = shown();
     wall.replaceChildren(...list.map(tile));
-    heading.textContent = mood || tagId != null
+    heading.textContent = mood || tagId != null || party
       ? `The pile · ${list.length} game${list.length === 1 ? "" : "s"}` : "The pile";
+    paintParty();                     // its count follows the pile (a game taken off)
     sizeWall();
     // every tile here is a NEW element, so a selection made before a re-sort
     // has to be put back on it — otherwise changing the sort mid-amnesty
@@ -327,6 +368,7 @@ export async function renderBacklog(view) {
       // empty wall you were just told had been cleared
       mood = null;
       tagId = null;
+      party = 0;
       view.querySelectorAll("#bl-moods .bl-opt, #bl-tags .bl-opt")
         .forEach((b) => b.classList.remove("on"));
       pick = 0;
@@ -379,7 +421,8 @@ export async function renderBacklog(view) {
     const wide = artSrc(g, "home", gameArt);
     panel.innerHTML = `
       <div class="brp-card">
-        ${wide ? `<img class="brp-art" src="${esc(wide)}" alt="">`
+        ${wide ? `<img class="brp-art" src="${esc(wide)}"
+                   style="${focusStyleFor(g, "home", gameArt)}" alt="">`
                : '<div class="brp-art brp-ph"></div>'}
         <div class="brp-shade"></div>
         <div class="brp-cardin">
@@ -441,6 +484,7 @@ export async function renderBacklog(view) {
       // literal in there puts an interpolation ahead of it
       const src = mediaUrl(url, WIDTHS.hero);
       back.style.backgroundImage = `url("${cssUrl(src)}")`;
+      back.style.backgroundPosition = focusOf(g, url);
       back.classList.add("on");
       front.classList.remove("on");
       front = back;
@@ -656,7 +700,7 @@ export async function renderBacklog(view) {
       amnestyBar();
       return;
     }
-    const opt = e.target.closest("[data-sort],[data-mood],[data-zoom],[data-tag]");
+    const opt = e.target.closest("[data-sort],[data-mood],[data-zoom],[data-tag],[data-party]");
     if (opt) {
       if (opt.dataset.sort) {
         sortId = opt.dataset.sort;
@@ -672,6 +716,10 @@ export async function renderBacklog(view) {
         tagId = tagId === id ? null : id;
         view.querySelectorAll("#bl-tags .bl-opt").forEach((b) =>
           b.classList.toggle("on", Number(b.dataset.tag) === tagId));
+      } else if (opt.dataset.party) {
+        // single-select and toggling, exactly like the moods below it
+        const n = Number(opt.dataset.party);
+        party = party === n ? 0 : n;
       } else if (opt.dataset.mood) {
         mood = mood === opt.dataset.mood ? null : opt.dataset.mood;
         // scoped: the sorts carry .bl-opt too, and an unscoped query blanked
@@ -705,7 +753,7 @@ export async function renderBacklog(view) {
     if (e.target.closest("#bl-play")) {
       if (!cur) return;
       try { cur.installed ? await launchGame(cur.id) : await installGame(cur.id); }
-      catch (err) { appAlert(err.message); }
+      catch (err) { (await import("../repair.js")).launchFailed(cur, err); }
     }
   });
 
@@ -802,6 +850,13 @@ export async function renderBacklog(view) {
     if (g.rating) {
       rows.push({ icon: icon("star", { size: 13 }),
                   text: `${Math.round(g.rating)} / 100` });
+    }
+    // how many can play it — the "?" said here too, where the user is looking
+    const players = playersLabel(g);
+    if (players) {
+      rows.push({ icon: icon("users", { size: 13 }),
+                  text: playersState(g) === "unknown"
+                    ? "? players — type it once on its page" : players });
     }
     rows.push({ icon: icon(g.installed ? "check" : "download", { size: 13 }),
                 text: g.installed ? "Ready to play" : "Needs installing" });

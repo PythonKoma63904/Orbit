@@ -8,7 +8,8 @@ import { dirname, join } from "node:path";
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(here, "../../app/web/js/game-art.js"), "utf8");
 const { SURFACES, WIDTHS, mediaUrl, artFor, artSrc, isCustom, setArt,
-        chosenArt, isRemoteArt, hasRemoteArt } =
+        chosenArt, isRemoteArt, hasRemoteArt, focusOf, focusFor, focusPoint,
+        focusStyle, focusStyleFor, pointAt, FOCUS_PRESETS, nudge, cropBox } =
   await import("data:text/javascript," + encodeURIComponent(src));
 
 let failed = 0;
@@ -78,7 +79,7 @@ t("numeric and string game ids both find the override", () => {
 });
 
 t("artSrc handles a local path and a fetched https URL", () => {
-  // A local file is served at the width the surface paints it (2026-08-26);
+  // A local file is served at the width the surface paints it;
   // a fetched URL belongs to somebody else's CDN and is passed through whole.
   assert.equal(artSrc(G, "cover", {}), "/media/thumb/400/covers/7.png");
   const o = setArt({}, 7, "hero", "https://cdn2.steamgriddb.com/hero/x.png");
@@ -179,7 +180,7 @@ t("every surface has a width, and none of them is a full-size original", () => {
 
 t("artSrc sizes the picture for the surface that asked", () => {
   assert.equal(artSrc(G, "cover"), "/media/thumb/400/covers/7.png");
-  // 1920 since 2026-09-08: a full-bleed banner on a 1920 screen paints the
+  // 1920: a full-bleed banner on a 1920 screen paints the
   // whole width, and Stats scales it 8% larger again — 1600 measured as a
   // visibly soft 1814px paint (tests/test_ui_image_resolution.py).
   assert.equal(artSrc(G, "hero"), "/media/thumb/1920/backgrounds/7.jpg");
@@ -218,6 +219,125 @@ t("hasRemoteArt: true while any game's choice is still a URL", () => {
                                     home: "https://cdn2.steamgriddb.com/hero/b.jpg" } }), true);
   // one local, one remote — still something to move
   assert.equal(hasRemoteArt({ 7: { hero: "backgrounds/7-hero.jpg", home: "https://x/y.jpg" } }), true);
+});
+
+
+// ---- which part of a picture shows ----
+const F = { id: 9, cover_path: "covers/9.png", background_path: "backgrounds/9.jpg",
+            art_focus: JSON.stringify({ "backgrounds/9.jpg": [72.5, 30],
+                                        "backgrounds/9-hero.jpg": [10, 90] }) };
+
+t("focusOf: the point the user dragged, as a CSS position", () => {
+  assert.equal(focusOf(F, "backgrounds/9.jpg"), "72.5% 30%");
+});
+
+t("focusOf: a picture with no point says nothing, so the surface's own default stays", () => {
+  assert.equal(focusOf(F, "covers/9.png"), "");
+  assert.equal(focusOf({ id: 1, art_focus: null }, "covers/1.png"), "");
+  assert.equal(focusOf(G, "covers/7.png"), "");
+  assert.equal(focusOf(null, "covers/7.png"), "");
+  assert.equal(focusOf(F, ""), "");
+});
+
+t("the point belongs to the PICTURE: every surface showing it gets the same one", () => {
+  // hero and home both show background_path when nothing is chosen
+  assert.equal(focusFor(F, "hero", {}), "72.5% 30%");
+  assert.equal(focusFor(F, "home", {}), "72.5% 30%");
+  // the cover is another picture: no point of its own
+  assert.equal(focusFor(F, "cover", {}), "");
+});
+
+t("a picture chosen for ONE place keeps its own point", () => {
+  const o = setArt({}, 9, "hero", "backgrounds/9-hero.jpg");
+  assert.equal(focusFor(F, "hero", o), "10% 90%");
+  assert.equal(focusFor(F, "home", o), "72.5% 30%");
+});
+
+t("a leading slash on either side still finds the point", () => {
+  assert.equal(focusOf(F, "/backgrounds/9.jpg"), "72.5% 30%");
+});
+
+t("junk in the column centres rather than throws", () => {
+  assert.equal(focusOf({ art_focus: "{not json" }, "a.jpg"), "");
+  assert.equal(focusOf({ art_focus: JSON.stringify({ "a.jpg": "50 50" }) }, "a.jpg"), "");
+  assert.equal(focusOf({ art_focus: JSON.stringify({ "a.jpg": [1] }) }, "a.jpg"), "");
+  assert.equal(focusOf({ art_focus: JSON.stringify({ "a.jpg": ["x", 2] }) }, "a.jpg"), "");
+  // out of range is clamped, never a position off the picture
+  assert.deepEqual(focusPoint({ art_focus: JSON.stringify({ "a.jpg": [-5, 140] }) }, "a.jpg"), [0, 100]);
+});
+
+t("an already-parsed map works too (a row built in the browser)", () => {
+  assert.equal(focusOf({ art_focus: { "a.jpg": [1, 2] } }, "a.jpg"), "1% 2%");
+});
+
+t("focusStyle: a declaration for <img> or a backdrop — and NOTHING without a point", () => {
+  assert.equal(focusStyle(F, "backgrounds/9.jpg"), "object-position:72.5% 30%");
+  assert.equal(focusStyle(F, "backgrounds/9.jpg", "background-position"),
+               "background-position:72.5% 30%");
+  // an empty declaration would be harmless, but "object-position:" with no
+  // value next to a real one is how a cascade bug hides — say nothing
+  assert.equal(focusStyle(F, "covers/9.png"), "");
+});
+
+
+t("focusStyleFor pairs with artSrc: the surface decides the picture, the picture its point", () => {
+  const o = setArt({}, 9, "hero", "backgrounds/9-hero.jpg");
+  assert.equal(focusStyleFor(F, "hero", o), "object-position:10% 90%");
+  assert.equal(focusStyleFor(F, "home", o, "background-position"),
+               "background-position:72.5% 30%");
+});
+
+t("pointAt: the pointer in percent of the picture, pinned to its edges", () => {
+  const rect = { left: 100, top: 50, width: 400, height: 200 };
+  assert.deepEqual(pointAt(rect, 300, 150), [50, 50]);
+  assert.deepEqual(pointAt(rect, 100, 50), [0, 0]);
+  assert.deepEqual(pointAt(rect, 391, 99.9), [72.8, 25]);
+  // dragged off the picture: the point stays ON it
+  assert.deepEqual(pointAt(rect, -40, 900), [0, 100]);
+  assert.deepEqual(pointAt({ width: 0, height: 0 }, 1, 1), [50, 50]);
+});
+
+t("presets move only the axis they name", () => {
+  const P = Object.fromEntries(FOCUS_PRESETS);
+  assert.deepEqual(P.Middle([10, 20]), [50, 50]);
+  assert.deepEqual(P.Left([60, 20]), [0, 20]);
+  assert.deepEqual(P.Right([60, 20]), [100, 20]);
+  assert.deepEqual(P.Top([60, 20]), [60, 0]);
+  assert.deepEqual(P.Bottom([60, 20]), [60, 100]);
+});
+
+t("nudge: arrows step 1%, Shift 5%, never past an edge", () => {
+  assert.deepEqual(nudge([50, 50], "ArrowLeft"), [49, 50]);
+  assert.deepEqual(nudge([50, 50], "ArrowDown", true), [50, 55]);
+  assert.deepEqual(nudge([1, 99], "ArrowLeft", true), [0, 99]);
+  assert.deepEqual(nudge([1, 99], "ArrowDown", true), [1, 100]);
+  assert.deepEqual(nudge([3, 4], "Enter"), [3, 4]);
+});
+
+t("cropBox: a 3:1 banner in a 16:9 frame keeps 57% of its width, around the point", () => {
+  // Cyberpunk's hero is 3840x1240; couch mode is 16:9
+  const mid = cropBox(3840, 1240, 16, 9, [50, 50]);
+  assert.equal(mid.width, 57.4);
+  assert.equal(mid.height, 100);
+  assert.equal(mid.left, 21.3);                 // the middle: equal loss each side
+  assert.equal(cropBox(3840, 1240, 16, 9, [0, 50]).left, 0);
+  assert.equal(cropBox(3840, 1240, 16, 9, [100, 50]).left, 42.6);
+  // the point is always INSIDE the box it chooses
+  for (const x of [0, 13, 50, 87.5, 100]) {
+    const b = cropBox(3840, 1240, 16, 9, [x, 50]);
+    assert.ok(b.left <= x + 0.1 && x <= b.left + b.width + 0.1, `x=${x}`);
+  }
+});
+
+t("cropBox: a 2:3 cover in a 16:9 frame crops top-to-bottom instead", () => {
+  const b = cropBox(600, 900, 16, 9, [50, 0]);
+  assert.equal(b.width, 100);
+  assert.equal(b.top, 0);
+  assert.equal(b.height, 37.5);
+  assert.equal(cropBox(600, 900, 16, 9, [50, 100]).top, 62.5);
+  // same shape: nothing to crop
+  assert.deepEqual(cropBox(600, 900, 2, 3, [10, 10]), { left: 0, top: 0, width: 100, height: 100 });
+  assert.deepEqual(cropBox(0, 0, 16, 9), { left: 0, top: 0, width: 100, height: 100 });
 });
 
 if (failed) { console.error(`\n${failed} test(s) failed`); process.exit(1); }

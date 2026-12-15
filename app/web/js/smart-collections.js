@@ -6,6 +6,7 @@
 // library, and couch home.
 import { topGenres } from "./recommend.js";
 import { playedAny } from "./game-signals.js";
+import { onOneScreen } from "./players-derive.js";
 
 // Genres only (lowercased) — kept consistent with recommend.topGenres, which
 // ranks the user's taste from `genres` alone. Matching on themes/keywords too
@@ -39,8 +40,11 @@ export const SMART_COLLECTIONS = [
     icon: "users",
     label: () => "Co-op couch night",
     describe: () => "Full controller support + local multiplayer — grab a second pad.",
-    match: (g) => g.controller_support === "full"
-      && ["lan", "lan_online"].includes(g.multiplayer),
+    // ONE screen, which is what "grab a second pad" means. It used to read
+    // `multiplayer ∈ {lan, lan_online}`, and `lan` is IGDB's `lancoop` —
+    // co-op over a local NETWORK, a second PC each (Factorio, Terraria), which
+    // no second pad can join. IGDB's same-screen answer (0036) is the question.
+    match: (g) => g.controller_support === "full" && onOneScreen(g),
     score: (g) => ratingScore(g),
   },
   {

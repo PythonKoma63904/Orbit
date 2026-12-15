@@ -15,8 +15,12 @@ const sigUrl = "data:text/javascript," + encodeURIComponent(sigSrc);
 const recSrc = readFileSync(join(here, "../../app/web/js/recommend.js"), "utf8")
   .replace("./game-signals.js", sigUrl);
 const recUrl = "data:text/javascript," + encodeURIComponent(recSrc);
+const plySrc = readFileSync(join(here, "../../app/web/js/players-derive.js"), "utf8")
+  .replace("./game-signals.js", sigUrl);
+const plyUrl = "data:text/javascript," + encodeURIComponent(plySrc);
 let src = readFileSync(join(here, "../../app/web/js/smart-collections.js"), "utf8");
-src = src.replace("./recommend.js", recUrl).replace("./game-signals.js", sigUrl);
+src = src.replace("./recommend.js", recUrl).replace("./game-signals.js", sigUrl)
+  .replace("./players-derive.js", plyUrl);
 const { SMART_COLLECTIONS, buildContext, gamesFor, smartSummaries, smartLabel } =
   await import("data:text/javascript," + encodeURIComponent(src));
 
@@ -51,11 +55,15 @@ const GAMES = [
   // local-coop + full controller → coop-couch-night
   { id: 4, title: "Overcooked 2", cover_path: "4.jpg", total_playtime_secs: 5 * H,
     genres: '["Indie"]', completion_status: "playing", rating: 80,
-    controller_support: "full", multiplayer: "lan", hltb_main_secs: 4 * H },
+    controller_support: "full", multiplayer: "online", same_screen: 1, hltb_main_secs: 4 * H },
   // lan_online + full controller → coop-couch-night, AND beaten → beaten-classics
   { id: 5, title: "Halo MCC", cover_path: "5.jpg", total_playtime_secs: 10 * H,
     genres: '["Shooter"]', completion_status: "beaten", rating: 88,
-    controller_support: "full", multiplayer: "lan_online", hltb_main_secs: 10 * H },
+    controller_support: "full", multiplayer: "lan_online", same_screen: 1, hltb_main_secs: 10 * H },
+  // LAN co-op is a second PC each, not a second pad → NOT coop-couch-night
+  { id: 8, title: "Factorio", cover_path: "8.jpg", total_playtime_secs: 0,
+    genres: '["Simulator"]', completion_status: "unset", rating: 86,
+    controller_support: "full", multiplayer: "lan_online", same_screen: 0, hltb_main_secs: 0 },
   // online-only + controller none → NOT coop-couch-night
   { id: 6, title: "Valorant", cover_path: "6.jpg", total_playtime_secs: 2 * H,
     genres: '["Shooter"]', completion_status: "unset", rating: 75,
@@ -75,9 +83,10 @@ t("unplayed-top-genre: only unplayed games sharing a top genre", () => {
   assert.ok(!ids.includes(3));   // FIFA (Sport) — not a top genre → excluded
 });
 
-t("coop-couch-night: full controller + local (lan/lan_online) multiplayer", () => {
+t("coop-couch-night: full controller + two or more on ONE screen", () => {
   const ids = gamesFor("coop-couch-night", GAMES).map((g) => g.id);
   assert.deepEqual(new Set(ids), new Set([4, 5]));
+  assert.ok(!ids.includes(8), "LAN co-op is a second PC each — no second pad joins it");
   assert.ok(!ids.includes(3));   // online-only → not couch co-op
   assert.ok(!ids.includes(6));   // controller none → excluded
 });

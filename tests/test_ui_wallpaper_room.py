@@ -55,6 +55,8 @@ def env(tmp_path_factory):
 
     data = tmp_path_factory.mktemp("wallpaper-room")
     config.save_settings(data, {**config.DEFAULT_SETTINGS, "onboarded": True})
+    from tests.test_ui_couch import pin_guide
+    pin_guide(data)
     bg = data / "media" / "backgrounds"
     bg.mkdir(parents=True)
     for i in range(len(TITLES)):

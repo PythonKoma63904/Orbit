@@ -4,11 +4,12 @@ Launcher-backed games (Steam, ...) go through their protocol URI so DRM
 and the launcher's own bookkeeping work. Standalone games run directly.
 Per-game `launch_args` are appended to a direct-exe launch, and named
 `play_actions` (config tools, mod launchers) can be launched explicitly.
-Wave 7 adds `sidekicks`: companion apps (Discord, mod managers) started
-WITH the launch and, when asked, closed again when the session ends.
+`sidekicks` are companion apps (Discord, mod managers, and the like) that
+are started WITH the launch and, when asked, closed
+again when the session ends.
 
 Whatever goes wrong while starting something is a `GameLaunchError` with words
-the user can read — never an `OSError` escaping as an HTTP 500.
+the user can read, never an `OSError` escaping as an HTTP 500.
 """
 import json
 import logging
@@ -23,7 +24,7 @@ from app.os_open import open_external
 logger = logging.getLogger(__name__)
 
 # game_id -> [Popen] of sidekicks orbit itself started (only these are ever
-# closed — a Discord the user already had open stays untouched)
+# closed; a Discord the user had open stayed untouched)
 _SIDEKICKS: dict[int, list] = {}
 
 # how long, in total, session end waits for the sidekicks it just terminated
@@ -273,7 +274,8 @@ def _spawn(process_spawner, uri_opener, argv: list[str], cwd: str) -> None:
 
 
 def launch_game(game: dict, *, action=None, uri_opener=None,
-                process_spawner=None, guard: LaunchGuard | None = None) -> bool:
+                process_spawner=None, guard: LaunchGuard | None = None,
+                quiet=None) -> bool:
     """Start the game (or one of its play actions). Returns True when it started
     and False when `guard` recognised the click as a double click of one that
     just did; raises GameLaunchError, in plain words, when it could not."""
@@ -312,6 +314,10 @@ def launch_game(game: dict, *, action=None, uri_opener=None,
 
     # Default launch: provider URI if present, else the exe (+ launch_args).
     if game.get("launch_uri"):
+        # Steam, when it is not running, is started -silent first
+        # (app/launch_quiet.py); that never blocks the link below
+        if quiet is not None:
+            quiet.before(game["launch_uri"])
         _open(uri_opener, game["launch_uri"])
         return True
 

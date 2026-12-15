@@ -1,4 +1,4 @@
-// The achievements wall (round 10). A wall of your games in their own
+// The achievements wall. A wall of your games in their own
 // artwork, closest to finished first — the covers are the content and the
 // numbers are the frame, so each card is a real poster with a hairline bar
 // under it, not a chart row.
@@ -10,7 +10,7 @@
 // blended into a game's list. This screen is their
 // home because all nine of them are about the LIBRARY — hours, streaks, genres
 // owned — so they say nothing about the game whose page you happen to be on.
-import { mediaUrl, WIDTHS } from "../game-art.js";
+import { mediaUrl, WIDTHS, focusStyle } from "../game-art.js";
 import { achievementsSummary, getGames, getOrbitAchievements } from "../api.js";
 import { achievementWall, wallTotals } from "../achievements-derive.js";
 import { coverFallback } from "../cover-fallback.js";
@@ -24,7 +24,8 @@ import { esc, formatDate } from "../text.js";
 function card(entry) {
   const g = entry.game;
   const art = g.cover_path
-    ? `<img class="poster-art" loading="lazy" src="${esc(mediaUrl(g.cover_path, WIDTHS.cover))}" alt="">`
+    ? `<img class="poster-art" loading="lazy" src="${esc(mediaUrl(g.cover_path, WIDTHS.cover))}"
+        style="${focusStyle(g, g.cover_path)}" alt="">`
     : coverFallback(g.title, providerLabel(g.provider), "poster-art");
   return `<a class="ach-card" href="#/game/${g.id}">
     <article class="poster${entry.done ? " ach-done" : ""}">

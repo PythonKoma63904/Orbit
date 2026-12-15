@@ -1,5 +1,4 @@
 // User theming applied at the document level (accent colour, sidebar visibility).
-import { syncMarks } from "./idle.js";
 
 const ACCENT_VARS = ["--accent", "--accent-hover", "--accent-soft", "--accent-glow"];
 
@@ -57,22 +56,14 @@ export function clearArtAccent(el = document.documentElement) {
 
 // Reduce motion: "off" (the shipped default — full motion; app.js, config.py
 // and Settings all say so) shows every animation; "on" forces them off;
-// "system" follows the OS setting, and only when you pick it.
-// Sets data-reduce-motion for CSS, and pauses/resumes the SVG logo timeline
-// (animateMotion is immune to CSS animation overrides).
+// "system" follows the OS setting, and only when the user picks it.
+// Sets data-reduce-motion for CSS — every orbit mark included, since its
+// planets are CSS animations now (orbit-mark.js), not SVG `animateMotion`.
 export function applyReduceMotion(mode = "off") {
   const root = document.documentElement;
   const system = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const reduced = mode === "on" || (mode !== "off" && system);
   root.setAttribute("data-reduce-motion", reduced ? "on" : "off");
-  // EVERY orbit mark in the document, not just the sidebar's: the start-up
-  // screen shows the same mark at 168px, and it is on screen at exactly the
-  // moment this runs. Selecting by id froze the small one and left the big one
-  // turning. (Marks created after this point — `orbitSpinner()` inside a view
-  // that renders later — keep their own timeline; SMIL has no global switch.)
-  // idle.js owns the loop: a mark is also paused while orbit is asleep, and
-  // the two reasons must not undo each other.
-  syncMarks();
 }
 
 // Read the EFFECTIVE reduced-motion state — the attribute applyReduceMotion set,
@@ -103,10 +94,10 @@ export function applyGlassBadges(on) {
 }
 
 // "Wall-only": the sidebar leaves entirely and the covers get the whole
-// window (idea-wall-only). One attribute on the ROOT, like clean-covers,
+// window One attribute on the ROOT, like clean-covers,
 // because `--sidebar-w` is not only the rail's width — it is also the LEFT
 // offset of the fixed game hero, the now-playing dock, the task strip and the
-// Backlog's backdrop (the tokens in docs/web-ui.md's CSS section). Collapse
+// Backlog's backdrop (the token table). Collapse
 // the token and every one of them closes the gap in the same frame.
 //
 // The way back is never inside the thing that is gone: Ctrl+B, the tab on the
@@ -133,11 +124,13 @@ export function applyNav(nav = {}) {
     const el = document.querySelector(`#sidebar-footer a[href="#/${key}"]`);
     if (el) el.hidden = nav[key] === false;
   }
-  // With Home switched off (idea-no-home) the orbit mark must not still be a
+  // With Home switched off the orbit mark must not still be a
   // door back to it — the one control that is on every screen would be the one
   // way to reach the page you turned off.
-  const brand = document.getElementById("brand");
-  if (brand) brand.setAttribute("href", nav.home === false ? "#/library" : "#/");
+  for (const id of ["brand", "navbar-brand"]) {
+    const brand = document.getElementById(id);
+    if (brand) brand.setAttribute("href", nav.home === false ? "#/library" : "#/");
+  }
 }
 
 export const THEMES = ["midnight", "oled", "nebula", "light", "contrast"];

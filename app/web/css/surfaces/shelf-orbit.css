@@ -1,0 +1,15 @@
+/* Shelf: Orbit's look (style-only). The cover card look is shared and lives in
+   shelf-glide.css. Transform and opacity only. */
+
+/* the ring: an SVG over the whole stage, drawn by the style's decor() */
+.shelf-ring { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+
+/* Orbit's info: top-left, a left-aligned column with a 12px gap, genre chips and the
+   summary (the design's .c2 .info). */
+.shelf-info-orbit { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.shelf-genres { display: flex; gap: 6px; flex-wrap: wrap; }
+.shelf-genre { font-size: 12px; color: var(--text); padding: 3px 9px; border-radius: 999px;
+  background: var(--bg-inset); border: 1px solid var(--line-strong); }
+.shelf-sum { color: var(--text-dim); font-size: 14px; line-height: 1.55; max-width: 440px;
+  text-shadow: 0 2px 16px rgba(0,0,0,.6); }   /* over the bright hero the grey summary was unreadable (sweep 1440x800) */
+.shelf-couch .shelf-sum { font-size: 17px; max-width: 560px; }

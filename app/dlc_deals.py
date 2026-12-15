@@ -1,4 +1,4 @@
-"""DLC deals for games the user already owns (wave 3, additions round 2).
+"""DLC deals for games the user already owns.
 
 Source: the IGDB DLC lists already stored on game rows (`games.dlcs`).
 Pricing: ITAD name-search per DLC (per-name id cache) + ONE batched prices
@@ -26,6 +26,7 @@ import time
 from sqlite3 import Connection
 
 from app import region
+from app.db import games_repo
 
 logger = logging.getLogger(__name__)
 
@@ -48,10 +49,14 @@ def gather_dlc_names(conn: Connection, cap: int = CAP) -> list[tuple]:
     """[(dlc name, cover_url, owning game title)] from owned, non-hidden
     games — most-played first, capped."""
     out = []
-    for r in conn.execute(
-            "SELECT title, dlcs FROM games WHERE hidden = 0 AND dlcs IS NOT"
-            " NULL AND dlcs != '[]' ORDER BY COALESCE(account_playtime_secs,"
-            " 0) DESC, id"):
+    # most-played by THE definition (games_repo.effective_playtime) — it
+    # ordered by the account's number alone, so a game the user played through orbit
+    # or on Xbox ranked as never played (the studio seed's S-1, again)
+    rows = sorted((dict(r) for r in conn.execute(
+        f"SELECT id, title, dlcs, {games_repo.PLAYTIME_SQL} FROM games"
+        " WHERE hidden = 0 AND dlcs IS NOT NULL AND dlcs != '[]'")),
+        key=lambda g: (-games_repo.effective_playtime(g), g["id"]))
+    for r in rows:
         try:
             dlcs = json.loads(r["dlcs"])
         except Exception:
@@ -95,7 +100,7 @@ def prices_for_names(names: list[str], *, key: str, search, prices,
                      now=time.time, clock=time.monotonic,
                      budget: float = BUDGET_SECS) -> dict:
     """Best current price per DLC name → {name: {cents, cut, shop, url}}
-    (game-page price chips, feedback S11). Shares the per-name id
+    (game-page price chips). Shares the per-name id
     cache with deals_for; unlike deals_for it keeps non-sale prices too.
     Fail-soft {}."""
     if not key or not names:

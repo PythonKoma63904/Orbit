@@ -1,4 +1,4 @@
-/* ---- library toolbar, round 9 (r9d-toolbar) -----------------------------
+/* ---- library toolbar -----------------------------
    Eleven identical unlabelled 40px squares over two rows became four labelled
    controls in one. A labelled pill for the things you reach for; the icon-only
    square is now reserved for the ⋯ overflow. Nothing was removed — grid/list,
@@ -34,6 +34,9 @@
   #topbar .tb-pill { padding: 0 11px; }
   #topbar .sort-wrap { font-size: 0; }        /* keep the select, drop "Sort by" */
   #topbar .sort-wrap select { font-size: 14px; }
+  /* …but NOT "Group by": its choices are "Nothing", "Year", "Store" — words
+     that, alone in a toolbar, read as a filter or as nothing at all */
+  #topbar .sort-wrap.group-wrap { font-size: .85rem; }
 }
 /* Wrap DELIBERATELY. Left to itself the row broke wherever it ran out of
    space and put View / Pick for me / ⋯ on the second line while the tab group
@@ -42,6 +45,11 @@
    full, and it drops alone. (The approved mockup moves these into the Filter
    panel entirely — that lands with the filter rework.) */
 #topbar #sections { order: 10; }
+/* Group by rides with the tabs — it is the other "how is the wall
+   split" control. It sits after ⋯ in the DOM (views/library.js), so when the
+   row is full it drops WITH the tabs. Placed beside Sort it pushed Pick for me
+   and ⋯ onto the second row at 1024px: the backwards wrap this block exists
+   to prevent (test_group_by_never_pushes_the_actions_under_the_tabs). */
 #topbar #meta-progress { order: 11; }
 /* the title and the cover are the route to the game's page (r9d-pick's action
    row is three buttons — a fourth wrapped it onto two lines) */
@@ -68,7 +76,7 @@
    to solid --bg at its foot, which is exactly where the chips sit: a static bar
    painted UNDER it, so with a filter on, the chips, "Showing N of M · clear
    filters" and "Clear all" were invisible and only each chip's × showed through
-   (found twice, 2026-12-03: verifying the Clear-all Undo, and recording the
+   (found twice: verifying the Clear-all Undo, and recording the
    README media). Positioned with z-index AUTO it paints after the banner in tree
    order yet stays under the toolbar's z-index 1, so the Filter panel keeps
    dropping over it — z-index 1 here would tie the toolbar and cover its panel. */

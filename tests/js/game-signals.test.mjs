@@ -7,11 +7,15 @@
 import assert from "node:assert/strict";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mod = await import(pathToFileURL(
   join(here, "../../app/web/js/game-signals.js")).href);
-const { effectiveSecs, playedAny, lastPlayedMax, finishedGame } = mod;
+const { effectiveSecs, ownStoreSecs, playedAny, lastPlayedMax, finishedGame } = mod;
+// ONE table, read by this suite AND tests/test_playtime_sources.py
+const CASES = JSON.parse(readFileSync(
+  join(here, "fixtures", "playtime-cases.json"), "utf8"));
 
 let failed = 0;
 function t(name, fn) {
@@ -19,11 +23,50 @@ function t(name, fn) {
   catch (e) { failed++; console.error("FAIL -", name, "\n  " + e.message); }
 }
 
-t("effectiveSecs = MAX of local and account (overlap, never summed)", () => {
-  assert.equal(effectiveSecs({ total_playtime_secs: 100, account_playtime_secs: 70 }), 100);
-  assert.equal(effectiveSecs({ total_playtime_secs: 30, account_playtime_secs: 500 }), 500);
+t("effectiveSecs ADDS local and account (not the old MAX)", () => {
+  assert.equal(effectiveSecs({ total_playtime_secs: 100, account_playtime_secs: 70 }), 170);
+  assert.equal(effectiveSecs({ total_playtime_secs: 30, account_playtime_secs: 500 }), 530);
   assert.equal(effectiveSecs({}), 0);
   assert.equal(effectiveSecs({ total_playtime_secs: null, account_playtime_secs: "12" }), 12);
+});
+
+for (const c of CASES.hours) {
+  t(`hours (the table Python reads too): ${c.why}`, () => {
+    assert.equal(effectiveSecs(c.game), c.secs);
+  });
+}
+
+// The launcher cases are the per-source half: Python groups the sources into
+// launchers and writes the columns; the mirror, given those columns, must
+// land on the same total the per-launcher view adds up to.
+for (const c of CASES.launchers) {
+  t(`launchers (the columns Python writes, summed here): ${c.why}`, () => {
+    assert.equal(effectiveSecs({ ...c.game, ...c.columns }), c.secs);
+  });
+}
+
+for (const c of CASES.last_played) {
+  t(`last played (the table Python reads too): ${c.why}`, () => {
+    assert.equal(lastPlayedMax(c.game), c.last);
+  });
+}
+
+t("playedAny sees every source, whatever the user picked to count", () => {
+  assert.equal(playedAny({ imported_playtime_secs: 60 }), true);
+  assert.equal(playedAny({ imported_last_played_at: "2023-11-02T09:15:00+00:00" }), true);
+  assert.equal(playedAny({ total_playtime_secs: 0, imported_playtime_secs: 1800000,
+                           playtime_pick: "orbit" }), true);
+});
+
+t("playedAny: hours the user typed are history too", () => {
+  assert.equal(playedAny({ manual_playtime_secs: 60 }), true);
+});
+
+t("ownStoreSecs: the store's own clock — the largest reading, never another launcher", () => {
+  assert.equal(ownStoreSecs({ total_playtime_secs: 3780, account_playtime_secs: 600 }), 3780);
+  assert.equal(ownStoreSecs({ account_playtime_secs: 250, store_import_secs: 300 }), 300);
+  assert.equal(ownStoreSecs({ manual_playtime_secs: 9000, imported_playtime_secs: 9000 }), 0);
+  assert.equal(ownStoreSecs({}), 0);
 });
 
 t("playedAny: any history at all, local OR synced", () => {

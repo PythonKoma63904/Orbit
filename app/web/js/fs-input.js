@@ -54,6 +54,16 @@ export function dasRepeat(heldDir, clock, now, delay = 300, interval = 85) {
   return { move: false, clock };
 }
 
+// How many controllers are connected (the play-together row). Couch is still
+// DRIVEN by exactly one pad — the poll takes the first one, as it always has —
+// and this only COUNTS, so a second controller can bring the "play together on
+// this screen" row in without ever being able to steer the UI. `getGamepads()`
+// is a fixed-length list with null in the empty slots, and a slot can briefly
+// hold a pad that reports `connected: false` while it is being dropped.
+export function padCount(pads) {
+  return [...(pads || [])].filter((p) => p && p.connected !== false).length;
+}
+
 // Which button-glyph set to show, from the connected pad's id string. PlayStation
 // pads (DualSense/DualShock/Sony) → "ps"; everything else → "xbox" (the default).
 // A DualShock 4 over Bluetooth often reports only "Wireless Controller (... Vendor:
@@ -67,10 +77,10 @@ export function padStyle(id) {
 // search+mute(Y/△), the FAVOURITE trigger (LT/L2), the search keyboard's
 // symbols trigger (RT/R2) and the tab bumpers (LB·RB / L1·R1). The last two
 // were written into the hint row as literal "RT" and "LB·RB", so a DualSense
-// user was told about buttons their pad does not have — every name a hint
+// user was told about buttons the pad does not have — every name a hint
 // prints comes from here.
 //
-// Why the left trigger for favourite (round 19): the four face buttons are all
+// Why the left trigger for favourite: the four face buttons are all
 // spoken for on every couch screen — A opens, B goes back, X opens details, Y
 // is search on a browse screen and the trailer's mute everywhere else — and
 // reusing one of them would mean the same button doing two things depending on
@@ -83,7 +93,7 @@ export function glyphSet(style) {
     : { select: "A", back: "B", x: "X", y: "Y", fav: "LT", sym: "RT", tabs: "LB·RB" };
 }
 
-// ---- fitting couch Home to the screen (CO-04) ------------------------------
+// ---- fitting couch Home to the screen ------------------------------
 // Two pure answers that the couch view measures its way into. Pixels, never a
 // ratio: the view hands CSS the numbers these return.
 
@@ -120,8 +130,8 @@ export function tabsToHide(widths, extra, gap, avail, active) {
 // Applied in ONE place — `applyCouchScale` in views/fullscreen.js sets CSS
 // `zoom` on <html> — so every couch surface, and the dialogs and toasts above
 // it, grow together; no length elsewhere carries a scale of its own.
-// ONLY at ~100% Windows scaling (`dpr` under 1.25). That is the case that was
-// answered (r25-couch-4k); at 150% a 4K TV already reports 2560×1440 CSS px and
+// ONLY at ~100% Windows scaling (`dpr` under 1.25). That is the case a 4K TV
+// at 100% reports; at 150% a 4K TV already reports 2560×1440 CSS px and
 // looks the way it always has, so it is left alone rather than grown
 // 1.3× — a change to a look nobody asked to change.
 export function couchScale(width, height, dpr = 1) {
@@ -155,7 +165,7 @@ export function heroFit(natural, room) {
   return { height: room < natural ? h : null, tier, logo };
 }
 
-// How wide the cover wall's detail panel may be (r35). The wall is a grid of
+// How wide the cover wall's detail panel may be. The wall is a grid of
 // FIXED tracks beside a 380px panel, so at 1280 wide —
 // a handheld at 150%/200%, a 1080p TV at 150% — the Medium wall fitted two
 // columns with 242px of nothing between it and the panel, giving up a column
@@ -224,6 +234,10 @@ export function makeStage(base) {
   };
   return {
     top,
+    // The bottom entry — the tab's own screen. Only `tab` replaces it, so
+    // whatever rides on it (a shell's own focus, `zone`) lives as long as
+    // the tab it was set on.
+    base: () => stack[0],
     kind: () => top().kind,
     kinds: () => stack.map((s) => s.kind),
     // The screen the stage is PAINTING, ignoring any layer floating over it.
@@ -248,6 +262,20 @@ export function makeStage(base) {
   };
 }
 
+// Hold to confirm (the couch power lines: Sleep / Restart / Shut
+// down). A press arms `{ start }`; every frame asks "still held?" and gets back
+// how full the ring is. Let go before the ring is full and NOTHING happens — a
+// brush of A on the way down the menu must never turn the PC off. Full fires
+// exactly once and disarms, so holding on past it cannot fire again; the next
+// one needs a new press. Pure — the pad, Enter and a finger all feed it.
+export const HOLD_MS = 1000;
+export function holdStep(hold, down, now, ms = HOLD_MS) {
+  if (!hold || !down) return { hold: null, progress: 0, fire: false };
+  const progress = Math.max(0, Math.min(1, (now - hold.start) / ms));
+  return progress >= 1 ? { hold: null, progress: 1, fire: true }
+    : { hold, progress, fire: false };
+}
+
 // Map a keyboard event key to a focus direction (or null). Enter/Escape are
 // actions, handled by the caller.
 export function keyToDir(key) {
@@ -263,7 +291,7 @@ export function keyToDir(key) {
 }
 
 // Translate a Gamepad snapshot into discrete events since the last poll. Returns
-// { dir, action, tab, x, y, lt, rt, start, wake } — all edge-triggered against
+// { dir, action, tab, x, y, lt, rt, start, view, wake } — all edge-triggered against
 // `prev` (the caller threads `out.state` back in as the next `prev`). dir is a
 // movement; action is "select" | "back" | null; the rest are booleans (one
 // press = one event). Standard mapping: d-pad 12–15 + left stick = movement;
@@ -273,10 +301,10 @@ export function keyToDir(key) {
 // `wake` is ANY new press — every button, View(8), the stick clicks (10/11) and
 // Guide(16) included — or either stick leaving its deadzone. The idle
 // slideshow only woke for the buttons that DO something, so View, a stick
-// click or the right stick left it running under the user's thumb (CO-15).
+// click or the right stick left it running under the user's thumb.
 export function gamepadEvent(pad, prev) {
   const out = { dir: null, action: null, tab: null, x: false, y: false, start: false,
-                lt: false, rt: false, wake: false, state: {} };
+                lt: false, rt: false, view: false, wake: false, state: {} };
   if (!pad) return out;
   const btn = (n) => !!(pad.buttons[n] && pad.buttons[n].pressed);
   const ax = pad.axes || [];
@@ -292,12 +320,12 @@ export function gamepadEvent(pad, prev) {
   const left = btn(14) || (horiz && axX < -DZ);
   const right = btn(15) || (horiz && axX > DZ);
   const a = btn(0), b = btn(1), lb = btn(4), rb = btn(5), x = btn(2), y = btn(3), start = btn(9);
-  const lt = btn(6), rt = btn(7);
+  const lt = btn(6), rt = btn(7), view = btn(8);
   // one bit per button / per stick axis past the deadzone, so a press is new
   // even while another button is still held
   const held = pad.buttons.reduce((m, bt, i) => (bt && bt.pressed ? m | (1 << i) : m), 0);
   const sticks = ax.reduce((m, v, i) => (Math.abs(v || 0) > DZ ? m | (1 << i) : m), 0);
-  out.state = { up, down, left, right, a, b, lb, rb, x, y, start, lt, rt, held, sticks };
+  out.state = { up, down, left, right, a, b, lb, rb, x, y, start, lt, rt, view, held, sticks };
   const p = prev || {};
   out.wake = !!((held & ~(p.held || 0)) || (sticks & ~(p.sticks || 0)));
   if (up && !p.up) out.dir = "up";
@@ -313,5 +341,6 @@ export function gamepadEvent(pad, prev) {
   if (start && !p.start) out.start = true;     // Start = quick menu (edge)
   if (lt && !p.lt) out.lt = true;              // LT(6) = favourite (edge)
   if (rt && !p.rt) out.rt = true;              // RT(7) = symbols page in search (edge)
+  if (view && !p.view) out.view = true;        // View(8) = the layout's way around (edge)
   return out;
 }

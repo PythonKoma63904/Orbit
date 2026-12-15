@@ -1,4 +1,4 @@
-"""Wishlist import (wave 1, additions round 2): migration 0021, the Steam/GOG
+"""Wishlist import: migration 0021, the Steam/GOG
 payload parsers, and the insert/dedupe/skip-owned orchestration. Fetchers are
 injected everywhere — no network."""
 from app import db as _db
@@ -243,8 +243,8 @@ def test_a_store_title_with_a_trademark_sign_is_not_a_second_copy(tmp_path):
                  " ('Hades', 'hades', 'epic', 'h1', '2026-01-01', '2026-01-01')")
     conn.commit()
     res = wi.import_wishlists(
-        conn, steam_appids=lambda: ["1245620", "1145360", "7"],
-        steam_title=lambda a: {"1245620": "ELDEN RING™", "1145360": "HADES™",
+        conn, steam_appids=lambda: ["876543", "1145360", "7"],
+        steam_title=lambda a: {"876543": "ELDEN RING™", "1145360": "HADES™",
                                "7": "Pokémon Café"}[a],
         gog_ids=lambda: [], gog_product=lambda pid: (None, None),
         save_cover=lambda *a: None)
@@ -262,22 +262,28 @@ def test_the_importer_describes_everything_it_returns():
         assert word in doc, f"import_wishlists' docstring never mentions {word!r}"
 
 
-def test_a_steam_row_imported_before_the_store_link_fix_gets_one(tmp_path):
-    """QA r30 (P06-F06): Steam-imported wishlist rows that predate the
+def test_a_steam_row_imported_before_the_store_link_fix_gets_one(tmp_path,
+                                                                 monkeypatch):
+    """Six of the user's Steam-imported wishlist rows predate the
     importer writing STEAM_STORE, so their url was '' and Open answered "only
     http(s) links can be opened". Migration 0034 backfills them from source_id;
-    a manual row with no link and a row that has one are left alone."""
-    conn = _conn(tmp_path)
-    rows = [("Pocket Comet", "", "steam", "1234560"),
+    a manual row with no link and a row that has one are left alone.
+
+    The database starts at a REAL version 33 (tests/test_db.py's
+    `_db_at_version`). It used to be a full database with its version number
+    wound back to 33, which re-ran every later migration on top of itself and
+    broke the day one of them added a column (0035, "duplicate column name")."""
+    from tests.test_db import _db_at_version
+    conn = _db_at_version(tmp_path, monkeypatch, 33)
+    rows = [("Hades", "", "steam", "913572"),
             ("Typed by hand", "", "manual", None),
             ("Has a link", "https://example.com/x", "steam", "42")]
     for title, url, src, sid in rows:
         conn.execute("INSERT INTO wishlist (title, url, added_at, source, source_id)"
                      " VALUES (?, ?, '2026-01-01', ?, ?)", (title, url, src, sid))
-    conn.execute("UPDATE schema_meta SET version = 33")
     conn.commit()
     _db.migrate(conn)
     got = {r["title"]: r["url"] for r in conn.execute("SELECT title, url FROM wishlist")}
-    assert got == {"Pocket Comet": "https://store.steampowered.com/app/1234560/",
+    assert got == {"Hades": "https://store.steampowered.com/app/913572/",
                    "Typed by hand": "",
                    "Has a link": "https://example.com/x"}

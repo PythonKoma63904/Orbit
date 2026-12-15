@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(join(here, "../../app/web/js/fs-input.js"), "utf8");
 const { moveFocus, keyToDir, gamepadEvent, moveShelfFocus, padStyle, glyphSet, dasRepeat, navStep,
-        makeStage, tabsToHide, heroFit, couchScale, wallFit } =
+        makeStage, tabsToHide, heroFit, couchScale, wallFit, padCount, holdStep, HOLD_MS } =
   await import("data:text/javascript," + encodeURIComponent(src));
 
 let failed = 0;
@@ -73,6 +73,18 @@ t("gamepad bumpers switch tabs (edge)", () => {
   assert.equal(gamepadEvent(pad({ 5: true }), {}).tab, "next");   // RB
   assert.equal(gamepadEvent(pad({ 4: true }), {}).tab, "prev");   // LB
 });
+t("View (8) is its own edge", () => {
+  // the View button: one press is one event, held is nothing,
+  // and it is never mistaken for Start (9) or any other button's meaning
+  const e1 = gamepadEvent(pad({ 8: true }), {});
+  assert.equal(e1.view, true);
+  assert.equal(e1.start, false);
+  assert.equal(e1.action, null);
+  assert.equal(e1.tab, null);
+  assert.equal(gamepadEvent(pad({ 8: true }), e1.state).view, false);   // still held
+  assert.equal(gamepadEvent(pad({ 9: true }), {}).view, false);         // Start is not View
+  assert.equal(gamepadEvent(pad({}), {}).view, false);
+});
 t("dasRepeat: no repeat until `delay`, then every `interval`; resets on release", () => {
   // a fresh hold arms the clock (no immediate repeat — the caller already moved once)
   let r = dasRepeat("right", { dir: null, next: 0 }, 0);
@@ -127,7 +139,7 @@ t("a B held across the frame that opened the exit prompt is ONE press, not two",
   // Couch drives its exit prompt through the one shell poll: the B that
   // opens it is still held on the next frames, and only a release + a new
   // press may read as "back" again — or the prompt cancels itself the instant
-  // it appears (Bug 4) or re-opens on the B that cancelled it (R5.1).
+  // it appears, or re-opens on the B that cancelled it.
   const open = gamepadEvent(pad({ 1: true }), {});
   assert.equal(open.action, "back");
   let prev = open.state;
@@ -315,6 +327,22 @@ t("stage: a new stack is just the base, and the base is a browse screen", () => 
   assert.equal(s.top().browse, true);
 });
 
+t("stage: base() is the bottom entry, and only a tab replaces it", () => {
+  // a shell's own focus (Guide's "More ▾" stop) rides on the
+  // base entry, so it lives exactly as long as the tab it was set on
+  const s = makeStage(HOME);
+  const b = s.base();
+  b.zone = "more";
+  s.push({ kind: "list", layer: true });
+  s.open({ kind: "detail" });
+  s.browse({ kind: "ach" });
+  assert.equal(s.base(), b);
+  assert.equal(s.base().zone, "more");
+  s.tab({ kind: "wall" });
+  assert.notEqual(s.base(), b);
+  assert.equal(s.base().zone, undefined);
+  assert.equal(s.base().kind, "wall");
+});
 t("stage: push layers on, pop takes exactly one off", () => {
   const s = makeStage(HOME);
   s.push({ kind: "overlay", layer: true });
@@ -457,7 +485,7 @@ t("couchScale: the smaller side decides (ultrawide, tall window never overgrow)"
   assert.equal(couchScale(3840, 1440), 1.3);
 });
 
-// --- handhelds (r35): the built-in pads are Xbox-layout ---------------------
+// --- handhelds: the built-in pads are Xbox-layout ---------------------
 // What Chromium's Gamepad API reports on Windows (Windows.Gaming.Input): a
 // known XInput id reads "Xbox 360 Controller (XInput STANDARD GAMEPAD)", an
 // unknown one "<the name Windows gives it> (STANDARD GAMEPAD)", a known
@@ -499,6 +527,45 @@ t("wallFit: the panel only ever narrows", () => {
       assert.ok(p === null || (p >= 280 && p < 380), `${w}/${c} → ${p}`);
     }
 });
+
+// ---- the sofa row: count every pad, drive with the first --------
+t("padCount: getGamepads' empty slots are not controllers", () => {
+  assert.equal(padCount([null, null, null, null]), 0);
+  assert.equal(padCount([{ id: "a", connected: true }, null, null, null]), 1);
+  assert.equal(padCount([null, { id: "a", connected: true }, null,
+                         { id: "b", connected: true }]), 2);
+});
+t("padCount: a pad being dropped no longer counts", () =>
+  assert.equal(padCount([{ id: "a", connected: true }, { id: "b", connected: false }]), 1));
+t("padCount: no Gamepad API at all is no pads", () => {
+  assert.equal(padCount(undefined), 0);
+  assert.equal(padCount([]), 0);
+});
+
+// ---- hold to confirm (the couch power lines) ----------------------
+t("holdStep: the ring fills with time while the button is held", () => {
+  const h = { start: 1000 };
+  assert.equal(HOLD_MS, 1000);
+  const half = holdStep(h, true, 1500);
+  assert.equal(half.progress, 0.5);
+  assert.equal(half.fire, false);
+  assert.equal(half.hold, h);                  // still armed
+});
+t("holdStep: letting go early does nothing and disarms", () => {
+  const r = holdStep({ start: 0 }, false, 990);
+  assert.deepEqual(r, { hold: null, progress: 0, fire: false });
+});
+t("holdStep: a full second fires once, then needs a new press", () => {
+  const r = holdStep({ start: 0 }, true, 1000);
+  assert.equal(r.fire, true);
+  assert.equal(r.progress, 1);
+  assert.equal(r.hold, null);
+  assert.equal(holdStep(r.hold, true, 5000).fire, false);   // held on: nothing again
+});
+t("holdStep: nothing armed is nothing", () =>
+  assert.deepEqual(holdStep(null, true, 50), { hold: null, progress: 0, fire: false }));
+t("holdStep: a clock that reads early never shows a negative ring", () =>
+  assert.equal(holdStep({ start: 500 }, true, 400).progress, 0));
 
 if (failed) { console.error(`\n${failed} test(s) failed`); process.exit(1); }
 console.log("\nall fs-input tests passed");

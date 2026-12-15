@@ -1,9 +1,9 @@
-"""Install-size measurement (wave 8's storage manager).
+"""Install-size measurement.
 
 Sizes are walked from each installed game's install_dir and cached on the
 row; the scheduled scan measures only what's missing or stale, so the
-steady state costs nothing (and nothing ever runs while the user games —
-the scan cycle is already the quiet path). Uninstalling stays with each
+steady state costs nothing, and it waits before every folder while a game is
+played (`hold`, before every folder). Uninstalling stays with each
 launcher; orbit never deletes game files.
 """
 from __future__ import annotations
@@ -13,6 +13,8 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from sqlite3 import Connection
+
+from app.db import games_repo
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +31,7 @@ def _walk_size(root: Path) -> int:
     A junction or symlink is not walked into: Python's own walks treat a
     junction as an ordinary folder, so one pointing back at the game (a loop)
     or at another drive counted those bytes again and again — 96,000 for a
-    1,500-byte folder (audit PERS-17). And one folder or file vanishing while
+    1,500-byte folder. And one folder or file vanishing while
     a launcher patches the game is skipped, not fatal: it used to make the
     whole size None, re-walked every scan cycle with a traceback each time."""
     total = 0
@@ -66,9 +68,11 @@ def dir_size(path: str, *, walker=None) -> int | None:
         return None
 
 
-def measure_missing(conn: Connection, *, sizer=dir_size, now=None) -> int:
+def measure_missing(conn: Connection, *, sizer=dir_size, now=None,
+                    hold=None) -> int:
     """Measure installed games with no/stale size. Returns how many rows
-    were updated. Cheap once warm: only new installs measure."""
+    were updated. Cheap once warm: only new installs measure. `hold()` is
+    called before each folder walk — the scan cycle's wait-out-the-game."""
     cutoff = ((now() if now else datetime.now(timezone.utc))
               - timedelta(days=REMEASURE_DAYS)).isoformat(timespec="seconds")
     rows = conn.execute(
@@ -78,6 +82,8 @@ def measure_missing(conn: Connection, *, sizer=dir_size, now=None) -> int:
         (cutoff,)).fetchall()
     updated = 0
     for r in rows:
+        if hold is not None:
+            hold()
         size = sizer(r["install_dir"])
         conn.execute(
             "UPDATE games SET install_size_bytes = ?, size_measured_at = ?"
@@ -94,23 +100,23 @@ def storage_list(conn: Connection) -> list[dict]:
     """Installed games, heaviest first, for the Free-up-space view.
 
     Several rows can live in ONE folder (a game + its GOG DLC entries, or
-    a game and its free trial): each row measures the same bytes, so the page
+    FFXIV and its free trial): each row measures the same bytes, so the page
     used to count those gigabytes twice and blame the wrong game. The
     heaviest row keeps the size; the rest are tagged as sharing its folder.
     """
     rows = [dict(r) for r in conn.execute(
         "SELECT id, title, cover_path, provider, install_dir,"
         " install_size_bytes, size_measured_at, last_played_at,"
-        " account_last_played_at, account_playtime_secs,"
-        " total_playtime_secs FROM games WHERE installed = 1 AND hidden = 0"
+        " account_last_played_at, imported_last_played_at,"
+        f" {games_repo.PLAYTIME_SQL} FROM games WHERE installed = 1 AND hidden = 0"
         " ORDER BY COALESCE(install_size_bytes, -1) DESC, title")]
-    owner: dict[str, str] = {}
+    claimed: dict[str, str] = {}
     for r in rows:
         key = (r.get("install_dir") or "").lower().rstrip("\\/")
         if not key:
             continue
-        if key in owner:
-            r["shares_folder_with"] = owner[key]
+        if key in claimed:
+            r["shares_folder_with"] = claimed[key]
         else:
-            owner[key] = r["title"]
+            claimed[key] = r["title"]
     return rows

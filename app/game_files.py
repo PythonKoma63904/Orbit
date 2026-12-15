@@ -4,9 +4,11 @@ taking it away when the game goes (audit PERS-05).
 A game's id names:
 
   * its art: `media/<covers|backgrounds|logos|icons>/<id>.<ext>` (the metadata
-    worker's, also `<id>.igdb.<ext>`), `<id>-custom.<ext>` (the user's own pick) and
+    worker's, also `<id>.igdb.<ext>`; Steam's own copied picture is
+    `<id>.steam.<ext>`, `local_art.py`), `<id>-custom.<ext>` (the user's own pick) and
     `<id>-<surface>.<ext>` (a per-place pick, `art_surface.py`);
-    `media/screenshots/<id>/`; the thumbnail cache under `media/.thumbs/<w>/`;
+    `media/screenshots/<id>/`; the thumbnail cache under `media/.thumbs/<w>/`
+    (its save pictures: `media/.thumbs/<w>/saves/<id>/`, save_pictures.py);
     `media/shortcut-icons/<id>.ico`
   * its save snapshots: `<save base>/save-backups/<id>/`
   * its achievement ticks: `achievement_unlocks` rows (no foreign key — game_id
@@ -65,6 +67,7 @@ def _art_files(media: Path, game_id: int):
                 yield from d.glob(f"{game_id}.*")
                 yield from d.glob(f"{game_id}-*")
             yield width / "screenshots" / str(game_id)
+            yield width / "saves" / str(game_id)        # save pictures
 
 
 def _drop_from_settings(base: Path, ids: set[int]) -> None:
@@ -141,7 +144,7 @@ def _ids_on_disk(media: Path) -> set[int]:
     thumbs = media / ".thumbs"
     if thumbs.is_dir():
         for width in thumbs.iterdir():
-            for folder in ART_FOLDERS + ("screenshots",):
+            for folder in ART_FOLDERS + ("screenshots", "saves"):
                 ids |= _ids_in(width / folder)
     return ids
 
@@ -162,7 +165,7 @@ def sweep_orphans(base: Path, conn: Connection) -> dict:
     row was committed first, so every file seen belongs to a row the SELECT
     below can see — a game added mid-sweep can never be mistaken for an orphan.
     An EMPTY library clears nothing (nothing to compare against — a library
-    that failed to load must not cost the user their art)."""
+    that failed to load must not cost the user its art)."""
     base = Path(base)
     settings = config.load_settings(base)
     seen = _ids_on_disk(base / "media") | _ids_in_settings(settings)

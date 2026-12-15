@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>shelf engine probe</title>
+<link rel="stylesheet" href="/app/web/css/app.css">
+<link rel="stylesheet" href="/app/web/css/motion.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  #host { position: absolute; left: 0; top: 0; width: 1200px; height: 700px; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<script>
+// The probe's idle seam (test fixture only): the page's visibility is ours to
+// set, and every timer and frame request is counted, so a test can ask what the
+// engine SCHEDULED while asleep. idle.js itself is the real one.
+window.__hidden = false;
+Object.defineProperty(document, "visibilityState", { configurable: true,
+  get() { return window.__hidden ? "hidden" : "visible"; } });
+window.__sched = { timeouts: 0, frames: 0 };
+const realTimeout = window.setTimeout.bind(window);
+const realFrame = window.requestAnimationFrame.bind(window);
+window.setTimeout = (f, ms, ...a) => { window.__sched.timeouts++; return realTimeout(f, ms, ...a); };
+window.requestAnimationFrame = (f) => { window.__sched.frames++; return realFrame(f); };
+</script>
+<script type="module">
+// Drives the real engine (app/web/js/shelf/engine.js) with the stub style.
+// The test calls window.shelfProbe.*; nothing here is product code.
+import { mountShelf } from "/app/web/js/shelf/engine.js";
+import { applyReduceMotion } from "/app/web/js/theme.js";
+import { watchIdle } from "/app/web/js/idle.js";
+import { stubStyle } from "./stub-style.js";
+import glide from "/app/web/js/shelf/styles/glide.js";
+import orbit from "/app/web/js/shelf/styles/orbit.js";
+import spines from "/app/web/js/shelf/styles/spines.js";
+const REAL = { glide, orbit, spines };
+
+// Count LIVE listeners on every target: add minus remove, keyed by target,
+// type and function. A mount that leaks one shows as a rising count.
+const byTarget = new WeakMap();
+let liveListeners = 0;
+const addOrig = EventTarget.prototype.addEventListener;
+const rmOrig = EventTarget.prototype.removeEventListener;
+EventTarget.prototype.addEventListener = function (type, fn, opts) {
+  const self = this ?? window;   // a bare addEventListener() (idle.js) arrives with no this
+  if (!fn) return addOrig.call(self, type, fn, opts);
+  let types = byTarget.get(self);
+  if (!types) byTarget.set(self, (types = new Map()));
+  let fns = types.get(type);
+  if (!fns) types.set(type, (fns = new Set()));
+  if (!fns.has(fn)) { fns.add(fn); liveListeners++; }
+  return addOrig.call(self, type, fn, opts);
+};
+EventTarget.prototype.removeEventListener = function (type, fn, opts) {
+  const self = this ?? window;
+  const fns = byTarget.get(self)?.get(type);
+  if (fns && fns.delete(fn)) liveListeners--;
+  return rmOrig.call(self, type, fn, opts);
+};
+
+watchIdle();   // app.js does this at boot; the probe does it for the idle tests
+const HERO = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const host = document.getElementById("host");
+let handle = null;
+
+function games(n) {
+  return Array.from({ length: n }, (_, i) => ({ id: i + 1, title: "Game " + String(i + 1).padStart(3, "0"), provider: "steam", summary: "A summary sentence for game " + (i + 1) + ". It is long enough to wrap." }));
+}
+
+window.shelfProbe = {
+  mount(n, focus, opts = {}) {
+    if (handle) handle.unmount();
+    handle = mountShelf(host, { style: stubStyle, games: games(n), focus, ...opts });
+    return handle.focus;
+  },
+  // A real style (glide | orbit | spines) at a given host size, couch or desk.
+  mountStyle(name, n, focus, w, h, couch = false) {
+    if (handle) handle.unmount();
+    host.style.width = w + "px";
+    host.style.height = h + "px";
+    handle = mountShelf(host, { style: REAL[name], games: games(n), focus, couch });
+    return handle.focus;
+  },
+  // the real engine with a hero per game: a focus move asks for a hero (a timer)
+  mountHeroed(name, n, focus, w, h) {
+    if (handle) handle.unmount();
+    host.style.width = w + "px";
+    host.style.height = h + "px";
+    handle = mountShelf(host, { style: REAL[name], games: games(n), focus, heroOf: (g) => HERO + "#" + g.id });   // a distinct picture per game: a move asks for its own
+    return handle.focus;
+  },
+  // idle: the page is hidden (asleep) or shown again, through idle.js's own listener
+  setHidden(hidden) {
+    window.__hidden = !!hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  },
+  // a live window resize: the host changes size with the page already drawn
+  resizeHost(w, h) {
+    host.style.width = w + "px";
+    host.style.height = h + "px";
+  },
+  sched() { return { ...window.__sched }; },
+  resetSched() { window.__sched.timeouts = 0; window.__sched.frames = 0; },
+  // The app's one motion answer (theme.js): 'on' | 'off' | 'system'.
+  setMotion(mode) { applyReduceMotion(mode); },
+  unmount() { if (handle) { handle.unmount(); handle = null; } },
+  key(key, times = 1) {
+    for (let i = 0; i < times; i++) {
+      handle.stage.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    }
+    return handle.focus;
+  },
+  liveListeners() { return liveListeners; },
+  covers() { return [...document.querySelectorAll(".shelf-stage .shelf-cover")]; },
+  stage() { return handle ? handle.stage : null; },
+  ready: true,
+};
+</script>
+</body>
+</html>

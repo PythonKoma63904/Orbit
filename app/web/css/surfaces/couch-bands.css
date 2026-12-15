@@ -1,0 +1,55 @@
+/* couch — the Bands shell (the Bands shell; the look is
+   approved by the user). Explicit px tracks
+   and heights throughout, no transform on hover or focus, one
+   lit effect per element. The two bars together are 96px at 720 tall, inside
+   the 108px budget (tests/test_ui_couch_bands.py). */
+
+/* the group bar: the mark, five groups, three icon buttons, the pad battery */
+.fsb-bar { position: relative; z-index: var(--fsz-chrome); display: flex; align-items: center;
+  gap: 14px; height: 54px; padding: 0 104px 0 40px; flex: 0 0 auto; }
+.fsb-brand { display: inline-flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.fsb-groups { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.fsb-group { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 38px;
+  padding: 0 16px; border: 0; border-radius: 19px; background: transparent; color: #cbd0da;
+  font-size: 16px; white-space: nowrap; cursor: pointer; }
+.fsb-group.on { color: #fff; background: var(--accent, #8c6bdf); font-weight: 600; }
+.fsb-group[disabled] { opacity: .35; cursor: default; }
+/* a count on a group: the sum of its places; a dot when one of them is new */
+.fsb-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 10px; background: #e5484d; color: #fff; font-size: 12px; font-weight: 700; }
+.fsb-badge.dot { width: 9px; height: 9px; min-width: 0; padding: 0; background: #f5c542; }
+
+/* the page row under it: the pages of the group on the bar */
+.fsb-pages { position: relative; z-index: var(--fsz-chrome); display: flex; align-items: center; gap: 6px;
+  height: 42px; padding: 0 40px; flex: 0 0 auto; }
+.fsb-page { position: relative; height: 30px; padding: 0 14px; border: 0; border-radius: 15px;
+  background: transparent; color: #cbd0da; font-size: 15px; white-space: nowrap; cursor: pointer; }
+.fsb-page.on { color: #fff; background: #ffffff1f; font-weight: 600; }
+.fsb-page.focus { box-shadow: 0 0 0 2px var(--fs-ring, #8c6bdf); }
+.fsb-line { margin-left: auto; color: #aab0bc; font-size: 14px; white-space: nowrap; }
+
+/* touch: a finger-sized hit area that is drawn by nothing (touch moves nothing) */
+.fs2.touch .fsb-group, .fs2.touch .fsb-page { position: relative; }
+.fs2.touch .fsb-group::after, .fs2.touch .fsb-page::after { content: ""; position: absolute; inset: -6px 0; }
+
+/* the map (View): a layer over the stage, the five groups in five columns */
+.fsb-nav { position: absolute; inset: 0; z-index: var(--fsz-sheet); display: flex; flex-direction: column;
+  gap: 18px; padding: 22px 40px; background: #07080cf5; color: #e7e9f0; }
+.fsb-map-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fsb-map-head h2 { margin: 0; font-size: 26px; font-weight: 700; }
+.fsb-map-head p { margin: 0; color: #aab0bc; font-size: 15px; }
+/* the columns take the height the map has (a 720-tall window is a real size):
+   a column too long for it scrolls on its own, and its padding (cancelled by
+   the negative margin) keeps the focus ring inside the scroller's edge */
+.fsb-map-cols { flex: 1 1 auto; display: flex; align-items: stretch; gap: 14px; min-height: 0; }
+.fsb-col { flex: 0 0 220px; min-height: 0; display: flex; flex-direction: column; gap: 6px;
+  overflow-y: auto; scrollbar-width: none; scroll-padding: 4px 0; padding: 4px; margin: -4px; }
+.fsb-col h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+.fsb-item { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: #ffffff0d; color: #e7e9f0;
+  font-size: 15px; text-align: left; cursor: pointer; }
+/* a long name truncates with an ellipsis; its count keeps the one line */
+.fsb-item > span { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fsb-item em { flex: 0 0 auto; font-style: normal; color: #aab0bc; font-size: 13px; white-space: nowrap; }
+.fsb-item.focus { background: #ffffff26; box-shadow: 0 0 0 2px var(--fs-ring, #8c6bdf); }
+.fs2.touch .fsb-item::after { content: ""; position: absolute; inset: -3px 0; }

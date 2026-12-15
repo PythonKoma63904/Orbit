@@ -1,6 +1,6 @@
-// "Free up space" (wave 8) — installed games, heaviest first, with real
+// "Free up space" — installed games, heaviest first, with real
 // measured sizes. Uninstalling stays with each launcher (orbit links there).
-import { mediaUrl, WIDTHS } from "../game-art.js";
+import { mediaUrl, WIDTHS, focusStyle } from "../game-art.js";
 import { getStorage, measureStorage } from "../api.js";
 import { appAlert } from "../dialogs.js";
 import { lastPlayedMax } from "../game-signals.js";
@@ -8,18 +8,10 @@ import { icon } from "../icons.js";
 import { errorPane } from "../loading.js";
 import { revealOnScroll } from "../reveal.js";
 import { esc } from "../text.js";
-import { formatSize, barPercent, storageStats } from "../storage-derive.js";
+import { formatSize, barPercent, storageStats, quietPhrase } from "../storage-derive.js";
 
 // account-aware: this page nudges you to delete things, so a game with 300 h
 // on Steam must never read as "never played" just because orbit didn't time it
-const quiet = (g) => {
-  const last = lastPlayedMax(g);
-  if (!last) return "never played";
-  const days = (Date.now() - new Date(last)) / 86400000;
-  if (days > 90) return `quiet for ${Math.round(days / 30)} months`;
-  if (days > 21) return `quiet for ${Math.round(days / 7)} weeks`;
-  return "played recently";
-};
 
 export async function renderStorage(view) {
   const { loadingPane } = await import("../loading.js");
@@ -30,7 +22,7 @@ export async function renderStorage(view) {
   } catch (err) {
     // a raw fetch with no `res.ok` check used to hand `undefined` games to the
     // template, and the router swallows the rejection — the loading pane stayed
-    // on screen for good (V2-12)
+    // on screen for good
     if (!view.isConnected) return;
     view.innerHTML = errorPane(`Couldn't load your installs. ${err.message}`);
     view.querySelector("[data-retry]")
@@ -53,12 +45,13 @@ export async function renderStorage(view) {
     <div id="st-list">
       ${games.map((g) => `
         <a class="st-row" href="#/game/${g.id}">
-          ${g.cover_path ? `<img loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.thumb)}" alt="">`
+          ${g.cover_path ? `<img loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.thumb)}"
+              style="${focusStyle(g, g.cover_path)}" alt="">`
             : `<span class="st-noart"></span>`}
           <div class="st-t"><b>${esc(g.title)}</b>
             <span>${g.shares_folder_with
               ? `shares ${esc(g.shares_folder_with)}'s folder`
-              : quiet(g)}</span></div>
+              : quietPhrase(g)}</span></div>
           <div class="st-bar"><i style="width:${g.shares_folder_with
             ? 0 : barPercent(g.install_size_bytes, biggest)}%"></i></div>
           <b class="st-gb">${g.shares_folder_with

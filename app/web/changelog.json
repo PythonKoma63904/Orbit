@@ -1,5 +1,149 @@
 [
   {
+    "version": "3.65.0",
+    "date": "2026-12-15",
+    "title": "The Shelf: browse your games one at a time",
+    "intro": "A new way to look at your library: one game in front, big, with its picture behind it, and the rest lined up beside it in three styles.",
+    "notes": [
+      "New: In All games, **View → Shelf** shows one game at a time. Arrow keys, the mouse wheel or a swipe move along; the strip at the bottom jumps anywhere.",
+      "New: Three styles in Settings → Display → **Shelf style**: **Glide** (covers fanned in a row, the standard), **Orbit** (covers on a ring) and **Spines** (game boxes on a shelf, the one you pick pulled out).",
+      "New: Settings → Display → **Library opens as** can open straight on the Shelf.",
+      "New: In couch mode, Settings → Look → **Couch library → Shelf** turns the couch library into the Shelf too, in all three layouts. Covers stay the standard.",
+      "Changed: The Shelf rests while nobody is looking, like the rest of orbit, and follows Settings → Appearance → **Animations**."
+    ]
+  },
+  {
+    "version": "3.64.0",
+    "date": "2026-12-15",
+    "title": "Couch mode reaches every page, and a top bar if you want one",
+    "intro": "Couch mode now has Discover, Backlog, Calendar, Storage and Wallpaper too, its search finds pages and settings, and the desktop can put its places in a top bar.",
+    "notes": [
+      "New: In couch mode, **Discover**, **Backlog**, **Calendar**, **Storage** and **Wallpaper** are pages of their own, and a game page shows more games from the same studio.",
+      "New: Couch search (Y) finds pages, Settings lines and Wishlist games as well as your games.",
+      "New: Settings → Appearance → Navigation → **Top bar** puts every place along the top of the window instead of the sidebar. The sidebar stays the standard.",
+      "New: Settings → While gaming → **Start launchers quietly** (on by default): when Steam isn't open, Play starts it in the tray so its window doesn't jump in front of your game.",
+      "Fixed: The couch Backlog no longer lists a game twice when you own it in two stores, the same as the desktop Backlog.",
+      "Fixed: The number in the search box now matches All games.",
+      "Fixed: Without an API key, the Library no longer jumps down a moment after it opens, when the reminder to add a key appeared above your games."
+    ]
+  },
+  {
+    "version": "3.63.0",
+    "date": "2026-12-15",
+    "title": "Couch mode, three ways around: Rail, Bands and Guide",
+    "intro": "Couch mode now has everything the desktop has, and you choose how to get around it: Rail, Bands or Guide.",
+    "notes": [
+      "New: **Rail** is the new standard. A slim icon column on the left in the desktop sidebar's order; **View** opens the full list with your counts.",
+      "New: **Bands** puts five groups along the top (Play, Library, Store, You, System) on LB/RB, and **View** shows a map of every page.",
+      "New: **Guide** is the couch mode you know, plus **Everything** on View (left) and **Quick access** on Menu (right).",
+      "New: Settings → Couch mode → **Layout** shows each layout live before you pick it; the couch Menu has a **Layout** line too.",
+      "New: In couch mode the Library has sort, filter, group and pick-several on **RT**; a game page has every action under **More** (Bands: its Manage tab); the Store, your Wishlist with price alerts, Stats and every Settings section are there too.",
+      "New: Couch mode shows the handheld's battery by the clock, what's running, and why a game didn't start."
+    ]
+  },
+  {
+    "version": "3.62.2",
+    "date": "2026-12-14",
+    "title": "Safer pictures",
+    "intro": "orbit no longer opens JPEG 2000 pictures, a rare format no game art uses, because the library that reads them has an unfixed flaw.",
+    "notes": [
+      "Changed: Pictures in the rare **JPEG 2000** format are no longer opened anywhere in orbit, so a booby-trapped one can't reach the flawed reader. Covers, backgrounds, logos, screenshots and wallpapers in PNG, JPEG and WebP work exactly as before."
+    ]
+  },
+  {
+    "version": "3.62.1",
+    "date": "2026-12-13",
+    "title": "Steam reviews are back",
+    "intro": "A game's page shows its Steam reviews again, and bringing in hours from GOG Galaxy says plainly when Galaxy has changed.",
+    "notes": [
+      "Fixed: A game's page shows how Steam players rate it again. Steam moved its reviews to a new address, so the line was quietly missing.",
+      "Fixed: If GOG Galaxy changes how it stores your hours, **Bring in hours from GOG Galaxy** now says so and changes nothing, instead of bringing in nothing without a word."
+    ]
+  },
+  {
+    "version": "3.62.0",
+    "date": "2026-12-13",
+    "title": "One logo everywhere, and couch mode comes back after your game",
+    "intro": "orbit wears one logo everywhere, couch mode returns when your game closes, and a game that doesn't start tells you why.",
+    "notes": [
+      "New: One orbit logo, the two rings, in the sidebar, on the start-up screen, in the loading spinner and as the taskbar, tray and installer icon.",
+      "New: Settings → Appearance → **orbit logo**: Moving or Still. Still stops the logo; the loading marks keep moving so you can tell orbit is busy.",
+      "New: A game you start from couch mode brings couch mode back to the front when it closes.",
+      "New: On a handheld (MSI Claw, Legion Go, ROG Ally) orbit now opens straight in couch mode.",
+      "New: When **Play** doesn't start a game, orbit says why (Steam is updating it, Steam isn't open or signed in, or the game closed with an error) and what to do next."
+    ]
+  },
+  {
+    "version": "3.61.0",
+    "date": "2026-12-09",
+    "title": "Your hours add up, and your saves show their pictures",
+    "intro": "A game's hours now count every launcher, a game page shows the pictures your saves keep, and orbit tells you when Steam has an update waiting.",
+    "notes": [
+      "New: A game's hours now **add up** what every launcher counted: orbit's own timing, the game's store, the other launchers GOG Galaxy reports and the hours you typed in. A launcher read twice counts once.",
+      "New: Press the hours on a game's page to see **each launcher** beside its hours. If one game looks too high, pick **one source** for it there.",
+      "New: **Update waiting** shows beside Play when Steam has an update queued that hasn't downloaded yet. Click it to open Steam's downloads. Couch mode shows it too.",
+      "New: **Your saves** on a game's page shows the picture each save keeps: your factory in Factorio, the screenshot with your level in Cyberpunk 2077. Couch mode shows them too.",
+      "Fixed: Steam's refund line reads Steam's own clock again, so hours from other launchers can't use up your two refundable hours."
+    ]
+  },
+  {
+    "version": "3.60.1",
+    "date": "2026-12-09",
+    "title": "Setting up your keys takes a few clicks",
+    "intro": "Getting your free IGDB, SteamGridDB and IsThereAnyDeal keys no longer means following a page of instructions.",
+    "notes": [
+      "New: Settings → General and the welcome screen have one button per key. **Open Twitch** copies the link Twitch asks for, so you only paste it, and opens the right page in your browser. The same goes for **Open SteamGridDB** and **Open IsThereAnyDeal**.",
+      "New: Copy a key in your browser and orbit fills it into the right box by itself, even while orbit is behind the browser. In Settings it's saved straight away. A key pasted into the wrong box lands in its own.",
+      "Fixed: The first copy of your launchers' own pictures now waits until you've stopped playing, like everything else orbit does in the background."
+    ]
+  },
+  {
+    "version": "3.60.0",
+    "date": "2026-12-08",
+    "title": "Couch mode can switch the PC off, your wall in groups, and covers that move",
+    "intro": "Couch mode opens on your TV and can put the PC to sleep, the library can sort itself under headings, and you choose which part of a picture every screen keeps.",
+    "notes": [
+      "New: In couch mode, **Menu** now ends with **Sleep**, **Restart** and **Shut down**. Hold A for a second while the ring fills; a quick press does nothing. If a game is still running, the menu names it and does nothing.",
+      "New: Settings → Automation → Couch mode → **Open couch mode on** and **Play couch mode's sound through**. Couch mode moves to that screen and switches the sound as it opens, and a TV shows up in both lists while it's plugged in.",
+      "New: **Put both back when I leave couch mode** (on by default) returns orbit's window and your sound when couch mode closes, and before a restart or shut down from the couch menu. A screen or speaker that isn't plugged in is simply skipped.",
+      "New: All games → **Group by** splits your wall by **Year**, **Store** or **Installed**, and each part's heading stays at the top while you scroll through it. **Nothing** keeps the wall exactly as it was.",
+      "New: Sorted by **Title**, a thin **A–Z** strip on the right jumps to a letter. Press the same letter again to go to the next store or year that has it.",
+      "New: A game's page shows **Your mods**: the mods you've switched on in tModLoader, Factorio or Baldur's Gate 3, read from the game's own list. orbit only reads it and never changes your mods.",
+      "New: Early Access games are now checked once a day. When one gets its full release, a quiet line appears in the bell under **Out of Early Access**, with no pop-up, and the game leads Home's banner for a week.",
+      "New: On a game page, open **More actions → Change background…** (or **Change cover…**) and press **Choose the focus**. Drag the dot onto what should stay in view, and the game page, Home, couch mode and every card crop the picture around it. **Back to automatic** undoes it.",
+      "New: Your Steam games get their covers, backgrounds and logos straight from Steam on this PC, with no keys needed. orbit only fills art a game is missing and never replaces a picture you chose.",
+      "New: Settings → Appearance → **Moving covers**. Rest your mouse on a cover in All games or on Home, or pick one in couch mode, and it plays its moving version from SteamGridDB. Only the one you point at moves, and banners stay still.",
+      "Note: Moving covers start off. Each one is downloaded the first time you point at it (at most 4 MB), orbit keeps up to 200 MB of them, and nothing moves while a game is running.",
+      "New: **World of Warcraft: Forever** now shows up in your library and in couch mode if your Battle.net account has World of Warcraft. Press **Install** on it to open Battle.net. Until SteamGridDB has art for it, it wears the World of Warcraft cover.",
+      "Changed: The welcome screen and the Library banner no longer say covers need keys. Keys still bring game details, and covers for your other stores."
+    ]
+  },
+  {
+    "version": "3.59.0",
+    "date": "2026-12-06",
+    "title": "All your hours in one place, and an orbit that steps aside while you play",
+    "intro": "orbit can now bring in the hours other launchers know, tell you how many people a game takes, and stay out of the way while a game runs.",
+    "notes": [
+      "New: Settings → Your library → **Bring in hours from GOG Galaxy** reads the hours Galaxy keeps for every platform it's connected to, Xbox and Epic included, straight from this PC: no sign-in, nothing online. Press it again any time to refresh.",
+      "New: Games you only played where orbit couldn't see, like Roblox or Minecraft on Xbox, now join your library with their hours.",
+      "New: A game's page lists every number with where it came from, like **120 h on Xbox · GOG Galaxy**. Under **Counts everywhere** you choose which one Stats, covers and sorting use. The highest is the default.",
+      "New: On the **Backlog**, pick **2, 3, 4, 5–8 or 9+** above the moods and the pile shows only games for that many. Games whose player count nobody knows are listed beside the buttons, so you can fill them in.",
+      "New: The Library's **Filter** panel has a **Players** section, including **Not known yet**. A game's page says how many can play; where it says **? players**, click it and type the number once. A scan never changes it.",
+      "New: In couch mode, connect a second controller and **Play together on this screen** slides in with games you can play side by side on one TV. **Menu → Tonight we're** adds a row for your group, and resets by itself the next morning.",
+      "New: A Steam game you got in the last two weeks shows **Still refundable on Steam** under Play, with about how many days and minutes of play are left. It turns amber near the end and goes away when the window closes.",
+      "New: **Repair files…** in the right-click menu and the game page's ⋯ menu. Steam checks and fixes the game's files itself, GOG Galaxy opens on the game, and for other launchers orbit tells you which button to press. If a game won't start, that message offers it too.",
+      "New: Copy a game key and press Ctrl+V anywhere in orbit outside a text box, or pick **Redeem a key** in the Ctrl+K search. orbit recognises the store and opens its redeem page, with the key already filled in for Steam and GOG. The key is never saved.",
+      "New: The tray menu lists your **last five games**. Click one to play it.",
+      "New: **Close the hidden window while I play** in Settings → Automation frees about 1 GB of memory during a game. orbit is back in about a second when you click the tray icon or quit the game. It starts off.",
+      "New: A launcher that **orbit had to open** for a game is closed a minute after the game ends, never one you had open yourself. Choose which ones in Settings → Automation. Steam is left alone unless you tick it.",
+      "Changed: Automatic scans, syncs, price checks and install-size checks wait while you play, and catch up a minute after you quit.",
+      "Changed: Bringing hours in never changes the hours orbit timed or the hours you added yourself.",
+      "Fixed: **Co-op couch night** now lists games you can play together on one screen. It used to include network co-op games that need a PC for each player.",
+      "Fixed: The tray's **Playing** line now shows while a game is running.",
+      "Fixed: The DLC deals now start with the games you play most, not only the ones Steam reports hours for."
+    ]
+  },
+  {
     "version": "3.58.1",
     "date": "2026-12-06",
     "title": "Tidier tick boxes",

@@ -39,9 +39,9 @@ const GAMES = [
     genres: '["Indie"]' },                                           // no score, unplayed
 ];
 
-t("effSecs takes MAX(local, account) — never sums (no double count)", () => {
-  assert.equal(effSecs(GAMES[0]), 100 * H);   // local 100 > account 60
-  assert.equal(effSecs(GAMES[1]), 40 * H);    // account 40 > local 10
+t("effSecs ADDS local and account (the sum, not the old MAX)", () => {
+  assert.equal(effSecs(GAMES[0]), 160 * H);   // local 100 + account 60
+  assert.equal(effSecs(GAMES[1]), 50 * H);    // local 10 + account 40
   assert.equal(effSecs({}), 0);
 });
 
@@ -53,13 +53,13 @@ t("score100: hand rating (×20) beats critic score", () => {
 
 t("mostPlayed ranks by real playtime, drops zero-played", () => {
   const top = mostPlayed(GAMES);
-  assert.deepEqual(top.map((g) => g.id), [1, 2, 4]);   // 100h, 40h, 5h
+  assert.deepEqual(top.map((g) => g.id), [1, 2, 4]);   // 160h, 50h, 5h
 });
 
 t("genresByTime: hours per genre, top game, and each genre's share of ALL tracked hours", () => {
   const rows = genresByTime(GAMES, 6);
   const rpg = rows.find((r) => /rpg|role/i.test(r.name));
-  assert.equal(rpg.secs, 40 * H);             // only Witcher 3 has RPG hours
+  assert.equal(rpg.secs, 50 * H);             // only Witcher 3 has RPG hours
   assert.equal(rpg.games, 2);                 // Witcher 3 + Disco Elysium own it
   assert.equal(rpg.top.id, 2);                // most-played RPG fronts the band
   const sandbox = rows.find((r) => r.name === "Sandbox");
@@ -67,19 +67,19 @@ t("genresByTime: hours per genre, top game, and each genre's share of ALL tracke
   // genres with zero tracked hours never appear (pure "Indie" filler is dropped
   // unless an Indie game has hours — Hades does, so Indie shows with 5h)
   assert.ok(rows.every((r) => r.secs > 0));
-  // "N% of your time" is a share of everything played (145 h here), never of
-  // the top-six genres' summed hours. On a real library a genre holding well
-  // over half of all hours read barely a fifth, because a game is counted
-  // once per genre in that sum. Shares of one total may pass 100 together —
-  // a Terraria hour is Adventure AND Sandbox — and that is the honest picture.
+  // "N% of your time" is a share of everything the user played (215 h here), never
+  // of the top-six genres' summed hours. The Strategy genre read "22%" over 3,097 of
+  // 5,224 hours, because a game is counted once per genre in that sum. Shares
+  // of one total may pass 100 together — a Terraria hour is Adventure AND
+  // Sandbox — and that is the honest picture.
   const adv = rows.find((r) => r.name === "Adventure");
-  assert.equal(adv.secs, 105 * H);            // Terraria 100 + Hades 5
-  assert.equal(adv.pct, 72);                  // 105 of 145
-  assert.equal(sandbox.pct, 69);              // 100 of 145
-  assert.equal(rpg.pct, 28);                  // 40 of 145
+  assert.equal(adv.secs, 165 * H);            // Terraria 160 + Hades 5
+  assert.equal(adv.pct, 77);                  // 165 of 215
+  assert.equal(sandbox.pct, 74);              // 160 of 215
+  assert.equal(rpg.pct, 23);                  // 50 of 215
   assert.ok(rows.reduce((n, r) => n + r.pct, 0) > 100);
   // the share does not depend on how many genres were asked for
-  assert.equal(genresByTime(GAMES, 1)[0].pct, 72);
+  assert.equal(genresByTime(GAMES, 1)[0].pct, 77);
 });
 
 t("storeCount counts the stores, not the user's own folders or hand-added games", () => {
@@ -281,7 +281,7 @@ t("rhythmBars: empty input is empty output", () => {
   assert.deepEqual(rhythmBars([{ secs: 5 }]), []);   // no date = unusable
 });
 
-/* ── the year grid (w3-heatmap) ─────────────────────────────────────────── */
+/* ── the year grid ─────────────────────────────────────────── */
 
 // A fixed "now" so the grid is the same picture on every machine and every day.
 const END = new Date(2026, 8, 1, 12, 0, 0);            // Tue 1 Sep 2026, local
@@ -395,7 +395,7 @@ t("yearGrid: no history is still a whole empty year, never a crash", () => {
   assert.equal(yearGrid(null, { end: END }).activeDays, 0);
 });
 
-/* ── how long a sitting lasts (w3-session-shape) ────────────────────────── */
+/* ── how long a sitting lasts ────────────────────────── */
 
 t("sessionShape: buckets sittings into the five human bands", () => {
   const s = sessionShape([
@@ -478,7 +478,7 @@ t("sessionShape: nothing timed, nothing claimed", () => {
   assert.equal(one.typical.label, "under 30 min");
 });
 
-/* ── biggestMonth + yearStory (w3-year-image) ───────────────────────────── */
+/* ── biggestMonth + yearStory ───────────────────────────── */
 
 const MAY = "2026-05", JUN = "2026-06", AUG = "2026-08";
 const NOW = Date.parse("2026-09-02T12:00:00");

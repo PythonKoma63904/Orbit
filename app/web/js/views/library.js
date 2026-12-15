@@ -13,7 +13,7 @@ import { sourceBadge } from "../brands.js";
 import { controllerBadge } from "../controller.js";
 import { hltbChip } from "../card-actions.js";
 import { attachHoverCard, hoverCardHTML } from "../hover-card.js";
-import { artSrc, mediaUrl, WIDTHS } from "../game-art.js";
+import { artSrc, mediaUrl, WIDTHS, focusStyle, focusFor } from "../game-art.js";
 import { applyFilters, emptyModel, activeChips, removeChip, matchModel,
          facetCounts, serializeView } from "../filters.js";
 // what "finished" means, stated once, in the module that already owned it —
@@ -29,9 +29,18 @@ import { motionReduced } from "../theme.js";
 import { isAsleep, onSleepChange } from "../idle.js";
 import { coverFallback } from "../cover-fallback.js";
 import { effectiveSecs, lastPlayedMax } from "../game-signals.js";
+import { SORTS, titleKey } from "../library-sort.js";
+import { PLAYER_CHIPS } from "../players-derive.js";
+import { mountShelf } from "../shelf/engine.js";
+import shelfGlide from "../shelf/styles/glide.js";
+import shelfOrbit from "../shelf/styles/orbit.js";
+import shelfSpines from "../shelf/styles/spines.js";
+import { shelfStyleOf, libraryViewOf } from "../shelf-derive.js";
+import { GROUP_BYS, GROUP_LABELS, groupTiles, LETTERS, letterOf, runStarts,
+         nextRun } from "../wall-groups-derive.js";
 
 let games = [];
-let libGameArt = {};   // the user's per-surface art choices, for the banner
+let libGameArt = {};   // per-surface art choices, for the banner
 let hiddenGames = [];
 let filter = { kind: "all" };          // SECTION: all | installed | provider | tag | backlog | finished | favorite | smart | hidden
 let installedTab = "all";              // P7: FACET (all | installed | not_installed) composed on top of the section
@@ -39,13 +48,29 @@ let search = "";
 let sort = "title";
 let sortInit = false;                   // seed from default_sort on first open
 let sortDir = 1;
-let viewMode = "grid";                 // grid | list
+// Group the wall: none | year | store | installed. "none" is the
+// wall that was the default, painted exactly as before; the others put the same tiles,
+// in the same sort, under sticky headings (wall-groups-derive.js).
+let groupBy = "none";
+let viewMode = "grid";                 // grid | list | shelf
+// The Shelf: the wall's own list, drawn by the one engine.
+// Each name is a predicate so no `viewMode === "list"` test falls through to
+// the cover wall by accident. The engine mount lives only while the Shelf is
+// on screen; its focused game is remembered across a View switch.
+const isShelf = () => viewMode === "shelf";
+const isCardsMode = () => viewMode === "grid";
+const SHELF_STYLE_BY_ID = { glide: shelfGlide, orbit: shelfOrbit, spines: shelfSpines };
+let shelfMount = null;                 // the live engine handle, or null
+let shelfMountStyle = null;            // the style id it was mounted with
+let shelfStyleSetting = "glide";       // display.shelf_style, read when the Library opens
+let shelfKey = "";                     // the list it last drew (repaint only on change)
+let shelfFocusId = null;               // the focused game, kept across a switch
 let viewTouched = false;               // user clicked the toggle this session
 let mergeDuplicates = true;            // collapse same game across platforms
 // Are logo captions actually being PAINTED right now? That is
 // `logo_titles AND show_titles`, not `logo_titles` alone: with titles off there
 // is no caption lane at all, and building a `display: none` <img> per card
-// would still fetch and decode hundreds of logos for something nobody can see — the
+// would still fetch and decode ~300 logos for something nobody can see — the
 // exact shape of the 114 MB Home was pulling before v3.30.0.
 // Module state beside mergeDuplicates because poster() is module-level and
 // `display` is local to renderLibrary().
@@ -65,22 +90,7 @@ let pollTimer = null;
 let visBound = false;                   // the app-wide listeners are bound (bindOnce)
 let navQuiet = false;                   // skip the sidebar rebuild (typing)
 
-// Every string a sort compares goes through `str`: one row with a null
-// `added_at` (or no sort title) threw inside Array.sort and blanked the wall.
-const str = (v) => String(v ?? "");
-const titleKey = (g) => str(g.sort_as || g.sort_title || g.title);
-const SORTS = {
-  title: (a, b) => titleKey(a).localeCompare(titleKey(b)),
-  // playtime/last-played include account-synced history (game-signals) — a
-  // Steam-only 300 h game must not sort as "never played".
-  last_played: (a, b) => str(lastPlayedMax(b)).localeCompare(str(lastPlayedMax(a))),
-  playtime: (a, b) => effectiveSecs(b) - effectiveSecs(a),
-  release: (a, b) => str(b.release_date).localeCompare(str(a.release_date)),
-  added: (a, b) => str(b.added_at).localeCompare(str(a.added_at)),
-  my_rating: (a, b) => (b.user_rating ?? 0) - (a.user_rating ?? 0),
-  provider: (a, b) => str(a.provider).localeCompare(str(b.provider))
-    || titleKey(a).localeCompare(titleKey(b)),
-};
+// The sort orders live in library-sort.js (couch's wall sorts by the same ones).
 
 // The wall shows GAMES. With "merge the same game owned on several stores" on
 // (the default) that is one tile per game, built by backlog-derive's
@@ -146,7 +156,7 @@ export function presetFilterModel(model) {
 // It MERGES FIRST and filters the merged tiles (V7). It used to filter the raw
 // rows and merge whatever survived, so a game installed on Steam and not on
 // Epic answered "Not installed" with its Epic row — and showed under both tabs
-// (on a real library the two tabs summed to more tiles than it had games). A tile is installed if any copy
+// (for example, 30 + 40 tiles out of 90). A tile is installed if any copy
 // is, owned on every store in `_providers`, and carries every copy's heart and
 // tags (mergeCopies).
 function sectionGames() {
@@ -159,7 +169,7 @@ function sectionGames() {
   if (filter.kind === "tag") out = out.filter((g) => (g.tag_ids ?? []).includes(filter.id));
   if (filter.kind === "backlog")
     out = out.filter((g) => ["plan", "playing"].includes(g.completion_status));
-  // The `completion` facet used as a PLACE (w3-whats-left). It runs through
+  // The `completion` facet used as a PLACE. It runs through
   // matchModel — the same code the filter panel's Status group runs — so the
   // section and the facet can never come to disagree about what counts as
   // finished, and there is no fourth hand-written status list in this file.
@@ -179,19 +189,23 @@ function wallModel() {
 // What the panel counts against: the section and the free text, with every
 // facet — the installed tab included — left in the MODEL rather than applied
 // to the list, so facetCounts can count each facet against all the others but
-// never against itself ("Steam 120" means 120 games you would actually see).
+// never against itself ("Steam 163" means 163 games you would actually see).
 function scope() {
   return { list: searchGames(sectionGames(), search).list, model: wallModel() };
 }
 
-function visible() {
+// `ranked`: a search is ordering the wall by relevance, so it is not in title
+// order and the A–Z strip has nothing to jump between.
+function visibleWall() {
   // P7: the installed tab is a FACET on the current section (so "Steam →
   // Installed" stays in Steam), not a section switch. Free text (fuzzy) + every
   // facet, composed; with free text the result is relevance-ranked and keeps
   // that order, otherwise it is sorted.
   const { list, ranked } = applyFilters(sectionGames(), wallModel());
-  return ranked ? list : [...list].sort((a, b) => SORTS[sort](a, b) * sortDir);
+  return { ranked, list: ranked ? list
+    : [...list].sort((a, b) => SORTS[sort](a, b) * sortDir) };
 }
+const visible = () => visibleWall().list;
 
 const MP_LABELS = { none: "Singleplayer", lan: "LAN", online: "Online",
   lan_online: "LAN + Online", unknown: "Unknown" };
@@ -201,6 +215,12 @@ const COMPLETION_LABELS = { unset: "Unset", plan: "Plan to play",
 const COMPLETION_FILTER = ["plan", "playing", "beaten", "completed", "abandoned", "unset"];
 const CTRL_FILTER_LABELS = { full: "Full support", partial: "Partial",
   none: "Keyboard only", unknown: "Unknown" };
+// "How many of you": the Backlog's chips, as the panel's Players
+// group. "4 players" = takes at least four (players-derive.js); "Not known
+// yet" is every "?" game, so the user can find the ones to type a number into.
+const PLAYERS_LABELS = Object.fromEntries([
+  ...PLAYER_CHIPS.map((c) => [String(c.n), `${c.label} players`]),
+  ["unknown", "Not known yet"]]);
 
 function chipLabel(facet, value) {
   if (facet === "providers") return providerLabel(value);
@@ -211,6 +231,8 @@ function chipLabel(facet, value) {
   if (facet === "multiplayer") return MP_LABELS[value] ?? value;
   if (facet === "completion") return COMPLETION_LABELS[value] ?? value;
   if (facet === "controller") return CTRL_FILTER_LABELS[value] ?? value;
+  if (facet === "players")
+    return value === "unknown" ? "Players not known" : PLAYERS_LABELS[value] ?? value;
   return String(value);
 }
 
@@ -241,7 +263,7 @@ function genresInLibrary() {
 }
 
 // What the user has typed into the panel's own search box. Module-level so it
-// survives a re-render of the panel (many collections and dozens of tags is what
+// survives a re-render of the panel (17 collections and dozens of tags is what
 // the box is for — losing the term on every tick would defeat it).
 let panelQuery = "";
 
@@ -282,6 +304,8 @@ function renderFilterPanel() {
     <div class="filt-group"><h4>Multiplayer</h4>${Object.entries(MP_LABELS)
       .filter(([v]) => v !== "unknown")
       .map(([v, l]) => chk("multiplayer", v, l)).join("")}</div>
+    <div class="filt-group"><h4>Players</h4>${Object.entries(PLAYERS_LABELS)
+      .map(([v, l]) => chk("players", v, l)).join("")}</div>
     <div class="filt-group"><h4>Controller</h4>${Object.entries(CTRL_FILTER_LABELS)
       .map(([v, l]) => chk("controller", v, l)).join("")}</div>
     <div class="filt-group"><h4>Status</h4>${COMPLETION_FILTER
@@ -405,9 +429,9 @@ function renderFilterBar(shownCount = null, totalCount = null) {
   const bar = container.querySelector("#filter-bar");
   if (!bar) return;
   const chips = activeFacets();
-  // "Showing 40 of 200": a section, a tab, a search or a facet all just make
-  // the wall shorter, with nothing saying that 160 games are behind a chip
-  // you forgot about (round 6).
+  // "Showing 42 of 294": a section, a tab, a search or a facet all just make
+  // the wall shorter, with nothing saying that 250 games are behind a chip
+  // you forgot about.
   const hiding = shownCount != null && totalCount != null
     && shownCount < totalCount && filter.kind !== "hidden";
   if (!chips.length && !hiding) { bar.hidden = true; bar.replaceChildren(); return; }
@@ -440,7 +464,7 @@ function renderFilterBar(shownCount = null, totalCount = null) {
 
 // Every "clear" on this page — the panel's and the bar's Clear all, the count
 // line's "clear filters", the empty state's "Clear them" — goes through here,
-// so every one of them can be undone (r30 QA, approved):
+// so every one of them can be undone:
 // four facets and a search rebuilt by hand is the price of one mis-click.
 // WHAT each clears stays as it was (the bar's Clear all leaves the search, only
 // "clear filters" also leaves the section); the snapshot holds all four, so
@@ -508,10 +532,12 @@ const fmtHours = (secs) => formatPlaytime(secs) ?? "—";
 function listRow(g) {
   const tr = document.createElement("tr");
   tr.dataset.gid = g.id;            // so a repaint can hand focus back (V8)
+  tr.dataset.letter = letterOf(titleKey(g));   // the A–Z strip's target
   if (!g.installed) tr.className = "missing";
   tr.innerHTML = `
     <td class="cell-thumb">${g.cover_path
-      ? `<img loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.thumb)}" alt="">`
+      ? `<img loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.thumb)}"
+          style="${focusStyle(g, g.cover_path)}" alt="">`
       : '<span class="thumb-blank"></span>'}</td>
     <td class="cell-title">${esc(g.title)}</td>
     <td><span class="chip">${esc(providerLabel(g.provider))}</span></td>
@@ -533,13 +559,18 @@ function listRow(g) {
     const btn = ev.currentTarget;
     btn.disabled = true;
     try { await (g.installed ? launchGame(g.id) : installGame(g.id)); }
-    catch (err) { appAlert(err.message); }
+    catch (err) { (await import("../repair.js")).launchFailed(g, err); }
     btn.disabled = false;
   });
   return tr;
 }
 
-function renderList(grid, shown) {
+// A group's heading, the one markup both views use: the grid's sticky <h2> and
+// the list's full-width row carry the same two spans.
+const groupHeadHTML = (grp) => `<span class="lib-group-name">${esc(grp.label)}</span>
+  <span class="lib-group-n">${grp.tiles.length}</span>`;
+
+function renderList(grid, shown, groups = null) {
   const table = document.createElement("table");
   table.id = "list";
   table.innerHTML = `<thead><tr>
@@ -550,7 +581,24 @@ function renderList(grid, shown) {
     <th></th>
   </tr></thead>`;
   const tbody = document.createElement("tbody");
-  tbody.append(...shown.map(listRow));
+  if (groups) {
+    // The list is a table, and it scrolls sideways inside #grid — which makes
+    // #grid the sticky box, so a heading here could never stick. It is a
+    // full-width row instead: the same groups, in the same order, unpinned.
+    for (const grp of groups) {
+      const head = document.createElement("tr");
+      head.className = "lib-group-row";
+      head.dataset.group = grp.key;
+      head.innerHTML = `<td colspan="${COLUMNS.length + 2}">${groupHeadHTML(grp)}</td>`;
+      const rows = grp.tiles.map(listRow);
+      // which group a row is in, for the A–Z strip's runs (a grid cell finds
+      // its section; a table row has no such ancestor)
+      for (const tr of rows) tr.dataset.group = grp.key;
+      tbody.append(head, ...rows);
+    }
+  } else {
+    tbody.append(...shown.map(listRow));
+  }
   table.append(tbody);
   for (const th of table.querySelectorAll("th[data-key]")) {
     th.addEventListener("click", () => {
@@ -565,9 +613,9 @@ function renderList(grid, shown) {
   grid.replaceChildren(table);
 }
 
-/* The rich card that appears when you point at a cover (requested on check-61:
-   a popup over the hovered game with its data and a trailer playing, a bit
-   like a Steam page).
+/* The rich card that appears when you point at a cover (a note on the card:
+   "maybe a popup over the game being hovered, with data and trailer playing
+   would be nice, like a store page.)
 
    The DATA half. Everything it shows is already on the client — /api/games
    carries summary, genres, rating, playtime and controller — so pointing at a
@@ -580,9 +628,9 @@ function renderList(grid, shown) {
 
    The TRAILER half is deliberately absent — orbit's videos are YouTube ids, so
    playing one means an iframe and a network round-trip per hover, which is a
-   different feel and a real cost. A deliberate call, made with the cost known. */
-// The All page's banner (check-74). The game played LAST — this page is
-// about the user's library, and the most recent thing they touched is the honest
+   different feel and a real cost. A deliberate choice, with its cost in front of the user. */
+// The All page's banner. The game played LAST — this page is
+// about the library, and the most recent thing touched is the honest
 // subject for it. Uses the `hero` surface, so a picture chosen for a game's
 // own page shows here too, and nothing new is fetched.
 function paintLibHero() {
@@ -596,6 +644,8 @@ function paintLibHero() {
   // no art means no band — an empty strip of chrome is worse than none
   box.hidden = !src;
   if (src && img.getAttribute("src") !== src) img.setAttribute("src", src);
+  // "" hands the crop back to the stylesheet's own default
+  img.style.objectPosition = g ? focusFor(g, "hero", libGameArt) : "";
 }
 
 function posterHoverCard(g) {
@@ -675,7 +725,7 @@ const favBusy = new Set();       // game ids with a heart write in flight
 
 // ---- painting the wall without throwing it away (V8) ----------------------
 // While metadata is fetching, the 2 s poll calls refresh() → update(), and
-// update() rebuilt every cover every time — dropping keyboard focus (to
+// update() rebuilt all ~300 covers every time — dropping keyboard focus (to
 // <body>), any hover, and every decoded image, even when nothing on screen had
 // changed. Now the wall is repainted only when something it SHOWS changed, and
 // a repaint hands focus back to the same game.
@@ -690,7 +740,7 @@ let paintedGrid = null;
 
 function wallKey(tiles) {
   return JSON.stringify([viewMode, logoTitles, selecting, filter.kind === "hidden",
-    sort, sortDir, [...activeIds], [...picked],
+    sort, sortDir, groupBy, [...activeIds], [...picked],
     allTags.map((t) => [t.id, t.color]),
     tiles.map((g) => Object.keys(g).filter((k) => !UNPAINTED.has(k))
       .map((k) => g[k]))]);
@@ -726,7 +776,8 @@ function poster(g) {
   // the same, for the taskbar's running-game glow)
   el.dataset.gid = g.id;
   const art = g.cover_path
-    ? `<img class="poster-art" loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.cover)}" alt="">`
+    ? `<img class="poster-art" loading="lazy" src="${mediaUrl(g.cover_path, WIDTHS.cover)}"
+        style="${focusStyle(g, g.cover_path)}" alt="">`
     : coverFallback(g.title, providerLabel(g.provider), "poster-art");
   const ownedNotInstalled = !g.installed && !inHiddenView && g.owned;
   const action = inHiddenView
@@ -737,8 +788,8 @@ function poster(g) {
   // only when it says something the top-left source badge doesn't already:
   // every single-store card used to carry a redundant chip down there
   const providers = g._providers ?? [g.provider];
-  // Nothing. Round 15 shrank the two wide store NAMES to roundels; the review
-  // of that asked for them to go, so the cover carries no second-store mark
+  // Nothing. An earlier change shrank the two wide store names to roundels; the user looked
+  // at that and said "remove that", so the cover carries no second-store mark
   // at all now. The corner badge names where a game came from; which OTHER
   // shops also sell it is a fact for the game's page, not for the artwork.
   el.innerHTML = `${art}
@@ -753,7 +804,7 @@ function poster(g) {
     ${action}`;
   el.addEventListener("click", (ev) => {
     // Ctrl+click is how every file manager starts picking several, and it
-    // used to open the game (r30 QA, P02-F01). The first one turns select
+    // used to open the game. The first one turns select
     // mode on with this cover ticked; after that it toggles like any click.
     if (ev.ctrlKey && !selecting) { enterSelect(g._ids ?? [g.id]); return; }
     if (selecting) { togglePick(g._ids ?? [g.id], el); return; }
@@ -785,7 +836,7 @@ function poster(g) {
       } else {
         await launchGame(g.id);
       }
-    } catch (err) { appAlert(err.message); }
+    } catch (err) { (await import("../repair.js")).launchFailed(g, err); }
   });
   el.querySelector(".poster-fav")?.addEventListener("click", async (ev) => {
     ev.stopPropagation();
@@ -800,19 +851,20 @@ function poster(g) {
   });
   const cell = document.createElement("div");
   cell.className = "cell";
+  cell.dataset.letter = letterOf(titleKey(g));  // the A–Z strip's target
   cell.append(el);
   // The caption under a cover: the game's own logo art instead of its name
   // where there IS logo art (idea-logo-titles). Three things it deliberately
   // does NOT do:
   //   * it REPLACES the words, it does not add a second line — one caption in
-  //     one lane, so `#grid.titled`'s row heights never move and the approved
-  //     wall keeps its geometry at all three cover sizes;
+  //     one lane, so `#grid.titled`'s row heights never move and the wall the user
+  //     keeps its geometry at all three cover sizes;
   //   * it does not blank the games with no lockup. Roughly a third of a real
   //     library has no `logo_path`, and those keep the text, so the switch is
   //     usable across a whole wall instead of only a curated corner;
   //   * it does not build the <img> at all while the switch is off. A
   //     `display: none` image is still fetched and still decoded in this
-  //     engine, and this wall is hundreds of cards — that is precisely the shape of
+  //     engine, and this wall is ~300 cards — that is precisely the shape of
   //     the 114 MB Home was pulling per launch before v3.30.0.
   if (logoTitles && g.logo_path) {
     const logo = document.createElement("img");
@@ -860,7 +912,7 @@ function attachTilt(grid) {
     // mouse delivers pointermove far faster than 60 Hz — every one of those
     // events called getBoundingClientRect() while the previous frame's custom
     // property had already dirtied style, forcing a synchronous layout of a
-    // grid holding hundreds of posters. Sweeping across the wall was the textbook
+    // grid holding ~300 posters. Sweeping across the wall was the textbook
     // read-after-write thrash; only the WRITE was ever throttled.
     const { clientX, clientY } = e;
     cancelAnimationFrame(raf);
@@ -891,8 +943,7 @@ function attachTilt(grid) {
 // node that still contains its old #grid: without `isConnected` this answered
 // TRUE forever, and the sidebar's goLibrary below then took the update-in-place
 // branch while the user was on a game's page. Clicking ALL GAMES there
-// repainted a grid nobody could see and never touched the hash — the reported "click All
-// Games, then a game card, then All Games again and it doesn't work" (round 14).
+// repainted a grid nobody could see and never touched the hash.
 //
 // It only misbehaves when you move INSIDE the app; a reload rebuilds `container`
 // and hides it completely, which is why it survived so long.
@@ -916,7 +967,7 @@ function titleForFilter(f) {
   return "All games";
 }
 
-// Where the user was in each sidebar section (round 6). Steam → All games →
+// Where the user was in each sidebar section. Steam → All games →
 // Steam used to land back at the top of the Steam wall. Per section, per
 // session; the router's own trail still handles Back into the library.
 const sectionScroll = new Map();
@@ -969,7 +1020,7 @@ function togglePick(ids, el) {
   renderBulkBar();
 }
 
-// Back to top (r30 QA, approved). It closes the wall, in the
+// Back to top. It closes the wall, in the
 // flow after the last row, and exists only when the wall is long enough to
 // need it: more than two screens of covers. Measured, not counted — the row
 // count depends on the cover size, the titles and the window — by ONE module
@@ -986,8 +1037,76 @@ function decideToTop() {
   const btn = container?.querySelector("#to-top");
   // the list view scrolls inside #grid (library-list.css), so its end is not
   // the page's end — the button belongs to the cover wall only
-  if (grid && btn) btn.hidden = viewMode === "list"
+  if (grid && btn) btn.hidden = !isCardsMode()
     || grid.offsetHeight <= 2 * container.clientHeight;
+}
+
+// The wall under headings. Each group is its own section — a
+// sticky <h2> over its own grid — because a heading that is a grid ITEM could
+// only stick inside its one fixed-height row. The grid inside repeats #grid's
+// tracks per cover size (library-groups.css, literal px) and
+// reserves the hover lift on top, so the first row never lifts under its
+// heading; `#view`'s scroll-padding does the same for a row the keyboard or
+// the A–Z strip scrolls to.
+function groupedWall(groups) {
+  return groups.map((grp) => {
+    const sec = document.createElement("section");
+    sec.className = "lib-group";
+    sec.dataset.group = grp.key;
+    const head = document.createElement("h2");
+    head.className = "lib-group-head";
+    head.innerHTML = groupHeadHTML(grp);
+    const wall = document.createElement("div");
+    wall.className = "lib-group-grid";
+    wall.append(...grp.tiles.map(poster));
+    sec.append(head, wall);
+    return sec;
+  });
+}
+
+// ---- the A–Z strip ----------------------------------------
+// A thin column of letters on the right edge while the wall is in title order
+// and long enough to scroll. A letter with no game is dimmed, not removed, so
+// the strip never changes length under the pointer. A press goes to the first
+// run of that letter; pressing it again walks on (grouped by store, M walks
+// Steam's Ms, then GOG's — wall-groups-derive.js nextRun).
+let azTitleOrder = false;               // set by update(): title sort, no search
+
+// What scrolls: the page, except in the list view, which scrolls inside #grid
+// (library-list.css — the same reason decideToTop leaves the list alone).
+const wallScroller = (grid) => (viewMode === "list" ? grid : container);
+
+function decideAZ() {
+  const strip = container?.querySelector("#az-strip");
+  const grid = container?.querySelector("#grid");
+  if (!strip || !grid) return;
+  const items = [...grid.querySelectorAll("[data-letter]")];
+  const scroller = wallScroller(grid);
+  strip.hidden = isShelf() || !azTitleOrder || !items.length
+    || Math.max(grid.offsetHeight, grid.scrollHeight) <= scroller.clientHeight;
+  if (strip.hidden) return;
+  const present = new Set(items.map((el) => el.dataset.letter));
+  for (const b of strip.querySelectorAll("button")) {
+    b.disabled = !present.has(b.dataset.letter);
+  }
+}
+
+function jumpToLetter(letter) {
+  const view = container;
+  const grid = view?.querySelector("#grid");
+  if (!grid) return;
+  const items = [...grid.querySelectorAll("[data-letter]")];
+  const seq = items.map((el) => ({ letter: el.dataset.letter,
+    group: el.closest("[data-group]")?.dataset.group ?? "" }));
+  const scroller = wallScroller(grid);
+  const origin = scroller.getBoundingClientRect().top - scroller.scrollTop;
+  const starts = runStarts(seq).map((i) => ({ letter: seq[i].letter, el: items[i],
+    top: items[i].getBoundingClientRect().top - origin }));
+  // where the wall "is": the line a jump parks a run on (scroll-padding-top)
+  const pad = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
+  const hit = nextRun(starts, letter, scroller.scrollTop + pad);
+  hit?.el.scrollIntoView({ block: "start",
+    behavior: motionReduced() ? "auto" : "smooth" });
 }
 
 function watchToTop(view) {
@@ -1001,7 +1120,7 @@ function watchToTop(view) {
     if (!view.isConnected) { toTopRO?.disconnect(); toTopRO = null; return; }
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; decideToTop(); });
+    requestAnimationFrame(() => { queued = false; decideToTop(); decideAZ(); });
   });
   toTopRO.observe(view.querySelector("#grid"));
   toTopRO.observe(view);
@@ -1025,7 +1144,7 @@ function exitSelect() {
   update();
 }
 
-// ── Undo for bulk edits (round 6) ──────────────────────────────────────
+// ── Undo for bulk edits ────────────────────────────────
 // Twenty games change at once and the only way back was finding each one
 // again. Snapshot the ONE field an op touches, then offer to put it back.
 // Delete is the exception — those rows are gone, and its confirm says so.
@@ -1126,7 +1245,7 @@ function renderBulkBar() {
       picked.clear(); await refresh(); renderBulkBar();
     } catch (e) { appAlert(e.message); }
   });
-  // wave 8: bulk edit extended — controller support + genres (loops the
+  // Bulk edit extended — controller support + genres (loops the
   // per-game PATCH; edits lock against refetches exactly like single edits)
   bar.querySelector('[data-op="controller"]').addEventListener("click", async () => {
     const v = await appChoice({ title: "Controller support",
@@ -1172,7 +1291,7 @@ function renderBulkBar() {
   });
   const del = bar.querySelector('[data-op="delete"]');
   // It said "Delete 1 game(s)?" and never which — with the selection hidden
-  // under the scrim (QA r31 P15). One game is named; several are counted, and
+  // under the scrim. One game is named; several are counted, and
   // either way the dialog shows them as cover + title (dialogs.js `items`).
   if (del) del.addEventListener("click", async () => {
     const doomed = ids.map((id) => all.find((g) => g.id === id)).filter(Boolean);
@@ -1204,7 +1323,8 @@ function update() {
   const grid = container.querySelector("#grid");
   // already one tile per game (sectionGames merges first) — the grid, the list,
   // the count line and the empty state all describe the same thing
-  const tiles = visible();
+  const { list: tiles, ranked } = visibleWall();
+  azTitleOrder = sort === "title" && !ranked;
   renderFilterBar(tiles.length, tilesOf(games).length);
   refreshFilterCounts();
   // The badge on the Filter pill: how many facets are on. Without it the only
@@ -1216,7 +1336,7 @@ function update() {
     badge.hidden = n === 0;
     container.querySelector("#filter-btn")?.classList.toggle("on", n > 0);
   }
-  // "No games yet — hit Scan launchers" is a lie when hundreds of games are simply
+  // "No games yet — hit Scan launchers" is a lie when 400 games are simply
   // filtered out (a typo in the search, Steam+Installed with nothing
   // installed). Say which it is, and offer the way back.
   // …and "Clear them" is a lie of its own when nothing is filtering: an empty
@@ -1224,9 +1344,9 @@ function update() {
   // nothing and changed nothing (V15). That case gets the way out of the
   // section instead.
   const empty = container.querySelector("#empty");
-  // A search that finds nothing names what was searched (r30 QA): "Nothing
+  // A search that finds nothing names what was searched: "Nothing
   // matches these filters" left the user guessing whether a typo, a chip or a stale
-  // search from earlier was to blame. The term is user typing — always esc().
+  // search from earlier was to blame. The term is what the user typed — always esc().
   const term = search.trim();
   const facetsOn = activeFacets().length > 0;
   const narrowing = Boolean(term) || facetsOn;
@@ -1242,9 +1362,9 @@ function update() {
            games</button>`;
   // "Clear them" clears the FILTERS — it is not "take me to All games".
   // It used to also reset `filter` to {kind:"all"}, so clearing a search
-  // inside Favorites dumped the user back in the full library, losing the
-  // section they were standing in (a round-15 check note on stop 19). The
-  // sidebar section is where the user IS, not something they filtered by.
+  // inside Favorites dumped the user back in the full library and the user lost the
+  // section the user was standing in. The
+  // sidebar section is where the user is, not something filtered by.
   empty.querySelector("#clear-filters")
     ?.addEventListener("click", () => clearFilters());
   // nothing is filtering, so the only way to see games is another section
@@ -1254,6 +1374,8 @@ function update() {
   });
   grid.classList.toggle("as-list", viewMode === "list");
   grid.classList.toggle("selecting", selecting);
+  grid.hidden = isShelf();
+  syncShelf(tiles);
   renderBulkBar();
   const scanBtn = container.querySelector("#scan");
   const scanLabel = filter.kind === "provider"
@@ -1266,19 +1388,25 @@ function update() {
   // Repaint only when something the wall SHOWS changed (V8) — and hand focus
   // back to the same game when it does.
   const key = wallKey(tiles);
-  if (grid !== paintedGrid || key !== paintedKey) {
+  if (!isShelf() && (grid !== paintedGrid || key !== paintedKey)) {
     const focus = wallFocus(grid);
-    if (viewMode === "list") renderList(grid, tiles);
+    const groups = tiles.length
+      ? groupTiles(tiles, groupBy, { storeLabel: providerLabel }) : null;
+    // only the wall of covers becomes a block of sections; the list keeps its
+    // table and gets heading rows
+    grid.classList.toggle("grouped", !!groups && viewMode !== "list");
+    if (viewMode === "list") renderList(grid, tiles, groups);
+    else if (groups) grid.replaceChildren(...groupedWall(groups));
     else grid.replaceChildren(...tiles.map(poster));
     paintedGrid = grid;
     paintedKey = key;
     restoreWallFocus(grid, focus);
   }
-  if (viewMode !== "list") {
+  if (isCardsMode()) {
     // Re-attached with the FRESH tiles on every update: attachHoverCard is
     // idempotent per (root, selector) and swaps the builder rather than
     // stacking a listener, so the 2s poll cannot leak one per repaint — the
-    // exact defect that cost a round when the Library bound a document
+    // exact defect that cost a whole review pass when the Library bound a document
     // listener inside its render. (Even when the covers were not repainted,
     // so the card describes the latest data.)
     const byId = new Map(tiles.map((g) => [String(g.id), g]));
@@ -1288,10 +1416,72 @@ function update() {
     });
   }
   decideToTop();
+  decideAZ();
+}
+
+// The Shelf. It draws the SAME list the wall painted — `tiles`
+// from visibleWall() — and never filters or sorts it again. The engine is
+// mounted once per visit to the Shelf and handed a new list only when the
+// list it draws has changed. Its handlers are written here, at module level's
+// call sites, and die with the mount (unmountShelf).
+function shelfHost() {
+  return container?.querySelector("#shelf-host") || null;
+}
+
+function unmountShelf() {
+  if (!shelfMount) return;
+  shelfFocusId = shelfMount.focusId();
+  shelfMount.unmount();
+  shelfMount = null;
+  shelfMountStyle = null;
+  shelfKey = "";
+}
+
+function shelfOpenGame(g) {
+  location.hash = `#/game/${g.id}`;
+}
+
+async function shelfPlayGame(g) {
+  try { await (g.installed ? launchGame(g.id) : installGame(g.id)); }
+  catch (err) { (await import("../repair.js")).launchFailed(g, err); }
+}
+
+function syncShelf(tiles) {
+  const host = shelfHost();
+  if (!host) return;
+  host.hidden = !isShelf();
+  if (!isShelf()) { unmountShelf(); return; }
+  const styleId = shelfStyleSetting;
+  const key = JSON.stringify(tiles.map((g) => [g.id, g.title, g.installed, lastPlayedMax(g),
+    effectiveSecs(g)]));
+  if (shelfMount && shelfMountStyle !== styleId) unmountShelf();
+  if (!shelfMount) {
+    shelfMount = mountShelf(host, {
+      style: SHELF_STYLE_BY_ID[styleId], games: tiles, couch: false,
+      heroOf: (g) => artSrc(g, "hero", libGameArt) || null,
+      onOpen: shelfOpenGame, onPlay: shelfPlayGame,
+    });
+    shelfMountStyle = styleId;
+    shelfKey = key;
+    if (shelfFocusId != null) shelfMount.focusGame(shelfFocusId);
+    return;
+  }
+  if (key !== shelfKey) {
+    shelfMount.setGames(tiles);
+    shelfKey = key;
+  }
 }
 
 async function refresh() {
-  [games, hiddenGames] = await Promise.all([getGames(), getGames(true)]);
+  // The keys banner is in the flow above the wall, so its state is read HERE,
+  // with the games, and not by the 2 s poll: a banner that arrives after the
+  // wall is painted pushes every cover down 41px (the wall jumped on each visit
+  // when no key was set). A failed status read leaves the banner as it was.
+  const [list, hidden, status] = await Promise.all([
+    getGames(), getGames(true), metadataStatus().catch(() => null)]);
+  [games, hiddenGames] = [list, hidden];
+  const banner = container.querySelector("#keys-banner");
+  if (status && banner) banner.hidden = status.keys_configured;
   update();
 }
 
@@ -1300,7 +1490,7 @@ async function refresh() {
 // renderLibrary(): a closure keeps its whole enclosing scope, so the same two
 // arrow functions written inside the render function kept that FIRST visit's
 // `view` — every poster of the first wall — alive for as long as orbit ran,
-// even though neither of them mentions it (heap snapshot: a detached
+// even though neither of them mentions it (a heap snapshot: a detached
 // <main id="view"> held by document → click listener → closure context `view`).
 function bindOnce() {
   if (visBound) return;
@@ -1327,7 +1517,7 @@ function bindOnce() {
 }
 
 async function poll() {
-  if (!onLibrary()) { clearInterval(pollTimer); return; }
+  if (!onLibrary()) { unmountShelf(); clearInterval(pollTimer); return; }
   if (isAsleep()) return;        // it only feeds the screen, and nobody is looking
   try {
     const [status, active] = await Promise.all([metadataStatus(), getActive()]);
@@ -1350,6 +1540,9 @@ async function poll() {
 }
 
 export async function renderLibrary(view) {
+  // the view is replaced below: the Shelf's engine must let go of its listeners
+  // and pinned covers first (its focused game is kept in shelfFocusId)
+  unmountShelf();
   container = view;
   // Select-multiple is module state and used to survive leaving the view: you
   // came back to a library where every cover had a checkbox, Play and ♥ were
@@ -1358,11 +1551,12 @@ export async function renderLibrary(view) {
   selecting = false;
   picked.clear();
   // settings BEFORE building the DOM: grid tracks must never change after
-  // first layout (stale-layout engine quirk — the WebView2 grid bug family)
+  // first layout (stale-layout engine quirk — see the WebView2 post-mortem)
   let display = {};
   try {
     const s = await getSettings();
     display = s.display ?? {};
+    shelfStyleSetting = shelfStyleOf(display.shelf_style);
     libGameArt = s.game_art ?? {};      // the banner asks the same resolver
   } catch { /* defaults are fine offline */ }
   try { allTags = await getTags(); } catch { allTags = []; }
@@ -1376,10 +1570,13 @@ export async function renderLibrary(view) {
     ...(display.logo_titles ? ["logos"] : []),
   ];
   const sizeClass = gridClasses.length ? ` class="${gridClasses.join(" ")}"` : "";
-  if (!viewTouched) viewMode = display.library_view === "list" ? "list" : "grid";
+  if (!viewTouched) viewMode = libraryViewOf(display.library_view);
   mergeDuplicates = display.merge_duplicates !== false;
   logoTitles = showsLogos(display);
   if (!sortInit) { sort = display.default_sort || "title"; sortInit = true; }
+  // remembered like the sort (display.library_group); anything unknown in a
+  // hand-edited settings.json is the ungrouped wall
+  groupBy = GROUP_BYS.includes(display.library_group) ? display.library_group : "none";
   applyPendingView();                    // a saved view clicked from Home/sidebar
   if (typeof window.__presetSearch === "string") {  // Home search hand-off
     search = window.__presetSearch; window.__presetSearch = null;
@@ -1388,10 +1585,10 @@ export async function renderLibrary(view) {
   const sel = (v) => (sort === v ? " selected" : "");
   view.innerHTML = `
     <div id="keys-banner" class="banner" hidden>
-      Get covers, artwork &amp; game details — add a free IGDB or SteamGridDB
-      key in <a href="#/settings">Settings</a>.
+      Get game details, and covers for games outside Steam — add a free IGDB or
+      SteamGridDB key in <a href="#/settings">Settings</a>.
     </div>
-    <!-- check-74: "Make it also show the Hero Banner on the All Page". One
+    <!-- One
          game's key art behind the toolbar — the game you last played, because
          that is the one this page is most likely about. Hidden when there is
          no art rather than showing an empty band. -->
@@ -1418,7 +1615,7 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
         <option value="my_rating"${sel("my_rating")}>My rating</option>
       </select>
       </label>
-      <!-- Round 9 (r9d-toolbar): this was ELEVEN controls, every one an
+      <!-- The old toolbar had ELEVEN controls, every one an
            identical unlabelled 40px square, spread over two rows before you
            saw a single game — and "Scan launchers", which is housekeeping,
            was the loudest thing on the screen. It is four labelled controls
@@ -1445,11 +1642,12 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
             <span class="view-toggle">
               <button id="view-grid" class="icon-btn${viewMode === "grid" ? " active" : ""}" data-tip="Grid view">${icon("grid")}</button>
               <button id="view-list" class="icon-btn${viewMode === "list" ? " active" : ""}" data-tip="List view">${icon("list")}</button>
+              <button id="view-shelf" class="icon-btn${isShelf() ? " active" : ""}" data-tip="Shelf: browse the games one at a time">${icon("shelf")}</button>
             </span>
           </div>
-          <!-- r7-poster-size-toolbar: cover size + titles were in Settings →
+          <!-- Cover size + titles were in Settings →
                Display, which is the one place you AREN'T looking at covers. -->
-          <div class="tb-pop-row size-toggle"${viewMode === "list" ? " hidden" : ""}>
+          <div class="tb-pop-row size-toggle"${isCardsMode() ? "" : " hidden"}>
             <span class="tb-pop-lbl">Cover size</span>
             <span class="view-toggle">
               ${["s", "m", "l"].map((s) => `<button class="icon-btn size-btn${
@@ -1458,7 +1656,7 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
                 s.toUpperCase()}</button>`).join("")}
             </span>
           </div>
-          <div class="tb-pop-row titles-row"${viewMode === "list" ? " hidden" : ""}>
+          <div class="tb-pop-row titles-row"${isCardsMode() ? "" : " hidden"}>
             <span class="tb-pop-lbl">Titles under covers</span>
             <button id="titles-toggle" class="icon-btn${display.show_titles ? " active" : ""}"
               data-tip="Titles under covers">Aa</button>
@@ -1468,7 +1666,7 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
                SAYS — and it hides itself when there is no caption to change,
                rather than sitting there doing nothing. -->
           <div class="tb-pop-row logos-row"${
-            viewMode === "list" || !display.show_titles ? " hidden" : ""}>
+            !isCardsMode() || !display.show_titles ? " hidden" : ""}>
             <span class="tb-pop-lbl">Use the game's logo</span>
             <button id="logos-toggle" class="icon-btn${display.logo_titles ? " active" : ""}"
               data-tip="Draw each game's own logo art instead of its name (games with no logo keep the words)">${
@@ -1486,13 +1684,27 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
           <button id="scan">${icon("refresh", { size: 15 })} Scan launchers</button>
         </div>
       </span>
+      <!-- The wall under headings. "Nothing" is the wall as the user
+           left as it is; the sort still orders the games inside each group.
+           After ⋯, beside the tabs: when the row is full it drops WITH
+           them, never pushing Pick for me and ⋯ to the second line
+           (library-toolbar.css, "Wrap DELIBERATELY"). -->
+      <label class="sort-wrap group-wrap"${isShelf() ? " hidden" : ""}>Group by
+      <select id="group">${GROUP_BYS.map((v) => `<option value="${v}"${
+        groupBy === v ? " selected" : ""}>${GROUP_LABELS[v]}</option>`).join("")}
+      </select>
+      </label>
       <span id="meta-progress" class="chip" hidden></span>
     </header>
     <div id="filter-bar" class="filter-bar" hidden></div>
     <section id="grid"${sizeClass}></section>
+    <section id="shelf-host" class="shelf-host" hidden></section>
     <p id="empty" hidden>No games yet — hit “Scan launchers”.</p>
     <button id="to-top" class="ghost to-top" hidden>${
-      icon("arrowUp", { size: 15 })} Back to top</button>`;
+      icon("arrowUp", { size: 15 })} Back to top</button>
+    <nav id="az-strip" class="az-strip" aria-label="Jump to a letter" hidden>${
+      LETTERS.map((l) => `<button class="az-l" data-letter="${l}"
+        aria-label="Jump to ${l === "#" ? "numbers and symbols" : l}">${l}</button>`).join("")}</nav>`;
   if (viewMode === "grid") {
     view.querySelector("#grid").replaceChildren(...skeletonCells(12));
   }
@@ -1516,33 +1728,46 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
   // grid/list and sort silently did not, while sitting in the same popover —
   // and their persistent twins lived on another screen under other names
   // ("Library opens as", "Library sorts by"). Four adjacent buttons, two with
-  // memory, nothing on screen saying which. (round: knobs-toolbar)
+  // memory, nothing on screen saying which.
   view.querySelector("#sort").addEventListener("change", (ev) => {
     sort = ev.target.value; sortDir = 1; update();
     saveDisplay({ default_sort: sort });
   });
-  for (const mode of ["grid", "list"]) {
+  view.querySelector("#group").addEventListener("change", (ev) => {
+    groupBy = GROUP_BYS.includes(ev.target.value) ? ev.target.value : "none";
+    update();
+    saveDisplay({ library_group: groupBy });
+  });
+  // the strip lives in this view's DOM, so its one listener goes with it
+  view.querySelector("#az-strip").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-letter]");
+    if (b && !b.disabled) jumpToLetter(b.dataset.letter);
+  });
+  for (const mode of ["grid", "list", "shelf"]) {
     view.querySelector(`#view-${mode}`).addEventListener("click", () => {
       viewMode = mode;
       viewTouched = true;
       saveDisplay({ library_view: mode });
-      view.querySelector("#view-grid").classList.toggle("active", mode === "grid");
-      view.querySelector("#view-list").classList.toggle("active", mode === "list");
+      for (const m of ["grid", "list", "shelf"]) {
+        view.querySelector(`#view-${m}`).classList.toggle("active", m === mode);
+      }
       // the cover controls mean nothing in the list — the whole ROW, label
       // and all (V4: this hid the titles BUTTON, which left "Titles under
       // covers" standing alone in the list, and never un-hid a row that had
       // been rendered hidden, so the switch was lost on the way back to grid)
       for (const el of view.querySelectorAll(".size-toggle, .titles-row")) {
-        el.hidden = mode === "list";
+        el.hidden = mode !== "grid";
       }
       // …and the logo switch means nothing without a caption to replace
       view.querySelector(".logos-row").hidden =
-        mode === "list" || !display.show_titles;
+        mode !== "grid" || !display.show_titles;
+      // the Shelf's own scrubber replaces the A–Z strip and the group headings
+      view.querySelector(".group-wrap").hidden = mode === "shelf";
       update();
     });
   }
 
-  // Cover size + titles, right where the covers are (r7-poster-size-toolbar).
+  // Cover size + titles, right where the covers are.
   // Writes the SAME settings Settings → Display writes, so the two never
   // disagree; the grid classes are swapped in place rather than re-rendering
   // (the whole view rebuild would lose scroll position and the selection).
@@ -1583,7 +1808,7 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
     ev.currentTarget.classList.toggle("active", on);
     saveDisplay({ show_titles: on });
     logoTitles = showsLogos(display);
-    view.querySelector(".logos-row").hidden = viewMode === "list" || !on;
+    view.querySelector(".logos-row").hidden = !isCardsMode() || !on;
     update();
   });
   view.querySelector("#logos-toggle").addEventListener("click", (ev) => {
@@ -1662,7 +1887,7 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
         `${Math.round(ceiling - after.width - host.left)}px`;
     }
   }
-  // The View popover and the ⋯ menu (round 9). One handler for both: open one,
+  // The View popover and the ⋯ menu. One handler for both: open one,
   // close the other, and close either on any click outside — the same contract
   // the filter panel already uses. `closePops` also takes the pill's "open"
   // highlight off; on its own the outside click left View lit with nothing open.
@@ -1703,7 +1928,7 @@ installed:yes · hours:&gt;10. Combine them: doom platform:steam installed:no">
   clearInterval(pollTimer);
   pollTimer = setInterval(poll, 2000);
   bindOnce();
-  // The cover counts were removed in round 16 on request, so the
+  // The cover counts were removed on request, so the
   // wall no longer fetches them. The same numbers still feed the Achievements
   // screen, the game page and the backlog, all off /api/achievements/summary.
   refresh().then(poll);

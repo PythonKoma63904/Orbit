@@ -105,12 +105,12 @@ def test_the_hundred_hours_badge_counts_what_steam_says_the_user_played(tmp_path
 def test_the_badge_and_the_stats_deck_agree_on_total_hours(tmp_path):
     h = 3600
     conn = _games_with_hours(tmp_path, [
-        (50 * h, 80 * h, 0),     # both: they OVERLAP, so the larger counts, not the sum
+        (50 * h, 80 * h, 0),     # both: ADDED together (the sum), 130 h
         (30 * h, 0, 0),          # only what orbit watched
         (0, 900 * h, 0),         # only what the account says
-        (10 * h, 5 * h, 1)])     # a hidden game: still hours played
+        (10 * h, 5 * h, 1)])     # a hidden game: still hours the user played (15 h)
     deck = games_repo.compute_stats(conn)["totals"]["playtime_secs"]
-    assert oa.gather_facts(conn)["playtime_secs"] == deck == (80 + 30 + 900 + 10) * h
+    assert oa.gather_facts(conn)["playtime_secs"] == deck == (130 + 30 + 900 + 15) * h
     conn.close()
 
 

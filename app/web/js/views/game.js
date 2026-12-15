@@ -1,20 +1,21 @@
 import { appAlert, appConfirm, appPrompt, appChoice } from "../dialogs.js";
 import { addJournalEntry, applyArt, applyArtSurface, artOptions, createUserCollection, deleteGame,
-         deleteJournalEntry, getAchievements, getCaptures, getDlc, getDlcPrices, setManualAchievement,
+         deleteJournalEntry, getAchievements, getCaptures, getDlc, getDlcPrices, getGameMods,
+         setManualAchievement,
          getGame, getHltb, getJournal, getSettings, patchSettings,
          getSaveBackup, getStoreExtras, getUserCollections,
          installGame, launchGame, localizeGameArt, matchGame, metadataRefresh, metadataSearch,
          metadataStatus, openExternal, openGameFolder, patchGame, pickFile,
          pickFolder, relinkGame, removeSaveBackup, resetInfo, restoreSaveBackup,
          runSaveBackup, setSaveBackup, updateUserCollectionGames } from "../api.js";
-import { providerLabel } from "../labels.js";
+import { providerLabel, hoursSourceLabel } from "../labels.js";
 import { icon } from "../icons.js";
 import { sourceBadge } from "../brands.js";
 import { controllerState, controllerShort, controllerLabel } from "../controller.js";
 import { extractAccent } from "../art-color.js";
 import { effectiveSecs, lastPlayedMax } from "../game-signals.js";
 import { applyArtAccent } from "../theme.js";
-import { artSrc, setArt, isCustom, hasRemoteArt, mediaUrl, WIDTHS } from "../game-art.js";
+import { artSrc, artFor, setArt, isCustom, hasRemoteArt, isRemoteArt, mediaUrl, WIDTHS, focusStyle, focusFor } from "../game-art.js";
 import { onViewGone } from "../router.js";
 import { mountTagEditor } from "../tag-editor.js";
 import { revealOnScroll } from "../reveal.js";
@@ -23,14 +24,19 @@ import { attachStripNav } from "../strip-nav.js";
 import { attachHoverCard, hoverCardHTML } from "../hover-card.js";
 import { esc, cssUrl, formatPlaytime, formatDate } from "../text.js";
 import { fmtMoney } from "../money.js";
+import { playersLabel, playersState } from "../players-derive.js";
+import { refundWindow, refundPage } from "../refund-derive.js";
+import { openHoursView } from "../hours-view.js";
+import { canRepair, followLaunch, launchFailed, repairFiles } from "../repair.js";
+import { getSteamUpdate, openSteamDownloads } from "../api.js";
+import { updateWaitingLabel } from "../steam-update-derive.js";
+import { mountSavePictures } from "../save-pictures.js";
+import { COMPLETION_LABELS, hoursPickOptions } from "../game-actions-derive.js";
 
 const MP_LABELS = { none: "Singleplayer only", lan: "LAN multiplayer",
   online: "Online multiplayer", lan_online: "LAN + Online", unknown: "Unknown" };
 const CTRL_LABELS = { unknown: "Controller: unknown", full: "Controller: full",
   partial: "Controller: partial", none: "Controller: none (keyboard only)" };
-const COMPLETION_LABELS = { unset: "Unset", plan: "Plan to play",
-  playing: "Playing", beaten: "Beaten", completed: "Completed",
-  abandoned: "Abandoned" };
 const COMPLETION_ORDER = ["unset", "plan", "playing", "beaten", "completed", "abandoned"];
 
 const fmtDur = (secs) => formatPlaytime(secs) ?? "—";
@@ -43,7 +49,7 @@ function stars(rating) {
   const filled = Math.round(rating / 20);
   // IGDB's `rating` is its users + critics blend. It used to say "critic score"
   // while the rail's own Critics row (`critics_rating`) showed a different number
-  // for the same game — 54 beside 68 on Clockwork Captain (V2-04).
+  // for the same game — 54 beside 68 on Celeste (V2-04).
   return `<span class="stars" data-tip="${Math.round(rating)}/100 rating (users + critics)">`
     + "★".repeat(filled) + "☆".repeat(5 - filled) + "</span>";
 }
@@ -71,7 +77,7 @@ function activityFeed(g) {
 }
 
 // Right-rail "quick facts" rows (release, dev, pub, genre, style, critics).
-// The developer is a LINK to their studio page (wave 4, resolved by name).
+// The developer is a LINK to their studio page (resolved by name).
 function factRows(g) {
   const rows = [
     ["Release", g.release_date],
@@ -89,7 +95,7 @@ function factRows(g) {
     .join("") || `<div class="rail-empty">No details yet — Refresh metadata from the ⋯ menu.</div>`;
 }
 
-// "Your story" (wave 5) — your own history with this one game.
+// "Your story" — the user's own history with this one game.
 // Facts orbit can't know simply don't render (honest by design).
 function storyRows(g) {
   const rows = [];
@@ -106,15 +112,24 @@ function storyRows(g) {
     `<div class="fact-row"><span>${k}</span><b>${v}</b></div>`).join("");
 }
 
-// "Your time here" — honest about empty data (it looked like cards weren't
-// loading, because there's almost no playtime; Epic/GOG/Battle.net don't report hours).
-// Wave 8 adds ✎ hand-added hours (folder games / offline play) — shown as
-// yours, never mixed into tracked sessions.
+// "Your time here" — honest about empty data (cards weren't loading
+// because there's almost no playtime; Epic/GOG/Battle.net don't report hours).
+// ✎ hand-added hours (folder games / offline play) are a source of
+// their own. The headline is THE number every page counts — every
+// launcher added up — and pressing it opens the view that lists each launcher
+// beside the hours it recorded.
 function timeBlock(g) {
   const played = g.total_playtime_secs > 0;
   const acct = g.account_playtime_secs;
-  let html = played
-    ? `<div class="rail-stat big"><b>${fmtDur(g.total_playtime_secs)}</b><span>played here</span></div>`
+  const any = (g.hours_by_launcher?.launchers || []).length > 0;
+  let html = any
+    ? `<button id="hours-total" class="rail-total" aria-haspopup="dialog">
+        <b>${fmtDur(effectiveSecs(g))}</b>
+        <span>${g.hours_by_launcher.pick ? "your pick" : "in total"} · by launcher${
+          icon("chevronRight", { size: 13 })}</span></button>`
+    : "";
+  html += played
+    ? `<div class="rail-stat"><b>${fmtDur(g.total_playtime_secs)}</b><span>played here</span></div>`
     : `<div class="rail-empty">Not played here yet.</div>`;
   // League: orbit records its matches AND its client (lobby, queue, champ
   // select). The client figure is the time OUTSIDE matches, so the two add up
@@ -131,22 +146,51 @@ function timeBlock(g) {
   if (g.manual_playtime_secs > 0) {
     html += `<div class="rail-stat"><b>${fmtDur(g.manual_playtime_secs)}</b><span>added by you</span></div>`;
   }
+  // Hours other programs report (GOG Galaxy: Xbox, Epic…), each
+  // labelled with where it was played and who said so
+  const imported = g.playtime_sources || [];
   if (acct) {
     html += `<div class="rail-stat"><b>${fmtDur(acct)}</b><span>on ${esc(providerLabel(g.provider))}</span></div>`;
-  } else if (!played) {
+  }
+  for (const s of imported) {
+    html += `<div class="rail-stat"><b>${fmtDur(s.secs)}</b><span>on ${esc(hoursSourceLabel(s.source, g.provider))}</span></div>`;
+  }
+  if (!acct && !played && !imported.length) {
     html += `<div class="rail-why">${g.provider === "steam"
       ? "Launch it here to start tracking your hours."
       : `${providerLabel(g.provider)} doesn't report playtime — launch it here to track time.`}</div>`;
   }
+  html += hoursPick(g);
   // the NEWER of orbit's own and the account's date — `??` took orbit's whenever it
-  // existed, so a Steam session after it was ignored (a game showed an older
-  // date than Steam's own) — and the same one definition every other page reads
+  // existed, so a Steam session after it was ignored (HELLDIVERS 2 showed 17 Aug
+  // while Steam said 4 Oct) — and the same one definition every other page reads
   html += `<div class="rail-stat sm"><b>${fmtDate(lastPlayedMax(g))}</b><span>last played</span></div>`;
   // every launch, counted by the server — `g.sessions` is the newest fifty
   // sittings only, so its length stopped at 50
   html += `<div class="rail-stat sm"><b>${num(g.session_count)}</b><span>${
     g.session_count === 1 ? "session" : "sessions"}</span></div>`;
   return html;
+}
+
+// Which of the numbers above counts on every other page (a choice of which
+// service supplies this info on this game).
+// Default: all of them added up. Only offered when there is a choice
+// to make — or when the user already made one, so they can always take it back.
+function hoursPick(g) {
+  const pick = g.playtime_pick || "";
+  const options = hoursPickOptions(g);
+  if (!options) return "";
+  // the number, not the sources' names: "The highest (Xbox · GOG Galaxy)" was
+  // cut to "…" in the rail at every width but 1024, and the rows right above
+  // already say which source each number belongs to
+  const sum = fmtDur(options[0].secs);
+  const opt = (value, text) => `<option value="${esc(value)}"${
+    value === pick ? " selected" : ""}>${esc(text)}</option>`;
+  return `<div class="rail-pick"><span>Counts everywhere</span>
+    <select id="hours-pick">${opt("", `All added up — ${sum}`)}${
+      options.slice(1).map(({ value, secs }) => opt(value,
+        `${hoursSourceLabel(value, g.provider)} — ${fmtDur(secs)}`)).join("")}</select>
+    <div class="rail-why">Stats, covers and sorting all use this number.</div></div>`;
 }
 
 // d = {name, cover, url, shape} (unified by the /dlc endpoint — IGDB or Steam).
@@ -177,7 +221,7 @@ let renderSeq = 0;
 
 // Document listeners of whichever game page is on screen. renderGame() re-draws
 // into the same #view, so a listener bound per draw would stack; this keeps ONE set
-// and drops it when the page goes (the rule: no per-render document listeners).
+// and drops it when the page goes (no per-render document listeners).
 let unbindPage = null;
 let boundView = null;
 function bindPageListeners(view, bind) {
@@ -187,6 +231,42 @@ function bindPageListeners(view, bind) {
     boundView = view;
     onViewGone(view, () => { unbindPage?.(); unbindPage = null; boundView = null; });
   }
+}
+
+// "Still refundable on Steam": a quiet line under Play while a NEW
+// Steam game is still inside Steam's refund window. The days are counted from
+// when orbit's sync first saw the game, so the line says "about" and the tip
+// says why (refund-derive.js).
+function refundLineHTML(g) {
+  const r = refundWindow(g);
+  if (!r) return "";
+  return `<div class="refund-line${r.amber ? " amber" : ""}">
+    <span class="refund-text" data-tip="orbit first saw this game on ${
+      esc(formatDate(new Date(r.seenAt)))} — Steam counts from the day you bought it, so the days are about right, not exact">${
+      icon("clock", { size: 14 })}<b>Still refundable on Steam</b> · ${esc(r.left)}</span>
+    <button id="refund-page" class="refund-link">Steam's refund page ${icon("external", { size: 12 })}</button>
+  </div>`;
+}
+
+// "Update waiting" beside Play: Steam's own content log says an
+// update is queued for this installed game and not downloaded yet
+// (app/providers/steam_updates.py). The slot is drawn hidden and asked AFTER
+// the page paints, so the log is never on the page's path; it stays hidden
+// whenever the answer is unknown. A click hands off to Steam's downloads page.
+function updateWaitingSlot(g) {
+  return g.provider === "steam" && g.installed
+    ? `<button id="update-waiting" class="update-chip" hidden
+        data-tip="Steam downloads it before the game starts — open Steam's downloads"></button>` : "";
+}
+async function paintUpdateWaiting(view, g, stale) {
+  const chip = view.querySelector("#update-waiting");
+  if (!chip) return;
+  let label = null;
+  try { label = updateWaitingLabel(await getSteamUpdate(g.id)); } catch { /* unknown: nothing */ }
+  if (!label || stale()) return;
+  chip.innerHTML = `${icon("download", { size: 15 })}<span>${esc(label)}</span>`;
+  chip.hidden = false;
+  chip.addEventListener("click", () => openSteamDownloads().catch((err) => appAlert(err.message)));
 }
 
 export async function renderGame(view, params) {
@@ -207,8 +287,8 @@ export async function renderGame(view, params) {
   try { gameArt = (await getSettings()).game_art ?? {}; } catch { /* defaults */ }
   if (stale()) return;
   let hero = artSrc(g, "hero", gameArt) || null;
-  // Deliberately NOT resized: screenshots average 71 KB (measured over a
-  // couple of thousand of them), so there is nothing to win — and these same URLs
+  // Deliberately NOT resized: screenshots average 71 KB (measured over the
+  // user's screenshots), so there is nothing to win — and these same URLs
   // are what the lightbox opens, where the whole picture IS the point.
   const shots = (g.screenshots ?? []).map((p) => mediaUrl(p));
   const videos = JSON.parse(g.videos ?? "[]");
@@ -230,7 +310,8 @@ export async function renderGame(view, params) {
   view.innerHTML = `
   <div class="game-page">
     <div class="hero${hero ? "" : " hero-fallback"}"
-         ${hero ? `style="background-image:url('${cssUrl(hero)}')"` : ""}></div>
+         ${hero ? `style="background-image:url('${cssUrl(hero)}');${
+           focusStyle(g, artFor(g, "hero", gameArt), "background-position")}"` : ""}></div>
     <div class="hero-shade"></div>
     <div class="game-content">
       <header class="game-top">
@@ -248,6 +329,7 @@ export async function renderGame(view, params) {
               <button id="manage-collections">${icon("bookmark", { size: 15 })} Add to collection…</button>
               <button id="open-folder">${icon("folder", { size: 15 })} Open install folder</button>
               <button id="relink-game">${icon("refresh", { size: 15 })} Re-link game…</button>
+              ${canRepair(g) ? `<button id="repair-files">${icon("wrench", { size: 15 })} Repair files…</button>` : ""}
               <button id="launch-opts">${icon("settings", { size: 15 })} Launch options…</button>
               <button id="make-shortcut">${icon("external", { size: 15 })} Create desktop shortcut</button>
               <button id="toggle-hidden">${icon("eyeOff", { size: 15 })} ${g.hidden ? "Unhide game" : "Hide game"}</button>
@@ -273,13 +355,18 @@ export async function renderGame(view, params) {
           ${/* The tip goes on a WRAPPER, never on the <select> itself: a
                 replaced element renders no ::after at all, so both of these
                 explained themselves to nobody for as long as they have
-                existed (the no-native-OS-surface family, found round 13 by the
+                existed (the same family of clipped tooltips, found by the
                 clipped-tooltip sweep). The ids stay put, so the handlers
                 below never notice. */""}
           <span class="tip-wrap" data-tip="Multiplayer support (you can correct this)">
             <select id="mp">${Object.entries(MP_LABELS).map(([v, label]) =>
             `<option value="${v}" ${g.multiplayer === v ? "selected" : ""}>${label}</option>`).join("")}
             </select></span>
+          ${/* How many can play: IGDB's number, or the "?" the user
+                types once. Drawn as the selects' own pill (.sel-btn) so the
+                three read as one row of facts the user can correct. Painted, shown
+                and hidden by paintPlayers() below. */""}
+          <button class="sel-btn players-btn" id="players-btn" hidden></button>
           <span class="tip-wrap" data-tip="Controller support (auto-filled from Steam; you can correct it)">
             <select id="ctrl">${Object.entries(CTRL_LABELS).map(([v, label]) =>
             `<option value="${v}" ${(g.controller_support ?? "unknown") === v ? "selected" : ""}>${label}</option>`).join("")}
@@ -287,16 +374,17 @@ export async function renderGame(view, params) {
           ${g.match_status === "needs_review"
             ? '<span class="chip warn-chip">match needs review</span>' : ""}
         </div>
-        <div class="game-cta">${cta}
+        <div class="game-cta">${cta} ${updateWaitingSlot(g)}
           <button id="fav-toggle" class="fav-btn${g.favorite ? " on" : ""}"
             data-tip="${g.favorite ? "Remove from favorites" : "Add to favorites"}">${icon("heart", { fill: !!g.favorite })}</button>
-          ${/* Set as wallpaper: your art on your desktop, beside Play (the
-                approved concept). Only where there is a banner to put there. */""}
+          ${/* The wallpaper button: the user's art on the desktop, beside Play (approved
+                concept 1). Only where there is a banner to put there. */""}
           ${hero ? `<button id="wallpaper-btn" class="wp-btn"
             data-tip="Put this picture on your desktop">${icon("monitor")} Set as wallpaper</button>` : ""}
           ${playActions.map((a, i) => `<button class="play-action" data-i="${i}"
             data-tip="Launch ${esc(a.name)}">${esc(a.name)}</button>`).join("")}
         </div>
+        ${refundLineHTML(g)}
         <div class="game-tags" id="game-tags"></div>
         <div class="completion-seg" id="completion" data-tip="Your progress with this game">
           ${COMPLETION_ORDER.map((v) => `<button data-v="${v}"
@@ -331,6 +419,14 @@ export async function renderGame(view, params) {
           <div class="strip-wrap"><div class="home-strip dlc-strip" id="dlc-strip"></div></div>
         </section>
 
+        <!-- The mods the user has switched on, read (never changed)
+             from the game's own list when this page opens. Hidden when there
+             are none — a section saying "no mods" says nothing. -->
+        <section class="panel mods-section" id="mods-section" hidden>
+          <h2>Your mods <span class="jr-hint" id="mods-count"></span></h2>
+          <ul class="mods-list" id="mods-list"></ul>
+        </section>
+
         <section class="panel" id="similar-section" hidden>
           <h2>More like this — from your shelf</h2>
           <div class="strip-wrap"><div class="home-strip sim-strip" id="similar-strip"></div></div>
@@ -347,6 +443,14 @@ export async function renderGame(view, params) {
           <h2>Your captures <span class="jr-hint" id="cap-count"></span></h2>
           <div class="cap-grid" id="cap-grid"></div>
           <button id="cap-more" class="ghost" hidden>Show all</button>
+        </section>
+
+        <!-- The picture each save keeps, newest first
+             (save-pictures.js). Hidden for a game orbit can't read the saves
+             of — never shown empty. -->
+        <section class="panel saves-section" id="saves-section" hidden>
+          <h2>Your saves <span class="jr-hint" id="saves-count"></span></h2>
+          <div class="strip-wrap"><div class="home-strip wide-strip saves-strip" id="saves-strip"></div></div>
         </section>
 
         <section class="panel journal-panel">
@@ -417,8 +521,7 @@ export async function renderGame(view, params) {
     <div id="art-modal" class="overlay" hidden>
       <div class="modal art-modal">
         <h2 id="art-modal-title">Choose art</h2>
-        ${/* Where a background applies. A review note: "i only want this backround
-             when im in the game Card or for example just seing it on home row."
+        ${/* Where a background applies: the game card, or the home row, not everywhere."
              Shown for backgrounds only — a cover is the same picture wherever
              it appears, so asking there would be a question with one answer. */""}
         <div id="art-where" class="art-where" hidden>
@@ -432,9 +535,14 @@ export async function renderGame(view, params) {
         </div>
         <ul id="art-grid" class="art-grid"></ul>
         <p id="art-hint" class="hint"></p>
-        <div class="row">
+        ${/* "Choose the focus": the chooser's second step (art-focus.js) */""}
+        <div id="art-focus" class="art-focus" hidden></div>
+        <div class="row" id="art-row">
           <button id="art-close" class="ghost">Close</button>
           <button id="art-reset" class="ghost" hidden>Back to automatic</button>
+          <button id="art-focus-open" class="ghost art-focus-open" hidden
+            data-tip="Which part of this picture stays in view wherever it is cropped">${
+            icon("crosshair", { size: 15 })} Choose the focus</button>
         </div>
       </div>
     </div>
@@ -523,7 +631,7 @@ export async function renderGame(view, params) {
   // cross-origin picture taints the canvas the wash above is read from (so this
   // page never got one) and is blank offline. Move every such choice onto disk,
   // once, in the background: a slow or dead network never holds the page, and a
-  // download that fails just leaves the URL, which works while you are online.
+  // download that fails just leaves the URL, which works while the user is online.
   if (hasRemoteArt(gameArt)) {
     localizeGameArt().then(({ game_art }) => {
       if (stale() || !game_art) return;
@@ -531,8 +639,9 @@ export async function renderGame(view, params) {
       const fresh = artSrc(g, "hero", gameArt) || null;
       if (fresh && fresh !== hero) {
         hero = fresh;
-        view.querySelector(".hero")?.style.setProperty(
-          "background-image", `url('${cssUrl(hero)}')`);
+        const el = view.querySelector(".hero");
+        el?.style.setProperty("background-image", `url('${cssUrl(hero)}')`);
+        if (el) el.style.backgroundPosition = focusFor(g, "hero", gameArt);
         washPage();
       }
     }).catch(() => { /* fail-soft */ });
@@ -615,14 +724,14 @@ export async function renderGame(view, params) {
       else { media.unshift({ type: "video", id: null, thumb }); shown += 1; }
       paintFilm();
       // Repaint the pane only while it shows the trailer tile at rest; never
-      // under a trailer that is playing, or over a screenshot you picked.
+      // under a trailer that is playing, or over a screenshot the user picked.
       if (shown === 0 && !busy) showFeature(0);
       else [...film.children].forEach((c, i) => c.classList.toggle("active", i === shown));
     });
   }
 
   // ---- DLC strip: IGDB dlcs/expansions, or live-resolved Steam add-ons ----
-  // A quiet best-price chip lands on each card once ITAD answers (S11).
+  // A quiet best-price chip lands on each card once ITAD answers.
   const priceDlcStrip = async (list, strip) => {
     const prices = await getDlcPrices(list.map((d) => d.name)).catch(() => ({}));
     if (stale()) return;
@@ -647,6 +756,19 @@ export async function renderGame(view, params) {
     priceDlcStrip(list, strip);           // fail-soft, lands async
   }).catch(() => { /* fail-soft: the page is complete without DLC */ });
 
+  // ---- your mods: read-only, once, when the page opens ----
+  getGameMods(id).then((m) => {
+    const list = m?.mods ?? [];
+    if (stale() || !list.length) return;
+    view.querySelector("#mods-count").textContent =
+      `${list.length} switched on${m.source ? ` · from ${m.source}'s own list` : ""}`;
+    view.querySelector("#mods-list").innerHTML = list.map((x) =>
+      `<li class="mod-chip">${icon("puzzle", { size: 13 })}<span class="mod-name">${
+        esc(x.name)}</span>${x.version ? `<span class="mod-ver">${esc(x.version)}</span>` : ""}</li>`)
+      .join("");
+    view.querySelector("#mods-section").hidden = false;
+  }).catch(() => { /* fail-soft: the page is complete without its mods */ });
+
   // ---- save-game backups ----
   async function renderSaveBackups() {
     const body = view.querySelector("#save-bk-body");
@@ -658,7 +780,7 @@ export async function renderGame(view, params) {
       body.innerHTML = `<p class="hint">Snapshot this game's saves (on exit +
         on demand, no cloud). orbit finds the save folder for you.</p>
         <button id="sb-setup">${icon("sparkles", { size: 15 })} Set up backups</button>`;
-      // Round 2: no more digging through folders — orbit looks the
+      // No more digging through folders: orbit looks the
       // save location up (PCGamingWiki) and offers what actually exists;
       // Browse stays as the fallback.
       body.querySelector("#sb-setup").addEventListener("click", async () => {
@@ -723,7 +845,7 @@ export async function renderGame(view, params) {
   }
   renderSaveBackups();
 
-  // ---- more like this — from your shelf (wave 5, pure + local) ----
+  // ---- more like this — from your shelf (pure + local) ----
   Promise.all([import("../api.js"), import("../similar.js")])
     .then(async ([{ getGames }, { similarShelf }]) => {
       const all = await getGames();
@@ -735,7 +857,8 @@ export async function renderGame(view, params) {
         const el = document.createElement("article");
         el.className = "poster sim-card";
         el.innerHTML = o.cover_path
-          ? `<img class="poster-art" loading="lazy" src="${mediaUrl(o.cover_path, WIDTHS.cover)}" alt="">
+          ? `<img class="poster-art" loading="lazy" src="${mediaUrl(o.cover_path, WIDTHS.cover)}"
+               style="${focusStyle(o, o.cover_path)}" alt="">
              <span class="sim-name">${esc(o.title)}</span>`
           : `<div class="poster-art placeholder"><span>${esc(o.title)}</span></div>`;
         el.addEventListener("click", () => { location.hash = `#/game/${o.id}`; });
@@ -745,7 +868,7 @@ export async function renderGame(view, params) {
       attachStripNav(strip);
     }).catch(() => { /* fail-soft */ });
 
-  // ---- fixes & extras (wave 5): PCGamingWiki page + Nexus search ----
+  // ---- fixes & extras: PCGamingWiki page + Nexus search ----
   import("../api.js").then(({ getPcgw }) => getPcgw(id)).then((res) => {
     if (stale() || !res || !res.url) return;
     const body = view.querySelector(".pcgw-body");
@@ -764,7 +887,7 @@ export async function renderGame(view, params) {
     view.querySelector("#pcgw-card").hidden = false;
   }).catch(() => { /* fail-soft */ });
 
-  // ---- updates (wave 5): this game's dev announcements, newest first ----
+  // ---- updates: this game's dev announcements, newest first ----
   import("../api.js").then(({ getGameNews }) => getGameNews(id)).then((res) => {
     if (stale() || !res || !res.news?.length) return;
     const list = view.querySelector("#updates-list");
@@ -791,14 +914,14 @@ export async function renderGame(view, params) {
     view.querySelector("#updates-section").hidden = false;
   }).catch(() => { /* fail-soft */ });
 
-  // ---- journal + capture counts into "Your story" (wave 5) ----
+  // ---- journal + capture counts into "Your story" ----
   getJournal(id).then((res) => {
     if (stale()) return;
     const el = view.querySelector("#story-journal");
     if (el) el.textContent = String((res.entries || res || []).length || 0);
   }).catch(() => {});
 
-  // ---- your captures (wave 5 adds Game Bar CLIPS + set-as-art) ----
+  // ---- your captures (Game Bar CLIPS + set-as-art) ----
   getCaptures(id).then((res) => {
     if (stale()) return;
     const storyEl = view.querySelector("#story-captures");
@@ -807,8 +930,8 @@ export async function renderGame(view, params) {
     const grid = view.querySelector("#cap-grid");
     const lightbox = view.querySelector("#lightbox");
     const FIRST = 12;
-    // One actions popup per capture (set as background / hide / delete in a
-    // popup, orbit-styled). Hide keeps the file; Delete
+    // One actions popup per capture (set as background /
+    // hide / delete in a popup, orbit-styled). Hide keeps the file; Delete
     // removes it from disk after a confirm.
     const capActions = async (c) => {
       const isImage = c.kind !== "video";
@@ -860,7 +983,7 @@ export async function renderGame(view, params) {
           cell.append(img);
         }
         // the date, on the tile itself: "delete this one" was a guess
-        // before, and there is no undo for a deleted file (round 6)
+        // before, and there is no undo for a deleted file
         if (c.taken_at) {
           const when = document.createElement("span");
           when.className = "cap-when";
@@ -896,6 +1019,9 @@ export async function renderGame(view, params) {
     }
     view.querySelector("#cap-section").hidden = false;
   }).catch(() => { /* fail-soft */ });
+
+  // ---- your saves, with the picture the game took ----
+  mountSavePictures(view, id, { stale, openLightbox });
 
   // ---- journal: timestamped "note to your future self" entries ----
   const JR_LABELS = { left_off: "Where I left off", next: "What's next",
@@ -969,7 +1095,7 @@ export async function renderGame(view, params) {
   // a DRM-free build (it emits nothing at all for anything to detect).
   // The list the hover card reads back, kept beside the tiles rather than
   // stuffed into data- attributes: a description can be a paragraph and four
-  // fields on hundreds of tiles is a lot of DOM for something only one of them shows.
+  // fields on 641 tiles is a lot of DOM for something only one of them shows.
   let achItems = [];
   function paintAchievements(a) {
     const section = view.querySelector("#ach-section");
@@ -989,21 +1115,21 @@ export async function renderGame(view, params) {
     note.hidden = true;
     // The percentage as well as the count, for EVERY game — a disc copy whose
     // unlocks are all hand ticks gets the same sentence as a Steam one
-    // (round 10: it must not look second-class).
+    // (it must not look second-class).
     const pct = Math.round((a.unlocked / a.total) * 100);
     view.querySelector("#ach-count").textContent =
       `${a.unlocked} / ${a.total} · ${pct}%`;
     view.querySelector("#ach-fill").style.width = `${pct}%`;
     // Every one of them. This used to be `.slice(0, 60)`, which silently threw
-    // away the other 77 of Terraria's 137 and 581 of Lantern Drift's 641 —
+    // away most of a long achievement list —
     // in schema order, so which 60 survived was arbitrary, and the heading
-    // above kept counting all of them (round 13).
+    // above kept counting all of them.
     achItems = a.items || [];
     grid.replaceChildren(...achItems.map((it, i) => {
       const el = document.createElement("button");
       el.type = "button";
       // "steam" came off the Web API, "steam_local" off Steam's own cache on
-      // this PC. Both are Steam saying so — neither is yours to untick.
+      // this PC. Both are Steam saying so — neither is the user's to untick.
       const fromSteam = it.source === "steam" || it.source === "steam_local";
       el.className = "ach-item" + (it.unlocked ? "" : " locked")
         + (it.source === "manual" ? " by-hand" : "");
@@ -1012,7 +1138,7 @@ export async function renderGame(view, params) {
       // No icon (offline before the cache is warm, or a game whose art won't
       // load) → the trophy, never the name. A 50-character achievement title
       // in a 56px box renders as "The Long Wav" — clipped mid-word, in every
-      // tile (round 10, caught in the crop, invisible to every static check).
+      // tile (caught in the crop, invisible to every static check).
       // The full name is on the hover card either way.
       el.innerHTML = it.icon
         ? `<img loading="lazy" src="${esc(it.icon)}" alt="">`
@@ -1026,7 +1152,7 @@ export async function renderGame(view, params) {
     section.hidden = false;
   }
 
-  // The requested hover card: name · what you did to get it · when · how
+  // The hover card: name · what you did to get it · when · how
   // many other players have it. `[data-tip]` is one line of plain text and
   // could never carry four fields, so this goes through the app's rich card
   // (js/hover-card.js) — see the note at the top of that file for why that is
@@ -1037,7 +1163,7 @@ export async function renderGame(view, params) {
     const rows = [];
     // Two shapes reach this field: a unix second when it came off Steam's
     // snapshot, an ISO string when it was merged out of orbit's own unlocks
-    // table. formatDate takes both (round 13); it used to take only one.
+    // table. formatDate takes both; it used to take only one.
     const when = formatDate(it.unlocked_at);
     if (it.unlocked) {
       rows.push({ icon: icon("check", { size: 13 }),
@@ -1066,8 +1192,8 @@ export async function renderGame(view, params) {
                       : Math.round(it.rarity * 10) / 10}% of players have this` });
     }
     // Steam WITHHOLDS a hidden achievement's description until you unlock it,
-    // so "what to do" is genuinely unavailable for some of them — hundreds of
-    // Lantern Drift's locked entries in a real library. Saying so beats a
+    // so "what to do" is genuinely unavailable for some of them — the locked
+    // entries of a game with many hidden achievements. Saying so beats a
     // card with a blank gap where the instruction should be.
     return hoverCardHTML({
       title: it.name,
@@ -1137,7 +1263,18 @@ export async function renderGame(view, params) {
 
   // ---- handlers (unchanged behaviour from the previous page) ----
   view.querySelector("#back").addEventListener("click", () => { history.back(); });
-  // wave 8: hand-add missed hours (kept separate from tracked sessions)
+  // Clicking the hours opens every launcher beside its hours
+  view.querySelector("#hours-total")?.addEventListener("click", () => {
+    openHoursView(g);
+  });
+  // Which source's hours count for this game (null = all added up)
+  view.querySelector("#hours-pick")?.addEventListener("change", async (ev) => {
+    try {
+      await patchGame(id, { playtime_pick: ev.target.value || null });
+      renderGame(view, params);
+    } catch (err) { appAlert(err.message); }
+  });
+  // Hand-add missed hours (kept separate from tracked sessions)
   view.querySelector("#add-hours")?.addEventListener("click", async () => {
     const current = g.manual_playtime_secs
       ? (g.manual_playtime_secs / 3600).toFixed(1) : "";
@@ -1158,8 +1295,8 @@ export async function renderGame(view, params) {
       renderGame(view, params);
     } catch (err) { appAlert(err.message); }
   });
-  // wave 4: developer name → studio page (resolved by name). A miss now
-  // SAYS so instead of doing nothing (the report: "click → nothing happens").
+  // Developer name → studio page (resolved by name). A miss now
+  // SAYS so instead of doing nothing.
   view.querySelector(".dev-link")?.addEventListener("click", async (ev) => {
     const name = ev.currentTarget.textContent.trim();
     try {
@@ -1172,18 +1309,41 @@ export async function renderGame(view, params) {
   // content panels fade/rise in as you scroll down the page (Stats-style polish)
   revealOnScroll([...view.querySelectorAll(".panel")].filter((p) => !p.hidden));
   view.querySelector("#play")?.addEventListener("click", async () => {
-    try { await launchGame(id); }
+    // accepted: the server watches what it does, and if it doesn't start the
+    // same "Couldn't start" message says why (launch_outcome.py)
+    try { const r = await launchGame(id); if (!r?.already_starting) followLaunch(g); }
     catch (err) {
-      // dead path → offer to re-link to the moved .exe
-      if (/re-link|Executable not found/i.test(err.message)
-          && await appConfirm(err.message + "\n\nPick the game's new .exe now?",
-                              { yes: "Pick the .exe" })) {
-        try {
-          const p = await pickFile();
-          if (p.path) { await relinkGame(id, p.path); renderGame(view, params); }
-        } catch (e2) { appAlert(e2.message); }
-      } else { appAlert(err.message); }
+      if (!/re-link|Executable not found/i.test(err.message)) {
+        launchFailed(g, err);
+        return;
+      }
+      // dead path → offer to re-link to the moved .exe — or, for a launcher's
+      // game whose files may simply be damaged, to repair it
+      const repair = err.repair && canRepair(g);
+      const pick = await appChoice({
+        title: `Couldn't start ${g.title}`,
+        message: repair
+          ? `${err.message}\n\nIf you moved the game, pick its new .exe. If its files are damaged, a repair puts them back.`
+          : `${err.message}\n\nPick the game's new .exe now?`,
+        options: [{ label: "Pick the .exe", value: "pick", kind: "primary" },
+                  ...(repair ? [{ label: "Repair files…", value: "repair" }] : [])],
+      });
+      if (pick === "repair") { repairFiles(g); return; }
+      if (pick !== "pick") return;
+      try {
+        const p = await pickFile();
+        if (p.path) { await relinkGame(id, p.path); renderGame(view, params); }
+      } catch (e2) { appAlert(e2.message); }
     }
+  });
+  view.querySelector("#repair-files")?.addEventListener("click", () => {
+    view.querySelector("#edit-dropdown").hidden = true;
+    repairFiles(g);
+  });
+  paintUpdateWaiting(view, g, stale);
+  view.querySelector("#refund-page")?.addEventListener("click", async () => {
+    try { await openExternal(refundPage(g.provider_game_id)); }
+    catch (err) { appAlert(err.message); }
   });
   view.querySelector("#install")?.addEventListener("click", async () => {
     try { await installGame(id); } catch (err) { appAlert(err.message); }
@@ -1193,8 +1353,49 @@ export async function renderGame(view, params) {
     catch (err) { appAlert(err.message); }
   });
   view.querySelector("#mp").addEventListener("change", async (ev) => {
-    try { await patchGame(id, { multiplayer: ev.target.value }); }
+    try {
+      await patchGame(id, { multiplayer: ev.target.value });
+      g.multiplayer = ev.target.value;     // the solo choice takes the "?" away
+      paintPlayers();
+    }
     catch (err) { appAlert(err.message); }
+  });
+  // ---- how many can play --------------------------------------
+  // "?" where IGDB has no number, until the user types it once. The number is the user's
+  // edit: it lives in its own column that no fetch or scan writes (0036), and
+  // it goes to every copy of the game (games_repo.set_players_typed).
+  function paintPlayers() {
+    const b = view.querySelector("#players-btn");
+    if (!b) return;
+    const label = playersLabel(g);
+    const unknown = playersState(g) === "unknown";
+    b.hidden = !label;
+    b.classList.toggle("unknown", unknown);
+    b.innerHTML = `${icon("users", { size: 14 })}<span>${esc(label)}</span>`;
+    b.dataset.tip = g.players_typed != null ? "You set this — click to change it"
+      : unknown ? "IGDB doesn't say how many can play — click to type it once"
+      : "How many can play together, from IGDB — click to correct it";
+  }
+  paintPlayers();
+  view.querySelector("#players-btn").addEventListener("click", async () => {
+    const raw = await appPrompt({
+      title: "How many can play?",
+      label: `The most players who can play ${g.title} together.`,
+      value: g.players_typed ?? "",
+      placeholder: "e.g. 4",
+      hint: "Leave it empty to go back to IGDB's number." });
+    if (raw == null || raw === false) return;           // cancelled
+    const text = String(raw).trim();
+    const n = text === "" ? null : Number(text);
+    if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= 1000)) {
+      appAlert("Type a whole number of players, like 4.");
+      return;
+    }
+    try {
+      const r = await patchGame(id, { players_typed: n });
+      g.players_typed = r.players_typed;
+      paintPlayers();
+    } catch (err) { appAlert(err.message); }
   });
   for (const b of view.querySelectorAll("#completion button")) {
     b.addEventListener("click", async () => {
@@ -1262,8 +1463,47 @@ export async function renderGame(view, params) {
   // the page is drawn — a sticky choice here would silently send the next
   // background to Home only, weeks later, with nothing on screen saying so.
   let artSurface = "all";
+  // ---- "Choose the focus": the chooser's second step ----
+  // The picture it works on is the one the selected place shows: "Everywhere"
+  // means the game's own cover/background, a single place means whatever that
+  // place shows (its own pick, or the background it falls back to).
+  let artKind = "background";
+  const focusPath = () => {
+    const p = artSurface === "all"
+      ? (artKind === "cover" ? g.cover_path : g.background_path)
+      : artFor(g, artSurface, gameArt);
+    return p && !isRemoteArt(p) ? p : "";
+  };
+  const focusPanel = view.querySelector("#art-focus");
+  const focusOpen = view.querySelector("#art-focus-open");
+  const artTitle = view.querySelector("#art-modal-title");
+  const chooserParts = () => ["#art-where", "#art-grid", "#art-hint", "#art-row"]
+    .map((sel) => view.querySelector(sel));
+  const leaveFocus = () => {
+    focusPanel.hidden = true;
+    focusPanel.replaceChildren();
+    for (const el of chooserParts()) el.hidden = false;
+    artTitle.textContent = artKind === "cover" ? "Choose a cover" : "Choose a background";
+    focusOpen.hidden = !focusPath();
+  };
+  focusOpen.addEventListener("click", async () => {
+    const path = focusPath();
+    if (!path) return;
+    const { mountFocusStep } = await import("../art-focus.js");
+    if (stale()) return;
+    for (const el of chooserParts()) el.hidden = true;
+    artTitle.textContent = "Choose the focus";
+    focusPanel.hidden = false;
+    mountFocusStep(focusPanel, {
+      game: g, path,
+      onSaved: () => { artModal.hidden = true; renderGame(view, params); },
+      onBack: leaveFocus,
+    });
+  });
   const openArtChooser = async (kind) => {
     dropdown.hidden = true;
+    artKind = kind;
+    leaveFocus();
     const grid = view.querySelector("#art-grid");
     const hint = view.querySelector("#art-hint");
     const where = view.querySelector("#art-where");
@@ -1285,6 +1525,7 @@ export async function renderGame(view, params) {
         for (const o of where.querySelectorAll(".aw-opt"))
           o.classList.toggle("active", o === b);
         refreshReset();
+        focusOpen.hidden = !focusPath();
       };
     }
     refreshReset();
@@ -1429,8 +1670,8 @@ export async function renderGame(view, params) {
     dropdown.hidden = true;
     try { await openGameFolder(id); } catch (err) { appAlert(err.message); }
   });
-  // wave 7: a .url shortcut that launches THROUGH orbit (orbit://launch/…).
-  // S13: pick where it goes — Desktop stays the default.
+  // A .url shortcut that launches THROUGH orbit (orbit://launch/…).
+  // Pick where it goes — Desktop stays the default.
   view.querySelector("#make-shortcut").addEventListener("click", async () => {
     dropdown.hidden = true;
     try {
@@ -1471,7 +1712,7 @@ export async function renderGame(view, params) {
   }
 
   // ---- Launch options editor (args + alternate play actions) ----
-  // S15: browse-first flow (pick the program, the name fills itself)
+  // Browse-first flow (pick the program, the name fills itself)
   // and real labelled buttons instead of the tiny folder icon.
   const launchModal = view.querySelector("#launchopts-modal");
   const nameFromPath = (p) => {
@@ -1517,7 +1758,7 @@ export async function renderGame(view, params) {
       return row;
     }));
   }
-  // wave 7: sidekick apps editor (started with the launch; optional close)
+  // Sidekick apps editor (started with the launch; optional close)
   let editKicks = [];
   function renderKicksEditor() {
     const box = view.querySelector("#lo-kicks");
@@ -1628,7 +1869,7 @@ export async function renderGame(view, params) {
   });
   // #/game/<id>/fix opens straight into the box, already searching for the
   // game's own name — that's what Settings → Fetch queue's "Fix match" links
-  // to (r7-match-list). The queue used to list the games orbit couldn't match
+  // to. The queue used to list the games orbit couldn't match
   // and then leave you with nowhere to go.
   if (params[1] === "fix") {
     modal.hidden = false;

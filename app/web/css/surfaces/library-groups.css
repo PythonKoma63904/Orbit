@@ -1,0 +1,104 @@
+/* ---- the wall under headings, and the A–Z strip ----------
+   Group by Year / Store / Installed puts the same covers, in the same sort,
+   under headings that stay at the top while you scroll their part. "Nothing"
+   (the default) never adds the `grouped` class, so the approved wall is
+   untouched: none of the rules below can reach it.
+
+   Each group is its own <section> — a sticky <h2> over its own grid — because
+   a heading that was a grid ITEM could only stick inside its one fixed row. */
+
+#grid.grouped { display: block; padding: 0 var(--page-pad) 40px; }
+
+/* The heading reads like the toolbar it sits under — the same translucent
+   frost the sticky #topbar has always worn — and spans the whole wall, edge
+   to edge, by giving back #grid's side padding (no sideways scroll: it fills
+   exactly the padding it cancels). Its height is a token so #view's
+   scroll-padding below can say how much it covers. */
+.lib-group-head {
+  position: sticky; top: 0; z-index: 3;
+  display: flex; align-items: center; gap: 10px;
+  height: var(--lib-group-h); box-sizing: border-box;
+  margin: 0 calc(-1 * var(--page-pad));
+  padding: 0 var(--page-pad);
+  background: var(--topbar-bg, rgba(17, 18, 23, .72));
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid var(--line);
+  font: 700 15px var(--font-display); letter-spacing: .02em; color: var(--text);
+  white-space: nowrap; overflow: hidden;
+}
+.lib-group-name { overflow: hidden; text-overflow: ellipsis; }
+.lib-group-n { flex: none; font: 600 12px var(--font-ui); color: var(--text-faint);
+  font-variant-numeric: tabular-nums; }
+
+/* The grid under a heading: #grid's own tracks, written out per cover size
+   and caption mode in literal px (poster-grid.css is the
+   source, these are the same numbers), the slack in the gaps (rule 11), and
+   the hover lift reserved on TOP. A heading is an opaque-enough bar painted
+   over the wall at z 3: without the reserve the first row's lift would slide
+   under it — the Backlog's 4px / 9.1px overlap ("A lift is lost to
+   whatever is ABOVE it"). Registered in tests/test_card_hover_clearance.py. */
+#grid.grouped .lib-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 180px);
+  grid-auto-rows: 270px;
+  justify-content: space-between;
+  align-content: start;
+  gap: 18px;
+  padding: var(--card-lift) 0 30px;
+}
+#grid.grouped.size-s .lib-group-grid {
+  grid-template-columns: repeat(auto-fill, 140px); grid-auto-rows: 210px; }
+#grid.grouped.size-l .lib-group-grid {
+  grid-template-columns: repeat(auto-fill, 220px); grid-auto-rows: 330px; }
+#grid.grouped.titled .lib-group-grid { grid-auto-rows: 304px; }
+#grid.grouped.titled.size-s .lib-group-grid { grid-auto-rows: 244px; }
+#grid.grouped.titled.size-l .lib-group-grid { grid-auto-rows: 364px; }
+#grid.grouped.titled.logos .lib-group-grid { grid-auto-rows: 322px; }
+#grid.grouped.titled.logos.size-s .lib-group-grid { grid-auto-rows: 262px; }
+#grid.grouped.titled.logos.size-l .lib-group-grid { grid-auto-rows: 382px; }
+
+/* `padding-top` pays for the RESTING first row; a row the keyboard or the A–Z
+   strip SCROLLS to parks against the scroller's edge, where only
+   scroll-padding helps. Grouped, that edge is under a stuck
+   heading; ungrouped, it is #view's own top, which clips a lift as surely. */
+#view:has(> #az-strip) { scroll-padding-top: var(--card-lift); }
+#view:has(> #grid.grouped) {
+  scroll-padding-top: calc(var(--lib-group-h) + var(--card-lift)); }
+
+/* The list keeps its table: a group is a full-width row (it scrolls sideways
+   inside #grid, so nothing in it could stick). */
+#list tbody tr.lib-group-row { cursor: default; }
+#list tbody tr.lib-group-row td,
+#list tbody tr.lib-group-row:hover td {
+  background: none; padding: 22px 12px 8px;
+  border-bottom: 1px solid var(--line-strong);
+  font: 700 15px var(--font-display); color: var(--text);
+}
+#list tbody tr.lib-group-row .lib-group-n { margin-left: 10px; }
+
+/* ---- the A–Z strip -------------------------------------------------------
+   On the right edge of the window, in the gutter #grid leaves after its last
+   column (--page-pad, 28px) and clear of #view's 10px scrollbar, centred on
+   the room above the bottom-edge stack (the dock, a bar). Page chrome, so the
+   taskbar's rung of the ladder: under the dock, every bar and every dialog. A
+   letter with nothing under it is dimmed and disabled, never removed — the
+   strip keeps its length under the pointer. Each letter shrinks before the
+   strip outgrows a short window. No lift on hover: it only lights. */
+.az-strip {
+  position: fixed; z-index: var(--z-taskbar);
+  right: 12px; top: 0; bottom: calc(var(--float-dock) + var(--float-bar));
+  margin-block: auto; height: fit-content; max-height: calc(100vh - 96px);
+  width: 18px; padding: 5px 0; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: stretch;
+  border-radius: 9px;
+  background: var(--topbar-bg, rgba(17, 18, 23, .72));
+  border: 1px solid var(--line);
+}
+.az-strip .az-l {
+  flex: 0 1 clamp(13px, 2.3vh, 19px); min-height: 0;
+  display: grid; place-items: center; padding: 0; border: 0;
+  background: none; border-radius: 4px; cursor: pointer;
+  font: 600 10px/1 var(--font-ui); color: var(--text-dim);
+}
+.az-strip .az-l:hover:not(:disabled) { color: var(--text); background: var(--surface-3); }
+.az-strip .az-l:disabled { color: var(--text-faint); opacity: .45; cursor: default; }

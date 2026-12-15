@@ -1,11 +1,21 @@
-/* --- Wave 5: fullscreen / couch mode (explicit-px grid rows) --- */
+/* --- Fullscreen / couch mode (explicit-px grid rows) --- */
 /* Couch mode hides all desktop chrome so the grid fills the screen edge-to-edge
    (also frees the fixed .fs overlay from #view's route-transition transform). */
 body.fs-active #sidebar,
 body.fs-active #grain,
 body.fs-active #taskbar { display: none !important; }
-.fs2 { position: fixed; inset: 0; z-index: 500; outline: none; overflow: hidden;
-  background: var(--bg, #131417); display: flex; flex-direction: column; color: #fff; }
+/* overflow: clip, not hidden: a hidden box still takes scrollTop from a
+   focus scroll (scrollIntoView), and the ambient art's -48px bleed then pushed
+   the whole Bands bar off the top. Clip paints the same
+   edge and has no scroll position to move. */
+.fs2 { position: fixed; inset: 0; z-index: 500; outline: none; overflow: clip;
+  background: var(--bg, #131417); display: flex; flex-direction: column; color: #fff;
+  /* couch's OWN stacking ladder: every layer inside .fs2
+     reads one of these, so a shell's drawer or the dialog host takes a rung
+     instead of guessing a number. Page chrome < the stage's layers < the
+     screensaver < the clock, which nothing covers. */
+  --fsz-stage: 5; --fsz-chrome: 6; --fsz-overlay: 10; --fsz-sheet: 20;
+  --fsz-shot: 30; --fsz-attract: 60; --fsz-clock: 70; }
 /* ambient blurred art — kept DEEP in the background + heavily darkened so the
    game cards pop. The hero shows its own crisp art layer (.fs-hero-art) on top. */
 .fs-bg { position: absolute; inset: 0; background-size: cover; background-position: center;
@@ -14,16 +24,16 @@ body.fs-active #taskbar { display: none !important; }
   filter: blur(18px) brightness(.28) saturate(.85); transform: scale(1.12);
   transition: background-image .45s; }
 /* near-opaque dark below the hero so the shelves sit on a clean field (the card
-   art is the only colour down there) — fixes "you can't see the games". */
+   art is the only colour down there). */
 .fs-bg-shade { position: absolute; inset: 0;
   background: linear-gradient(180deg, #000a 0%, #000b 34%, #000d 52%, #000 70%); }
 
 /* centered top nav */
-.fs-nav { position: relative; z-index: 6; display: flex; align-items: center; gap: 16px;
+.fs-nav { position: relative; z-index: var(--fsz-chrome); display: flex; align-items: center; gap: 16px;
   padding: 18px 40px; }
 .fs-brand { font-family: var(--font-display, inherit); font-size: 22px; font-weight: 800;
   color: var(--accent, #8c6bdf); letter-spacing: .4px; }
-/* ONE line, at every screen size (CO-04). It was `flex-wrap: wrap`, and at
+/* ONE line, at every screen size. It was `flex-wrap: wrap`, and at
    1280×720 eleven tabs took two lines: the header grew 69 → 110px, the hero
    and the shelves were pushed down under it, and the clock — placed for a
    one-line header — floated 20px above Search and Menu. fullscreen.js
@@ -46,38 +56,36 @@ body.fs-active #taskbar { display: none !important; }
   background: #ffffff14; border: 0; }
 /* Above every full-bleed layer in .fs2 — the overlay (10), the ☰ list (20),
    the lightbox (30) and the attract screensaver (60). A TV that hides the time
-   the moment you open something is the complaint this card was written about,
+   the moment you open something is the complaint this rule answers,
    and the screensaver is exactly where a clock earns its keep. Below the couch
    offer (9000), which is a prompt and should win. */
-/* It has to sit ON the header's line, and it did not. Measured at 1920x1080
-   (2026-09-08): the brand, the active tab, the last nav button and the nav row
+/* It has to sit ON the header's line, and it did not. Measured at 1920x1080:
+   the brand, the active tab, the last nav button and the nav row
    itself ALL centre on y=35, and the clock alone centred on y=28 — seven
    pixels above the only line in the row — in 15px regular pure white next to
-   neighbours at 600-800 weight in #e7e9f0. That is why the time looked offset
-   and just "put in": not a spacing tweak, the one element in the
+   neighbours at 600-800 weight in #e7e9f0. The fix is not a spacing tweak: the clock was the one element in the
    header that was not in the header.
    Leaving the flex row is still right (see the z-index note above), so it
    takes the row's geometry with it instead: the same 18px top inset and a
    34px box centred on its content puts the digits on y=35 exactly, and the
    weight/colour are the nav buttons' own. */
-.fs-clock { position: absolute; top: 18px; right: 40px; z-index: 70;
+.fs-clock { position: absolute; top: 18px; right: 40px; z-index: var(--fsz-clock);
   height: 34px; display: flex; align-items: center;
   font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 600;
   letter-spacing: .01em; color: #e7e9f0;
   text-shadow: 0 1px 6px #000c; pointer-events: none;
   transition: opacity .45s ease; }
-/* Requirement: hide the clock while a trailer is playing — but only in the
-   places where it is not wanted.
+/* Hiding the clock during trailers is for the overlay only.
 
-   THE OVERLAY ONLY, and the qualifier is the whole point. Couch plays trailers
+   THE OVERLAY ONLY, and that limit is the whole point. Couch plays trailers
    in three places, and only one of them is a trailer you are watching: the
    Home hero and the detail-page hero both run theirs at `opacity: .6` as
    wallpaper BEHIND the logo, title and facts (that dimming is what makes the
    text readable), and Home is where the couch sits most of the time — hiding
    the clock for those would mean it is almost never on screen, which reverses
-   the card that put it there ("couch mode shows the time, always", w3-tv-clock).
+   the decision that put it there (the couch shows the time, always).
    `.fs-overlay .fs-trailer.on` is the one at full opacity, filling the stage,
-   with nothing else on it. That is the place it is not wanted.
+   with nothing else on it. That is the one place the clock is unwanted.
 
    Asking the DOM rather than remembering: the trailer is torn out from five
    places (overlay close, a new mount, hideLayers, detail close, teardown), and
@@ -93,13 +101,13 @@ body.fs-active #taskbar { display: none !important; }
   padding: 0 4px; border-radius: 5px; background: #ffffff26; color: #fff;
   font-size: 11px; font-weight: 800; }
 
-.fs-stage { position: relative; z-index: 5; flex: 1; min-height: 0; overflow-x: hidden; }
+.fs-stage { position: relative; z-index: var(--fsz-stage); flex: 1; min-height: 0; overflow-x: hidden; }
 
 /* HOME — centered hero spotlight + horizontal shelves */
 .fs-home { display: flex; flex-direction: column; }
-/* `--fs-hero-h` is set by fullscreen.js `fitHome()` only when the approved
-   size would leave the focused shelf's card under the action bar (CO-04: a
-   1280×720 TV — a 1080p set at 150% — cut the Medium card in half). It is a
+/* `--fs-hero-h` is set by fullscreen.js `fitHome()` only when the standard
+   size would leave the focused shelf's card under the action bar (a
+   1280×720 TV, a 1080p set at 150%, cut the Medium card in half). It is a
    px value, never a ratio, and it is also the min-height so the
    240px floor cannot push the shelves back off the screen. Unset, this is
    exactly the 1920×1080 hero (403px there, after the shelves' 50vh). `vh` here is `--zvh`: see couch-scale in fs-input.js. */
@@ -143,35 +151,45 @@ body.fs-active #taskbar { display: none !important; }
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .fs-hero-hint { font-size: 13px; color: #aab0bc; margin: 4px 0 0; }
 .fs-hero-empty { color: #8b8f99; font-size: 20px; }
-/* The hero stays a big ~50% spotlight at ALL times (a deliberate call) — it never
+/* The hero stays a big ~50% spotlight at ALL times (a settled choice) — it never
    collapses, so the focused game's art + trailer are always visible. The trailing
    spacer (padding-bottom) gives the scroller enough room that EVERY shelf,
    including the last, can anchor right under the hero (scrollShelfIntoView), so
    the row above is scrolled fully out of view instead of left as a caption sliver.
    The blank below the last shelf shows the ambient blurred backdrop, not black. */
-/* C1: top room so a focused (scaled-up) top-row card isn't clipped at the
+/* Top room so a focused (scaled-up) top-row card isn't clipped at the
    shelves' top edge / tucked under the hero. */
 .fs-shelves { position: relative; flex: 1; overflow-y: auto; padding: 26px 0 calc(50 * var(--zvh, 1vh)); scrollbar-width: none; }
 .fs-shelves::-webkit-scrollbar { display: none; }
 .fs-shelf { padding: 8px 0 2px; }
 .fs-shelf h3 { margin: 0 0 6px; padding: 0 56px; font-size: 13px; font-weight: 600;
   text-transform: uppercase; letter-spacing: .05em; color: #aeb4c0; }
+/* a row's quiet second fact (such as a controller count on the sofa row) */
+.fs-shelf h3 small { margin-left: 12px; font-size: 12px; font-weight: 500;
+  text-transform: none; letter-spacing: 0; color: #8b92a0; }
+/* The sofa row SLIDES IN when a second controller connects — once,
+   on the paint that brought it, never on a revisit. The SHELF moves, not its
+   cards: a transform keyframe on `.fs-card` would fight the focus lift for the
+   length of the animation (the store's arrival is opacity-only for that
+   reason). The resting shelf has no transform, so reduced motion lands it in
+   place. */
+@keyframes fs-sofa-in { from { opacity: 0; transform: translateX(-64px); } }
+.fs-shelf.fs-sofa.arrive { animation: fs-sofa-in .5s cubic-bezier(.22, .9, .28, 1) both; }
 /* reserve top room for the focused card's scale(1.09)+lift so it isn't clipped
    by the row's overflow-x (which forces overflow-y to clip) under the shelf
    heading; the small negative margin keeps the shelf from growing much. */
-/* Round 9: a couch row guillotined its cards at BOTH viewport edges — a raw
+/* A couch row guillotined its cards at BOTH viewport edges — a raw
    clip, no fade, no chevron (measured: one partially-cut card on every row,
-   `mask: none`). Desktop shelves have had an edge fade since round 7; the
+   `mask: none`). Desktop shelves have had an edge fade for a long time; the
    10-foot ones never got it. Both ends, because a couch row centres the
    focused card and so scrolls in from the left as well. */
 /* The edge fade must be fully opaque before the widest a FOCUSED card can
    reach, or the first card of a row is dimmed at its own left edge the moment
    you land on it — ring and all. Measured at 1920×1080: a resting card starts
    at the 56px padding and the focus scale grows it left to x=44, while the
-   mask only reached full opacity at 46 — reported with a screenshot as
-   card clipping on hover. 32px clears 44 with room, and the fade still does its
-   job for cards scrolling in from off-screen (round 17).
-   Same idea as the desktop shelves' reserve, one axis over: a row reserves what its cards paint
+   mask only reached full opacity at 46. 32px clears 44 with room, and the fade still does its
+   job for cards scrolling in from off-screen.
+   Same idea as the vertical lift reserve, one axis over: a row reserves what its cards paint
    outside themselves — here horizontally, and against a MASK rather than a
    clip. */
 .fs-row { display: flex; gap: 30px; overflow-x: auto;
@@ -188,21 +206,56 @@ body.fs-active #taskbar { display: none !important; }
 .fs-ctrlpill.ctrl-partial { color: #f4d488; } .fs-ctrlpill.ctrl-partial svg { color: #f2c14e; }
 .fs-ctrlpill.ctrl-none { color: #ff9d9d; background: #3a0d0d80; } .fs-ctrlpill.ctrl-none svg { color: #ff7a7a; }
 .fs-ctrlpill.ctrl-unknown { color: #c2c7d2; } .fs-ctrlpill.ctrl-unknown svg { color: #aab0bc; }
+/* The "Update waiting" pill: the controller pill's shape, a quiet blue — it
+   follows that pill (fullscreen.js paintUpdatePill). Not a button. */
+.fs-updpill { color: #c9d6f0; } .fs-updpill svg { color: #8fb0e8; }
+.fs-dp-head .fs-updpill { margin-left: 8px; }
 
 /* LIBRARY / filtered tabs — cover wall + live detail panel */
 .fs-wallview { display: flex; height: 100%; }
+/* the Shelf drawn on the wall fills the stage under any subwall title */
+.fs-shelfview { flex-direction: column; }
+.fs-shelfhost { flex: 1; min-height: 0; position: relative; }
 .fs-wall { flex: 1; overflow-y: auto; padding: 30px 56px 60px; display: grid;
   /* a FIXED track and a FIXED row, both from the card-size setting's px value
      — the slack goes in the gaps and justify-content */
   grid-template-columns: repeat(auto-fill, var(--fs-cw, 256px));
   grid-auto-rows: var(--fs-ch, 384px);
   gap: 40px 34px; align-content: start; justify-content: center; scrollbar-width: none;
-  /* R2: keep the focused (scaled-up) card clear of the top/bottom scroll edges so
+  /* Keep the focused (scaled-up) card clear of the top/bottom scroll edges so
      scrollIntoView never clips its hover ring under the nav. */
   scroll-padding-top: 34px; scroll-padding-bottom: 50px; }
 .fs-wall::-webkit-scrollbar { display: none; }
+/* A GROUPED wall — the same grid per group, each under a
+   heading. The scroll box stays `#fs-wall`; the groups are block children. */
+.fs-wall.fs-wall-groups { display: block; }
+.fs-wall-part { display: grid; grid-template-columns: repeat(auto-fill, var(--fs-cw, 256px));
+  grid-auto-rows: var(--fs-ch, 384px); gap: 40px 34px; align-content: start;
+  justify-content: center; margin-bottom: 26px; }
+.fs-wall-head { display: flex; align-items: baseline; gap: 14px; margin: 26px 0 16px;
+  font-size: 26px; font-weight: 600; line-height: 1.2; color: #e8ecf6; }
+.fs-wall-head b { font-weight: 500; font-size: 18px; color: #9aa6bf; }
+/* The Collections page — rows of art, name and count (no grid, no lift). */
+.fs-collsview { overflow: hidden; }
+.fs-colls { height: 100%; box-sizing: border-box; overflow-y: auto; scrollbar-width: none;
+  padding: 64px 56px 60px; display: flex; flex-direction: column; gap: 14px; }
+.fs-colls::-webkit-scrollbar { display: none; }
+.fs-coll-row { display: flex; align-items: center; gap: 22px; flex: 0 0 auto; height: 96px;
+  padding: 0 26px 0 0; border: 0; border-radius: 14px; background: #1b1f2a; color: #e8ecf6;
+  font: inherit; text-align: left; cursor: pointer; outline: 3px solid transparent; outline-offset: 3px; }
+.fs-coll-row.focus { outline-color: var(--fs-ring, #8c6bdf); }
+.fs-coll-thumb { width: 170px; height: 96px; flex: 0 0 auto; object-fit: cover; border-radius: 14px 0 0 14px; }
+.fs-coll-none { background: #262c3b; display: block; }
+.fs-coll-name { flex: 1; min-width: 0; font-size: 24px; font-weight: 600; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
+.fs-coll-count { font-size: 18px; font-weight: 500; color: #9aa6bf; white-space: nowrap; }
+/* A ticked card (Pick several). A ring and a tick mark, nothing that moves. */
+.fs-card.picked { outline: 4px solid var(--fs-ring, #8c6bdf); outline-offset: 4px; }
+.fs-card.picked::after { content: "\2713"; position: absolute; top: 12px; left: 12px;
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--fs-ring, #8c6bdf); color: #fff; font-size: 20px; font-weight: 700; }
 /* `--fs-det-w`: fullscreen.js fitWall() narrows the panel (px, never below 280)
-   only when that buys the wall a whole column — 1280 wide, Medium (r35). */
+   only when that buys the wall a whole column — 1280 wide, Medium. */
 .fs-detail { flex: 0 0 var(--fs-det-w, 380px); padding: 28px 44px 28px 20px; display: flex; flex-direction: column;
   justify-content: center; gap: 12px; }
 .fs-det-logo { max-width: min(320px, 100%); max-height: 130px; }
@@ -213,18 +266,18 @@ body.fs-active #taskbar { display: none !important; }
 
 /* SEARCH — live results + on-screen keyboard */
 .fs-searchview { display: flex; flex-direction: column; height: 100%; }
-/* C12: results fill the space above the keyboard in 2+ rows (smaller cards, no crop) */
+/* Results fill the space above the keyboard in 2+ rows (smaller cards, no crop) */
 .fs-search-top { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 56px 0; }
 .fs-search-box { display: flex; align-items: center; gap: 12px; font-size: 26px; color: #fff;
   padding: 6px 0 14px; }
 .fs-search-box i { color: #8b8f99; font-style: normal; }
 .fs-search-results { display: flex; gap: 16px; flex-wrap: wrap; align-content: flex-start;
   flex: 1; min-height: 0; overflow-y: auto; margin-top: 6px; scrollbar-width: none;
-  /* R3.2: the focused card scales up — give the scroller room top/bottom (and
+  /* The focused card scales up — give the scroller room top/bottom (and
      scroll-padding) so an edge card's enlarged ring isn't clipped by the search
      box above or the keyboard below. 24px on top: a focused 264px card reaches
      0.045·264 + 4.36px above itself plus a 6.5px halo — 22.8px — and the 18px
-     this had cut the first row's outline flat (round 26). */
+     this had cut the first row's outline flat. */
   padding: 24px 6px 16px; scroll-padding: 26px 0 30px; }
 .fs-search-results::-webkit-scrollbar { display: none; }
 /* Deliberately NOT on the card-size setting: these are sized to fit two-plus
@@ -233,7 +286,19 @@ body.fs-active #taskbar { display: none !important; }
    off the bottom of the screen. */
 .fs-searchview .fs-search-results .fs-card { width: var(--fs-res-w, 176px);
   height: var(--fs-res-h, 264px); }   /* px from fitSearch() on a short TV */
-/* C11/R3: a clean grid keyboard, 10-foot sized, CENTERED on screen (rows stay
+/* A search hit that is a place, a Settings row or a wishlist row — the
+   same card size as a game, a plain panel instead of art (no hover rule of its own). */
+.fs-search-results .fs-hit { display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px; padding: 12px; box-sizing: border-box; overflow: hidden;
+  background: #ffffff14; color: #e7e9f0; text-align: center; }
+.fs-hit-ico { color: #c9ccd6; }
+/* a long Settings title keeps to three lines and its line to two, so the tile
+   never spills out of its own box on a 720-pixel TV (the card is ~195px there) */
+.fs-hit-t, .fs-hit-s { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+  text-align: center; }
+.fs-hit-t { font-size: 18px; line-height: 1.2; -webkit-line-clamp: 3; }
+.fs-hit-s { font-size: 14px; line-height: 1.25; color: #8b8f99; -webkit-line-clamp: 2; }
+/* A clean grid keyboard, 10-foot sized, CENTERED on screen (rows stay
    left-aligned within the centered block — fit-content + auto margins). */
 .fs-keyboard { padding: 14px 0 28px; display: flex; flex-direction: column; gap: 10px;
   align-items: flex-start; width: fit-content; margin: 0 auto; }
@@ -243,7 +308,7 @@ body.fs-active #taskbar { display: none !important; }
 .fs-key.fn { min-width: 92px; color: #c8cdd8; font-size: 17px; }
 .fs-key.space { min-width: 360px; }
 .fs-key.focus { background: var(--accent, #8c6bdf); color: #fff; outline: 3px solid var(--accent-soft); }
-/* C10: full-screen genre grid */
+/* Full-screen genre grid */
 /* Same rule, smaller card: the focused tile lifts 2px and paints a 3px outline
    outside itself, and this box scrolls by `scrollIntoView` too. */
 .fs-genres { padding: 30px 64px; overflow-y: auto; scrollbar-width: none;
@@ -258,29 +323,118 @@ body.fs-active #taskbar { display: none !important; }
 .fs-genre-tile { display: flex; align-items: center; justify-content: space-between; padding: 0 22px;
   border-radius: 14px; border: 0; background: var(--surface-2); color: #e6e9f0; font-size: 20px;
   font-weight: 600; cursor: pointer; text-align: left; }
-.fs-genre-tile .fs-genre-count { color: #8b8f99; font-size: 15px; font-weight: 500; }
+/* A long name wraps to two lines and stops there (the tile is 66 px, so a third
+   line ran past its bottom edge); the count keeps its own width and a 14 px gap,
+   and never shrinks into the name. */
+.fs-genre-tile .fs-genre-name { flex: 1; min-width: 0; line-height: 1.15;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fs-genre-tile .fs-genre-count { flex: none; margin-left: 14px; color: #8b8f99; font-size: 15px; font-weight: 500; }
 .fs-genre-tile.focus { background: var(--accent, #8c6bdf); color: #fff;
   outline: 3px solid var(--accent-soft); transform: translateY(-2px); }
 .fs-genre-tile.focus .fs-genre-count { color: #ffffffcc; }
 
 /* QUICK MENU (generic list overlay). Its `hidden` is honoured by the one global
    `[hidden] { display: none !important }` in tokens-and-base.css — the
-   per-component copy that used to sit here (Session 18's "sat in the face"
-   fix) was the seventh such patch and is gone. */
-.fs-list-ov { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #000a; }
+   per-component copy that used to sit here was a redundant patch and is gone. */
+.fs-list-ov { position: absolute; inset: 0; z-index: var(--fsz-sheet); display: grid; place-items: center; background: #000a; }
 .fs-list-card { background: var(--panel-solid, #1a1c22); border-radius: 16px; padding: 22px;
   min-width: 340px; max-height: calc(78 * var(--zvh, 1vh)); overflow-y: auto; box-shadow: 0 30px 80px #000c; }
 .fs-list-card h2 { margin: 0 0 14px; font-size: 20px; }
 .fs-list-item { display: block; width: 100%; text-align: left; font-size: 16px; padding: 12px 16px;
   border-radius: 10px; border: 0; cursor: pointer; color: #e7e9f0; background: transparent; }
 .fs-list-item.focus { background: var(--accent, #8c6bdf); color: #fff; }
+/* The power lines: a group under a hairline at the bottom of the
+   menu, each HELD to confirm while a ring fills. The ring is the line's own
+   progress, drawn from `--hold` (0..1) that the couch poll writes for the
+   second a hold lasts — not an animation, so reduced motion still shows how
+   far along it is. It sits at the right edge inside the line's own padding,
+   so a power line is exactly as tall as every other line. */
+.fs-list-sep { height: 1px; margin: 10px 8px; background: #ffffff1f; }
+.fs-list-note { margin: 0 16px 6px; font-size: 14px; line-height: 1.35; color: var(--warn); }
+.fs-list-item.fs-hold { display: flex; align-items: center; gap: 14px; }
+.fs-hold-ring { flex: none; margin-left: auto; width: 18px; height: 18px; opacity: 0; }
+.fs-list-item.fs-hold.focus .fs-hold-ring { opacity: 1; }
+.fs-hold-ring svg { display: block; width: 18px; height: 18px; transform: rotate(-90deg); }
+.fs-hold-ring circle { fill: none; stroke-width: 3; }
+.fs-hold-ring .track { stroke: #ffffff47; }
+.fs-hold-ring .fill { stroke: #fff; stroke-dasharray: 100;
+  stroke-dashoffset: calc((1 - var(--hold, 0)) * 100); }
+/* a game is running: the line is there, says nothing to press, and does nothing */
+.fs-list-item.fs-hold.blocked { color: #737885; cursor: default; }
+.fs-list-item.fs-hold.blocked.focus { background: var(--surface-2); color: #a3a8b3; }
+
+/* THE DRAWERS (the Guide). Both are layers over the header and
+   the stage, under the clock; each stops ABOVE the action bar (--fs-bar-h is
+   written by renderActbar), so the bar's hints stay readable. A tap beside a
+   drawer is B. Nothing here lifts or glows: a focus is a fill, not a shadow. */
+.fs-nav-ov { position: absolute; top: 0; left: 0; right: 0; bottom: var(--fs-bar-h, 0px);
+  z-index: var(--fsz-sheet); display: flex; background: #0006; }
+/* while the drawer is open the tab row is hidden, not dimmed: a dimmed label
+   ran past the drawer's right edge at 1280 wide (a clipped letter peeked out) */
+.fs2:has(> #fs-nav-ov:not([hidden])) .fs-tabs { visibility: hidden; }
+.fs-nav-drawer { flex: none; width: 430px; height: 100%; box-sizing: border-box; display: flex;
+  flex-direction: column; background: var(--panel-solid, #1a1c22); box-shadow: 0 30px 80px #000c; }
+.fs-nav-head { flex: none; display: flex; align-items: center; gap: 12px; height: 76px; padding: 0 22px;
+  box-sizing: border-box; white-space: nowrap; overflow: hidden; }
+.fs-nav-word { font-size: 22px; font-weight: 800; color: var(--accent, #8c6bdf); }
+.fs-nav-head h2 { margin: 0 0 0 6px; font-size: 20px; }
+.fs-nav-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 16px; box-sizing: border-box; }
+.fs-nav-sec { margin: 18px 10px 6px; font-size: 12px; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: #8e95a3; }
+.fs-nav-item { display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box;
+  padding: 10px 14px; border: 0; border-radius: 12px; background: transparent; color: #e7e9f0;
+  text-align: left; cursor: pointer; }
+.fs-nav-item.focus { background: var(--accent, #8c6bdf); color: #fff; }
+.fs-nav-ico { flex: none; width: 36px; height: 36px; display: grid; place-items: center;
+  border-radius: 10px; background: #ffffff12; }
+.fs-nav-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fs-nav-name { font-size: 16px; font-weight: 700; }
+.fs-nav-line { font-size: 13px; color: #9aa0ad; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-nav-item.focus .fs-nav-line { color: #ffffffd9; }
+.fs-nav-count { flex: none; font-size: 15px; color: #b6bcc8; }
+.fs-nav-badge { flex: none; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box;
+  border-radius: 11px; background: var(--accent, #8c6bdf); color: #fff; font-size: 12px; line-height: 22px; text-align: center; }
+.fs-nav-badge.dot { min-width: 0; width: 9px; height: 9px; padding: 0; }
+.fs-nav-preview { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-end;
+  padding: 48px 56px; box-sizing: border-box; overflow: hidden; }
+.fs-nav-art { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: .6; }
+.fs-nav-preview::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, #000d, #0000 62%); }
+.fs-nav-pv-txt { position: relative; z-index: 1; min-width: 0; }
+.fs-nav-kicker { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #b6bcc8; }
+.fs-nav-pv-txt h3 { margin: 6px 0 8px; font-size: 56px; font-weight: 800; line-height: 1.05; }
+.fs-nav-pv-txt p { margin: 0 0 6px; font-size: 20px; color: #d6dae3; }
+.fs-nav-note { color: var(--warn, #e5b84d); }
+
+.fs-list-ov.fs-quick { top: 0; left: 0; right: 0; bottom: var(--fs-bar-h, 0px); display: flex;
+  justify-content: flex-end; background: #0006; }
+.fs-list-ov.fs-quick .fs-list-card.fs-quick-drawer { width: 440px; height: 100%; min-width: 0;
+  max-height: none; box-sizing: border-box; border-radius: 0; padding: 0 20px 20px; overflow-y: auto;
+  box-shadow: 0 30px 80px #000c; }
+.fs-quick-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px;
+  height: 76px; margin: 0 -20px 14px; padding: 0 20px; box-sizing: border-box; background: var(--panel-solid, #1a1c22); }
+.fs-quick-word { font-size: 22px; font-weight: 800; color: var(--accent, #8c6bdf); }
+.fs-quick-head h2 { margin: 0 0 0 6px; font-size: 20px; }
+.fs-quick-card { margin: 0 0 12px; padding: 14px 16px; box-sizing: border-box; border-radius: 14px; background: #ffffff0d; }
+.fs-quick-card h3 { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: #9aa0ad; }
+.fs-quick-now { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.fs-quick-now img { flex: none; width: 96px; height: 54px; object-fit: cover; border-radius: 8px; }
+.fs-quick-now b { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-quick-now span { font-size: 13px; color: #9aa0ad; }
+.fs-quick-muted { margin: 0; font-size: 14px; color: #9aa0ad; }
+.fs-quick-bat { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+.fs-quick-bat .bi { flex: 1; height: 10px; border-radius: 6px; background: #ffffff1f; overflow: hidden; }
+.fs-quick-bat .bi i { display: block; height: 100%; border-radius: 6px; background: #5fd28a; }
+.fs-quick-bat.low .bi i { background: #e5484d; }
+.fs-quick-bat span { font-size: 13px; color: #9aa0ad; }
+.fs-quick-note { margin: 0 0 8px; font-size: 14px; }
+.fs-quick-note span { display: block; font-size: 13px; color: #9aa0ad; }
 
 /* action bar (controller glyph hints) */
 /* The wall scrolls behind this bar, and at #0008 the covers showed straight
-   through it — the second row read as sheared rather than scrolled under
-   (round 9). Opaque enough to be a floor, with a short fade above it so
+   through it — the second row read as sheared rather than scrolled under. Opaque enough to be a floor, with a short fade above it so
    the wall passes under rather than stopping dead. */
-.fs-actbar { position: relative; z-index: 6; display: flex; gap: 20px; align-items: center;
+.fs-actbar { position: relative; z-index: var(--fsz-chrome); display: flex; gap: 20px; align-items: center;
   padding: 12px 40px; background: #05060af2; backdrop-filter: blur(8px);
   font-size: 13px; color: #aab0bc; }
 .fs-actbar::before { content: ""; position: absolute; left: 0; right: 0;
@@ -321,6 +475,15 @@ body.fs-active #taskbar { display: none !important; }
 .fs-dp-btn[disabled] { opacity: .5; cursor: default; }
 .fs-dp-btn.fs-dp-foc { outline-color: #fff; box-shadow: 0 0 0 4px var(--accent-soft); transform: translateY(-1px); }
 .fs-dp-body { padding: 22px 64px 64px; }
+/* The sections under the hero. Rows stack with room between them and
+   stay their own width (a pad row is one button, not a stretched bar). */
+.fs-dp-sec-block { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 26px; }
+.fs-dp-sec-block > .fs-dp-row { align-self: flex-start; }
+.fs-dp-row[aria-disabled="true"] { opacity: .5; }
+.fs-dp-sech { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: #aeb4c0; margin: 0 0 4px; font-weight: 600; }
+.fs-dp-hours { font-size: 20px; color: #e6e9f0; margin: 0; }
+.fs-dp-hours span { font-size: 15px; color: #aeb4c0; margin-left: 12px; }
+.fs-dp-story { margin: 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.7; color: #d6dae3; }
 .fs-dp-summary { font-size: 18px; line-height: 1.6; color: #d6dae3; max-width: 1000px; margin: 0 0 22px; }
 .fs-dp-extras { display: flex; flex-direction: column; gap: 26px; }
 .fs-dp-chips { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -328,29 +491,29 @@ body.fs-active #taskbar { display: none !important; }
 .fs-dp-sec h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .05em; color: #aeb4c0; margin: 0 0 12px; }
 .fs-dp-achbar { height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; max-width: 520px; }
 .fs-dp-achbar span { display: block; height: 100%; background: var(--accent, #8c6bdf); }
-/* reserve room for the focus ring + slight scale (the strip clips overflow-y,
-   same mechanism as the hover-lift budget; negative margins keep layout put) —
+/* reserve room for the focus ring + slight scale (the strip clips overflow-y;
+   negative margins keep layout put) —
    10px on BOTH sides: a focused tile paints scale(1.03) plus a 5px ring,
    ~8.6px past a 240px DLC tile, and the 6px this had below cut its bottom
-   edge (round 26). The -4px bottom margin keeps the page where it was. */
+   edge. The -4px bottom margin keeps the page where it was. */
 .fs-dp-shots { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none;
   padding: 10px; margin: -10px -10px -4px; }
 .fs-dp-shots::-webkit-scrollbar { display: none; }
 .fs-dp-shots img { height: 200px; border-radius: 10px; flex: 0 0 auto; background: var(--surface-2);
   cursor: pointer; outline: 3px solid transparent; transition: outline-color .12s, transform .12s; }
 .fs-dp-shots .fs-dp-dlc { height: 240px; }
-/* C4: text DLC tile (no cover art) */
+/* Text DLC tile (no cover art) */
 .fs-dp-shots .fs-dp-dlc-text { width: 170px; display: flex; align-items: center; justify-content: center;
   text-align: center; padding: 14px; color: #d2d6df; font-weight: 600; }
 .fs-dp-shots img.fs-dp-foc { outline-color: var(--accent, #8c6bdf);
   box-shadow: 0 0 0 5px var(--accent-soft); transform: scale(1.03); }
 
 /* screenshot lightbox (controller/mouse: A/click opens, B/Esc/click closes) */
-.fs-shotbox { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center;
+.fs-shotbox { position: absolute; inset: 0; z-index: var(--fsz-shot); display: grid; place-items: center;
   background: #000e; cursor: pointer; }
 .fs-shotbox img { max-width: 92%; max-height: 88%; border-radius: 10px; box-shadow: 0 30px 90px #000; }
-/* The card size is a couch SETTING (☰ → Card size: Small/Medium/Large,
-   idea-couch-card-size). fullscreen.js writes --fs-cw/--fs-ch on `.fs2` as a
+/* The card size is a couch SETTING (☰ → Card size: Small/Medium/Large).
+   fullscreen.js writes --fs-cw/--fs-ch on `.fs2` as a
    plain px string from couch-prefs.CARD_SIZES — a computed pixel value handed
    to CSS, exactly as --fit-w/--fit-h do for the desktop shelves, so every
    track stays an explicit length. The fallbacks are the Medium
@@ -364,7 +527,7 @@ body.fs-active #taskbar { display: none !important; }
   box-shadow: 0 8px 22px #0007; outline: 3px solid transparent;
   transition: transform .14s ease, box-shadow .14s, outline-color .14s; }
 .fs-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* The couch Store while it fetches (stop 83): placeholder cards wearing the
+/* The couch Store while it fetches: placeholder cards wearing the
    real card's classes, so their size IS the card size setting, never a guess.
    The shimmer is the app's one `.skel`. Opacity-only arrival below: a transform
    keyframe would fight the focus lift for the length of the animation. */
@@ -379,8 +542,8 @@ body.fs-active #taskbar { display: none !important; }
 .fs-card.wide { width: var(--fs-cww, 466px); height: var(--fs-cwh, 262px); }
 .fs-card.wide .fs-card-cap { opacity: 1; }
 .fs-wide-cap { opacity: 1 !important; font-size: 16px; }
-/* C8/R3: keep the logo fully inside the wide card (was cropping, e.g. Lantern Drift
-   showing "ANTERN DRI", Pocket Comet "POCKET COME"). It's an <img>, so `.fs-card img {width/height
+/* Keep the logo fully inside the wide card (it was cropping the lettering).
+   It's an <img>, so `.fs-card img {width/height
    100%; object-fit:cover}` was OUT-SPECIFYING this and cover-cropping the logo —
    target `img.fs-wide-logo` so auto-size + contain actually win. */
 .fs-card img.fs-wide-logo { position: absolute; left: 16px; bottom: 14px; z-index: 3;
@@ -396,9 +559,9 @@ body.fs-active #taskbar { display: none !important; }
   color: var(--text-dim); background: linear-gradient(160deg, var(--surface-3), var(--surface-1)); }
 /* The right padding is the CONTROLLER BADGE's footprint (30px + 8px inset).
    Without it the badge sits on top of the last few characters and the title
-   reads "Clockwork Captain: Echoes of the De" — cut mid-word with the ellipsis
-   hidden UNDER the badge. That was reported as a text-clipping bug in round 9
-   and it never was one: the caption ellipsised correctly, out of sight. */
+   reads cut mid-word, with the ellipsis
+   hidden UNDER the badge. That looked like a text-clipping bug, and it never
+   was one: the caption ellipsised correctly, out of sight. */
 .fs-card-cap { position: absolute; left: 0; right: 0; bottom: 0;
   padding: 26px 46px 9px 10px;
   font-size: 13px; font-weight: 600; color: #fff; opacity: 0;
@@ -406,13 +569,13 @@ body.fs-active #taskbar { display: none !important; }
 .fs-card-cap span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fs-card-badge { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600;
   padding: 3px 8px; border-radius: 999px; background: #000000b3; color: #e7b04b; }
-/* Verify-2: ring keyed off --fs-ring (stable user accent), NOT --accent which the
+/* Ring keyed off --fs-ring (stable user accent), NOT --accent which the
    debounced art-wash rewrites per game — so the neon recolours instantly on move. */
 .fs-card.focus { transform: scale(1.09) translateY(-4px); outline-color: var(--fs-ring, #8c6bdf);
   box-shadow: 0 22px 56px #000c, 0 0 0 6px color-mix(in srgb, var(--fs-ring, #8c6bdf) 30%, transparent);
   z-index: 6; }
 .fs-card.focus .fs-card-cap { opacity: 1; }
-/* C5: trailing "Show all" tile + the sub-wall title shown when opened */
+/* Trailing "Show all" tile + the sub-wall title shown when opened */
 .fs-showall { display: flex; align-items: center; justify-content: center;
   background: var(--surface-2); border: 1.5px dashed #ffffff33; }
 .fs-showall .fs-showall-inner { display: flex; flex-direction: column; align-items: center;
@@ -421,7 +584,7 @@ body.fs-active #taskbar { display: none !important; }
 .fs-subwall-title { position: absolute; top: 14px; left: 56px; z-index: 4; margin: 0;
   font-size: 24px; font-weight: 700; color: #fff; text-shadow: 0 2px 12px #000; }
 .fs-wallview.subwall .fs-wall { padding-top: 52px; }   /* room for the title above the grid */
-/* C7: collection cards on the couch Home Collections row */
+/* Collection cards on the couch Home Collections row */
 .fs-collcard .fs-coll-shade { position: absolute; inset: 0;
   background: linear-gradient(transparent 38%, #000d); }
 .fs-coll-cap { position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 3; color: #fff; }
@@ -478,15 +641,42 @@ body.fs-active #toasts { top: 132px; right: 40px; }   /* the clock's column */
 .fs-card.kbd-only .fs-card-cap { opacity: 1; }   /* name stays readable */
 
 .fs-empty { padding: 50px 56px; color: var(--text-dim); font-size: 20px; }
-.fs-overlay { position: absolute; inset: 0; z-index: 10; overflow: hidden; }
+/* The price-currency line on Store and Wishlist: one plain line above the shelves. */
+.fs-region { margin: 0; padding: 10px 56px 0; color: var(--text-dim); font-size: 15px; }
+
+/* Wishlist game page: the art on the left, the facts and the three actions beside it. */
+.fs-wg-body { display: flex; gap: 48px; padding: 40px 56px; align-items: flex-start; }
+.fs-wg-art { margin: 0; flex: none; width: 280px; height: 380px; border-radius: 10px; overflow: hidden; background: rgba(255, 255, 255, 0.04); }
+.fs-wg-art img, .fs-wg-art .ph { display: block; width: 280px; height: 380px; object-fit: cover; }
+.fs-wg-text { min-width: 0; flex: 1; }
+.fs-wg-text h2 { margin: 0 0 8px; font-size: 34px; }
+.fs-wg-meta, .fs-wg-alert, .fs-wg-verdict, .fs-wg-low { margin: 4px 0; color: var(--text-dim); font-size: 17px; }
+.fs-wg-price { margin: 12px 0 4px; font-size: 30px; font-weight: 700; }
+.fs-wg-actions { list-style: none; margin: 24px 0 0; padding: 0; }
+.fs-wg-act { max-width: 460px; margin: 0 0 10px; padding: 12px 18px; border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06); font-size: 20px; }
+.fs-wg-act.focus { outline: 3px solid var(--fs-ring, #8c6bdf); outline-offset: 2px; }
+
+/* Stats chapters: a picture first, the numbers beside it as plain lines. */
+.fs-ch { display: flex; gap: 48px; padding: 40px 56px; align-items: center; }
+.fs-ch-art { margin: 0; flex: none; width: 280px; height: 380px; }
+.fs-ch-pic { display: block; width: 280px; height: 380px; object-fit: cover; border-radius: 10px; }
+.fs-ch-text { min-width: 0; flex: 1; }
+.fs-ch-n { margin: 0; color: var(--text-dim); font-size: 15px; }
+.fs-ch-text h2 { margin: 6px 0 12px; font-size: 36px; }
+.fs-ch-lines { list-style: none; margin: 0; padding: 0; font-size: 20px; }
+.fs-ch-lines li { margin: 6px 0; }
+.fs-ch-covers { display: flex; gap: 10px; margin-top: 22px; }
+.fs-ch-cover { display: block; width: 84px; height: 118px; object-fit: cover; border-radius: 6px; }
+.fs-overlay { position: absolute; inset: 0; z-index: var(--fsz-overlay); overflow: hidden; }
 .fs-ov-bg { position: absolute; inset: 0; background-size: cover; background-position: center;
   transform: scale(1.04); }
-/* C2: trailer fills the screen (full opacity, not a dim backdrop) */
+/* Trailer fills the screen (full opacity, not a dim backdrop) */
 .fs-overlay .fs-trailer.on { opacity: 1; }
-/* R3.3: a discoverable "Y · Unmute" pill on the trailer (overlay + detail). Fades
+/* A discoverable "Y · Unmute" pill on the trailer (overlay + detail). Fades
    in with the trailer; the icon/label flip with the mute state. */
 /* Sits BELOW the clock, which now owns the top-right corner on its own
-   layer (w3-tv-clock). Both were at top ~20px right ~24-40px. */
+   layer. Both were at top ~20px right ~24-40px. */
 .fs-mute-hint { position: absolute; top: 56px; right: 24px; z-index: 5;
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px;
   border-radius: 999px; background: #000000a6; color: #fff; font-size: 14px; font-weight: 600;
@@ -510,7 +700,7 @@ body.fs-active #toasts { top: 132px; right: 40px; }   /* the clock's column */
   filter: drop-shadow(0 3px 14px #000a); }
 /* ONE favourite chip for every couch surface that describes a game — the hero,
    the wall's detail panel, the overlay bar and the in-couch detail page. It was
-   `.fs-ov-fav`, overlay-only, until the pad could toggle the heart (round 19)
+   `.fs-ov-fav`, overlay-only, until the pad could toggle the heart
    and four surfaces suddenly had to show the same fact. */
 .fs-fav-chip { display: inline-flex; align-items: center; gap: 6px;
   font-size: 13px; font-weight: 600; color: #ff6b88; }
@@ -525,7 +715,7 @@ body.fs-active #toasts { top: 132px; right: 40px; }   /* the clock's column */
   display: inline-flex; align-items: center; gap: 8px; }
 .fs-ov-more:hover { background: #ffffff30; }
 
-/* ---- Couch by touch (r35: MSI Claw, Legion Go, ROG Ally) -------------------
+/* ---- Couch by touch (MSI Claw, Legion Go, ROG Ally) -------------------
    A handheld's screen is a touchscreen, and couch is its natural home. Two
    things hold everywhere: a pinch must not zoom the whole UI (WebView2 leaves
    pinch-zoom on, and there is no Ctrl+0 on a handheld to undo it), and a long
@@ -536,7 +726,7 @@ body.fs-active #toasts { top: 132px; right: 40px; }   /* the clock's column */
    that grew sideways turned the first tap on "B Back" into a tap on "LT
    Favorite" (measured). Hit areas grow with an invisible ::after, every pill
    starts where its hint started and fits the bar's old height, and the
-   overlay's Back floats in a corner nothing else uses. The TV's approved look
+   overlay's Back floats in a corner nothing else uses. The TV's standard look
    is untouched: without `.touch` nothing below applies. */
 .fs2 { touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
 /* The hint row's items are buttons (they do what the pad button they name
@@ -551,7 +741,7 @@ button.fs-act { padding: 0; border: 0; background: none; color: inherit; font: i
   border-radius: 999px; background: #ffffff14; color: #e7e9f0; }
 .fs2.touch button.fs-act:active { background: #ffffff2e; }
 /* finger-sized (44px) hit areas, drawn by nothing. `.fs-tabs` clips to its
-   padding box (overflow: hidden keeps one line of tabs, CO-04), so it lends
+   padding box (overflow: hidden keeps one line of tabs), so it lends
    its buttons 6px of padding and takes it back in margin. */
 .fs2.touch .fs-tabs { padding-top: 6px; padding-bottom: 6px; margin-top: -6px; margin-bottom: -6px; }
 .fs2.touch .fs-tabs button, .fs2.touch .fs-navbtn, .fs2.touch .fs-mute-hint,
@@ -570,3 +760,118 @@ button.fs-act { padding: 0; border: 0; background: none; color: inherit; font: i
   font-weight: 600; align-items: center; gap: 8px; backdrop-filter: blur(4px); }
 .fs2.touch .fs-ov-back { display: inline-flex; }
 .fs-ov-back .fs-gly { background: #ffffff33; }
+
+/* ---- a dialogs.js question asked INSIDE couch: a layer over
+   the stage, painted in `.fs2`, answered by the pad, keys and taps ---- */
+.fs-ask-ov { position: absolute; inset: 0; z-index: var(--fsz-sheet); display: grid;
+  place-items: center; background: #000a; }
+.fs-ask-card { background: var(--panel-solid, #1a1c22); border-radius: 16px; padding: 22px;
+  min-width: 420px; max-width: 760px; }
+.fs-ask-card h2 { margin: 0 0 14px; font-size: 20px; }
+.fs-ask-items { margin: 0 0 12px; padding-left: 18px; color: var(--text-dim); }
+.fs-ask-preview { display: block; width: 100%; height: 240px; object-fit: contain;
+  border-radius: 10px; margin-bottom: 12px; }
+.fs-ask-swatches { display: grid; grid-template-columns: repeat(6, 56px); gap: 12px; margin: 8px 0 4px; }
+.fs-ask-sw { width: 56px; height: 56px; border-radius: 12px; border: 0; }
+.fs-ask-card .dlg-input { width: 100%; min-height: 44px; font-size: 18px; margin-top: 8px; }
+.fs-ask-row { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
+.fs-ask-btn { min-height: 44px; padding: 0 20px; border-radius: 10px; border: 0;
+  background: var(--surface-2); color: var(--text); font-size: 18px; }
+.fs-ask-btn.primary { background: var(--accent-soft); }
+.fs-ask-btn.focus, .fs-ask-sw.focus, .fs-ask-card .dlg-input:focus {
+  outline: 3px solid var(--fs-ring, var(--accent)); outline-offset: 3px; }
+
+/* ---- Settings → Couch mode → Choose and preview… (couch-layout-picker.js) ---- */
+/* .modal.dlg caps every dialog at 440px (loading-and-dialogs.css); the chooser
+   sets its own width in px (couch-layout-picker.js fitStage) */
+.modal.dlg.lp-modal { max-width: none; }
+.lp { display: flex; gap: 20px; align-items: flex-start; }
+.lp-cards { display: flex; flex-direction: column; gap: 10px; width: 240px; flex: none; }
+.lp-card { display: flex; flex-direction: column; gap: 4px; text-align: left; width: 240px;
+  padding: 12px 14px; border-radius: 12px; border: 2px solid transparent;
+  background: var(--surface-2); color: var(--text); }
+.lp-card.on { border-color: var(--accent); }
+.lp-card span { color: var(--text-dim); font-size: 13px; }
+.lp-stage { position: relative; overflow: hidden; flex: none; border-radius: 12px; background: #000; }
+.lp-frame { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+.lp-note { margin: 8px 0 0; }
+.couch-layout-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0; }
+
+/* The chips beside the clock (chrome.js): the PC's battery,
+   the running task, the game now playing. Inert — no hit area, so touch moves
+   nothing. Guide and Bands keep their header (Search, Menu) and the clock across
+   the top, so the chips take a status line beneath them, right-aligned (84 px is
+   below the header's buttons and above the hero); Rail puts them in its foot.
+   Red is the controller pill's own red, at 15 % and under (battery-derive LOW_AT). */
+.fs2 > .fs-chrome-chips { position: absolute; top: 84px; right: 40px; z-index: var(--fsz-clock);
+  height: 22px; display: flex; align-items: center; justify-content: flex-end; gap: 14px; max-width: 46%;
+  font-size: 14px; color: #9aa0ad; white-space: nowrap; }
+.fs-chrome-chips .fs-pcbatt { font-variant-numeric: tabular-nums; color: #c9cdd6; }
+.fs-chrome-chips .fs-pcbatt.low { color: #e5484d; font-weight: 600; }
+.fs-chrome-chips .fs-chip { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fs-chrome-chips .fs-chip b { margin-left: 6px; color: #e7e9f0; font-weight: 600; }
+.fs-chip-now { color: #e7e9f0; }
+
+/* ---- Settings, Notifications, What's new, Now playing, the launch answer
+   Every track is a flex size or an explicit px; the focus
+   is an inset outline (one lit effect), no glow, and nothing here lifts. */
+.fs-settings { display: flex; }
+.fs-set { display: flex; gap: 28px; width: 100%; height: 100%; min-height: 0; box-sizing: border-box;
+  padding: 22px 40px 14px; }
+.fs-set-secs { list-style: none; margin: 0; padding: 0 6px 0 0; width: 270px; flex: none;
+  overflow-y: auto; min-height: 0; }
+.fs-set-sec { padding: 10px 14px; margin-bottom: 4px; border-radius: 8px; font-size: 18px; color: #aeb4c0; }
+.fs-set-sec.on { color: #fff; background: #ffffff10; }
+.fs-set-sec.focus { color: #fff; box-shadow: inset 0 0 0 2px var(--fs-ring); }
+.fs-set-body { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; }
+.fs-set-head { margin: 0 0 14px; font-size: 26px; font-weight: 600; color: #e7e9f0; }
+.fs-set-rows { list-style: none; margin: 0; padding: 0; }
+.fs-set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 16px; margin-bottom: 6px; border-radius: 10px; background: #ffffff08; font-size: 18px; }
+.fs-set-row.focus { background: #ffffff14; box-shadow: inset 0 0 0 2px var(--fs-ring); }
+.fs-set-label { color: #e7e9f0; min-width: 0; }
+.fs-set-val { color: #9aa0ad; white-space: nowrap; }
+.fs-set-val.yes { color: #5fd28a; }
+.fs-set-hint { color: #9aa0ad; font-size: 15px; margin-right: 12px; }
+.fs-set-go { font: inherit; font-size: 16px; padding: 8px 16px; border: 0; border-radius: 8px;
+  background: #ffffff1a; color: #fff; cursor: pointer; white-space: nowrap; }
+
+.fs-notes { padding: 22px 40px; box-sizing: border-box; }
+.fs-notes-head { margin: 0 0 14px; font-size: 26px; font-weight: 600; color: #e7e9f0; }
+.fs-notes-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;
+  overflow-y: auto; max-height: calc(100% - 60px); }
+.fs-note-row { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 10px;
+  background: #ffffff08; font-size: 17px; color: #e7e9f0; }
+.fs-note-row span { color: #aeb4c0; font-size: 15px; }
+.fs-note-row i { font-style: normal; font-size: 13px; color: #8b919e; }
+.fs-note-row.new i { color: #5fd28a; }
+.fs-note-row.focus { box-shadow: inset 0 0 0 2px var(--fs-ring); }
+.fs-note-empty { color: #9aa0ad; font-size: 17px; padding: 12px 16px; }
+
+.fs-whatsnew { padding: 22px 40px; box-sizing: border-box; }
+.fs-whatsnew-head { margin: 0 0 14px; font-size: 26px; font-weight: 600; color: #e7e9f0; }
+.fs-whatsnew-body { overflow-y: auto; max-height: calc(100% - 60px); font-size: 17px; color: #d6dae3; }
+.fs-whatsnew-entry { margin-bottom: 22px; }
+.fs-whatsnew-entry header { display: flex; align-items: baseline; gap: 14px; font-size: 20px; color: #e7e9f0; }
+.fs-whatsnew-entry header span { color: #8b919e; font-size: 14px; }
+.fs-whatsnew-intro { margin: 6px 0 8px; color: #aeb4c0; }
+.fs-whatsnew-entry ul { margin: 0; padding-left: 22px; }
+.fs-whatsnew-entry li { margin-bottom: 4px; }
+.fs-whatsnew-muted { color: #9aa0ad; }
+
+.fs-nowplaying { padding: 40px; box-sizing: border-box; }
+.fs-np h2 { margin: 0 0 14px; font-size: 26px; font-weight: 600; color: #e7e9f0; }
+.fs-np-title { margin: 0; font-size: 30px; font-weight: 600; color: #fff; }
+.fs-np-muted { color: #9aa0ad; font-size: 17px; }
+.fs-np-rows { list-style: none; margin: 22px 0 0; padding: 0; max-width: 520px; }
+.fs-np-row { padding: 12px 16px; margin-bottom: 6px; border-radius: 10px; background: #ffffff08; font-size: 18px; color: #e7e9f0; }
+.fs-np-row.focus { background: #ffffff14; box-shadow: inset 0 0 0 2px var(--fs-ring); }
+
+.fs-outcome { position: absolute; inset: 0; z-index: var(--fsz-sheet); display: flex;
+  align-items: center; justify-content: center; background: #000a; }
+.fs-outcome-card { width: 620px; max-width: 80%; box-sizing: border-box; padding: 28px 32px;
+  border-radius: 14px; background: #14161d; color: #e7e9f0; font-size: 18px; }
+.fs-outcome-card h2 { margin: 0 0 12px; font-size: 26px; font-weight: 600; }
+.fs-outcome-msg { margin: 0 0 14px; line-height: 1.4; }
+.fs-outcome-next { margin: 0 0 22px; color: #c9cdd6; line-height: 1.4; }
+.fs-outcome-next b { display: block; margin-bottom: 4px; font-size: 14px; color: #9aa0ad; font-weight: 600; }

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections import defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 from sqlite3 import Connection
@@ -37,21 +38,84 @@ def make_sort_title(title: str) -> str:
     return t
 
 
+# Every column `effective_playtime` / `effective_last_played` read. A reader
+# that picks its own columns instead of `SELECT *` selects THESE, so a game
+# whose only hours came from GOG Galaxy (or that the user typed) is never ranked as
+# unplayed by one page and as 760 h by the next.
+PLAYTIME_COLUMNS = ("total_playtime_secs", "manual_playtime_secs",
+                    "account_playtime_secs", "store_import_secs",
+                    "imported_playtime_secs", "picked_import_secs",
+                    "playtime_pick")
+LAST_PLAYED_COLUMNS = ("last_played_at", "account_last_played_at",
+                       "imported_last_played_at")
+PLAYTIME_SQL = ", ".join(PLAYTIME_COLUMNS)
+LAST_PLAYED_SQL = ", ".join(LAST_PLAYED_COLUMNS)
+
+# The picks that are not an imported source: what orbit timed itself, the
+# number the store account reports (Steam's lifetime hours), and the hours the user
+# typed ("Add hours" — a source of its own).
+OWN_PICKS = ("orbit", "account", "manual")
+_PICKED_COLUMN = {"account": "account_playtime_secs",
+                  "manual": "manual_playtime_secs"}
+
+
+def _picked(g: dict) -> int | None:
+    """The number the per-game pick names, or None: no pick, or the source it
+    names is gone (no account any more, hours the user cleared, an import that
+    stopped reporting it). `orbit` always answers — 0 h when the user asked for it."""
+    pick = g.get("playtime_pick")
+    if not pick:
+        return None
+    if pick == "orbit":
+        return g.get("total_playtime_secs") or 0
+    return g.get(_PICKED_COLUMN.get(pick, "picked_import_secs"))
+
+
 def effective_playtime(g: dict) -> int:
-    """Real total hours for a game: the larger of locally-tracked play and the
-    playtime synced from the account (Steam/GOG/Xbox…). They OVERLAP — a Steam
-    game's account total already includes any sessions orbit watched — so MAX,
-    never the sum, avoids double-counting. Manual/folder games have no account
-    side (0) so local wins; a synced game never launched through orbit reports
-    its real account hours instead of a misleading zero."""
-    return max(g.get("total_playtime_secs") or 0, g.get("account_playtime_secs") or 0)
+    """THE hours a game has — every page asks this (Stats, cards, sorts, the
+    orbit badges), and game-signals.js `effectiveSecs` is its mirror: both are
+    checked against one table, tests/js/fixtures/playtime-cases.json.
+
+    The SUM of every launcher: what orbit timed, the hours the user typed, the
+    game's own store, and every other launcher an import reports. The sum is
+    chosen knowing it can count an evening twice (orbit times a Steam game that Steam
+    also counts). What is NOT added twice is one launcher read twice: Steam's
+    account number and GOG Galaxy's reading of Steam are the same clock, so
+    the game's own store counts once, the larger reading
+    (`store_import_secs`, written by `refresh_imported_hours`).
+
+    `playtime_pick` is the per-game choice of ONE source; a pick whose source
+    the game no longer has falls back to the sum rather than to zero.
+    `hours_by_launcher` lists the same numbers, row by row."""
+    picked = _picked(g)
+    if picked is not None:
+        return picked
+    return ((g.get("total_playtime_secs") or 0)
+            + (g.get("manual_playtime_secs") or 0)
+            + max(g.get("account_playtime_secs") or 0, g.get("store_import_secs") or 0)
+            + (g.get("imported_playtime_secs") or 0))
 
 
 def effective_last_played(g: dict) -> str | None:
-    """Most recent of local and account last-played (both ISO-8601 UTC, so a
-    lexical max is chronological)."""
-    seen = [g[k] for k in ("last_played_at", "account_last_played_at") if g.get(k)]
+    """Most recent of orbit's, the account's and any import's last-played (all
+    ISO-8601 UTC, so a lexical max is chronological). The hours pick does not
+    choose this: the newest date is the newest wherever it was played."""
+    seen = [g[k] for k in LAST_PLAYED_COLUMNS if g.get(k)]
     return max(seen) if seen else None
+
+
+def recently_played(conn: Connection, limit: int) -> list[dict]:
+    """The `limit` games the user played last, newest first, by THE "when last"
+    (effective_last_played: orbit's sessions or the account's, whichever is
+    newer) — only ones this PC can start: installed, not hidden, with a launch
+    link or an exe. The tray's "your last five"."""
+    rows = [dict(r) for r in conn.execute(
+        "SELECT id, title, last_played_at, account_last_played_at FROM games"
+        " WHERE installed = 1 AND hidden = 0"
+        " AND (last_played_at IS NOT NULL OR account_last_played_at IS NOT NULL)"
+        " AND (COALESCE(launch_uri, '') != '' OR COALESCE(exe_path, '') != '')")]
+    rows.sort(key=lambda g: (effective_last_played(g), -g["id"]), reverse=True)
+    return rows[:limit]
 
 
 # Names in `user_locked` that a SCAN has to honour (the rest are metadata the
@@ -67,6 +131,14 @@ def _locks(raw) -> set[str]:
     return set(json.loads(raw or "[]"))
 
 
+def _knows_store(conn: Connection, provider: str) -> bool:
+    """orbit has seen this store's games before, so a new one is an arrival
+    (`first_seen_at`, migration 0037). The very first scan is the library as
+    it already was."""
+    return conn.execute("SELECT 1 FROM games WHERE provider = ? LIMIT 1",
+                        (provider,)).fetchone() is not None
+
+
 def _find(conn: Connection, provider: str, provider_game_id: str):
     return conn.execute(
         "SELECT id, user_locked FROM games"
@@ -77,7 +149,7 @@ def _find(conn: Connection, provider: str, provider_game_id: str):
 def _refresh_row(conn: Connection, row, d: DetectedGame, now: str, *,
                  rename: bool, provider_time: bool) -> None:
     """Write what a detector just saw onto a row we already have - except what
-    the user has pinned: a typed title or one Fix-match chose, a re-linked path."""
+    the user has pinned: a title the user typed or Fix-match chose, a path the user re-linked."""
     locked = _locks(row["user_locked"])
     sets, params = ["installed = 1", "updated_at = ?", "launch_uri = ?"], [
         now, d.launch_uri]
@@ -104,15 +176,16 @@ def upsert_detected(conn: Connection, provider: str,
     reported are flagged installed = 0 - never deleted, so the user's
     tags and playtime survive a temporarily missing drive.
 
-    What the user pinned by hand is not the scan's to rewrite: a typed title
-    or one Fix-match chose, and a re-linked exe/folder. A re-linked game the
-    detector no longer reports (it was moved out of the scanned folder - the
-    reason for the re-link) keeps `installed = 1` for as long as the exe it
-    points at exists; once that is gone it is swept like any other.
+    What the user pinned by hand is not the scan's to rewrite: a title
+    the user typed or Fix-match chose, and the exe/folder the user re-linked. A
+    re-linked game the detector no longer reports (the user moved it out of the
+    scanned folder - the reason for the re-link) keeps `installed = 1` for as long as the
+    exe the user pointed at exists; once that is gone it is swept like any other.
     """
     now = _now()
     added = 0
     seen_ids = []
+    arrived = now if _knows_store(conn, provider) else None
     for d in detected:
         seen_ids.append(d.provider_game_id)
         row = _find(conn, provider, d.provider_game_id)
@@ -123,12 +196,13 @@ def upsert_detected(conn: Connection, provider: str,
             cur = conn.execute(
                 f"""INSERT INTO games (id, title, sort_title, provider,
                    provider_game_id, install_dir, exe_path, launch_uri,
-                   installed, added_at, updated_at, updated_at_provider)
-                   VALUES ({NEXT_GAME_ID}, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+                   installed, added_at, updated_at, updated_at_provider,
+                   first_seen_at)
+                   VALUES ({NEXT_GAME_ID}, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
                    ON CONFLICT(provider, provider_game_id) DO NOTHING""",
                 (d.title, make_sort_title(d.title), provider,
                  d.provider_game_id, d.install_dir, d.exe_path,
-                 d.launch_uri, now, now, d.updated_at))
+                 d.launch_uri, now, now, d.updated_at, arrived))
             if cur.rowcount:
                 added += 1
                 continue
@@ -188,11 +262,15 @@ def upsert_owned(conn: Connection, provider: str,
     Sets owned=1 + account playtime/last-played + store_url on rows that
     already exist (matched by provider + provider_game_id), and inserts
     owned-but-not-installed rows for the rest. Never flips `installed` - the
-    on-disk detector owns that flag. Returns new row ids so the caller
+    on-disk detector owns that flag (D8). Returns new row ids so the caller
     can enqueue them for metadata (covers)."""
     now = _now()
     added = 0
     new_ids: list[int] = []
+    # The store's first sync is the library as it was: nothing in it arrived,
+    # including a game an install scan stamped before the user connected the account.
+    first_sync = conn.execute("SELECT 1 FROM games WHERE provider = ? AND owned = 1"
+                              " LIMIT 1", (provider,)).fetchone() is None
     for o in owned:
         row = _find(conn, provider, o.provider_game_id)
         if row is None:
@@ -200,21 +278,22 @@ def upsert_owned(conn: Connection, provider: str,
                 f"""INSERT INTO games (id, title, sort_title, provider,
                    provider_game_id, install_dir, installed, owned,
                    account_playtime_secs, account_last_played_at, store_url,
-                   added_at, updated_at)
-                   VALUES ({NEXT_GAME_ID}, ?, ?, ?, ?, NULL, 0, 1, ?, ?, ?, ?, ?)
+                   added_at, updated_at, first_seen_at)
+                   VALUES ({NEXT_GAME_ID}, ?, ?, ?, ?, NULL, 0, 1, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(provider, provider_game_id) DO NOTHING""",
                 (o.title, make_sort_title(o.title), provider,
                  o.provider_game_id, o.playtime_secs, o.last_played_at,
-                 o.store_url, now, now))
+                 o.store_url, now, now, None if first_sync else now))
             if cur.rowcount:
                 new_ids.append(cur.lastrowid)
                 added += 1
                 continue
             row = _find(conn, provider, o.provider_game_id)   # the scan got there first
         conn.execute(
-            """UPDATE games SET owned = 1, account_playtime_secs = ?,
+            f"""UPDATE games SET owned = 1, account_playtime_secs = ?,
                account_last_played_at = ?,
                store_url = COALESCE(?, store_url), updated_at = ?
+               {", first_seen_at = NULL" if first_sync else ""}
                WHERE id = ?""",
             (o.playtime_secs, o.last_played_at, o.store_url, now, row["id"]))
     conn.commit()
@@ -368,6 +447,137 @@ def games_with_client_time(conn: Connection) -> set[int]:
         "SELECT DISTINCT game_id FROM play_sessions WHERE kind = 'client'")}
 
 
+# --- hours another program reports (migration 0035) ---------------------------
+
+def launcher_of(source: str, provider: str) -> str:
+    """The launcher a number was recorded on: `account` is the game's own store
+    (the row's provider); `galaxy:xbox` is Xbox, whoever read it. Two readings
+    with one launcher are one clock read twice, and count once."""
+    if source == "account":
+        return provider
+    return source.partition(":")[2] or source
+
+
+def _imports_by_launcher(provider: str, sources) -> dict[str, int]:
+    """{launcher: its largest imported reading} — the one grouping both
+    `refresh_imported_hours` and `hours_by_launcher` use."""
+    out: dict[str, int] = {}
+    for s in sources:
+        key = launcher_of(s["source"], provider)
+        out[key] = max(out.get(key, 0), s["secs"])
+    return out
+
+
+def refresh_imported_hours(conn: Connection, game_ids=None) -> None:
+    """Write the columns `effective_playtime` reads from `playtime_sources`
+    onto the game rows (all of them, or `game_ids`). The ONE writer of
+    `imported_playtime_secs` (every launcher but the game's own store, each
+    counted once, added up), `store_import_secs` (the largest import reading
+    of the game's own store — Steam's hours as GOG Galaxy reads them — which
+    `effective_playtime` weighs against the account's number instead of adding
+    it), `picked_import_secs` and `imported_last_played_at`. Does not commit:
+    it is always one step of a caller's transaction (an import, a pick)."""
+    where, args = "", []
+    if game_ids is not None:
+        args = list(game_ids)
+        if not args:
+            return
+        where = f" IN ({', '.join('?' * len(args))})"
+    games = conn.execute("SELECT id, provider, playtime_pick FROM games"
+                         + (f" WHERE id{where}" if where else ""), args).fetchall()
+    sources: dict[int, list] = defaultdict(list)
+    for s in conn.execute("SELECT game_id, source, secs, last_played_at"
+                          " FROM playtime_sources"
+                          + (f" WHERE game_id{where}" if where else ""), args):
+        sources[s["game_id"]].append(s)
+    rows = []
+    for g in games:
+        mine = sources.get(g["id"], [])
+        per = _imports_by_launcher(g["provider"], mine)
+        store = per.pop(g["provider"], None)
+        rows.append((sum(per.values()) if per else None, store,
+                     next((s["secs"] for s in mine
+                           if s["source"] == g["playtime_pick"]), None),
+                     max((s["last_played_at"] for s in mine if s["last_played_at"]),
+                         default=None),
+                     g["id"]))
+    conn.executemany(
+        "UPDATE games SET imported_playtime_secs = ?, store_import_secs = ?,"
+        " picked_import_secs = ?, imported_last_played_at = ? WHERE id = ?", rows)
+
+
+def hours_by_launcher(g: dict, sources: list[dict]) -> dict:
+    """The game page's "hours by launcher" view: one row per launcher
+    with the hours it recorded — `orbit` (what orbit timed), `you` (the hours
+    the user typed), and a store key (`steam`, `xbox`, …) carrying EVERY reading of
+    that store, so a store read twice is seen twice and counted once. Built
+    from the same grouping as `refresh_imported_hours`, so the rows'
+    `counted_secs` always add up to `effective_playtime(g)` — `total` here.
+    A launcher with nothing recorded has no row; the page says so."""
+    provider = g.get("provider") or ""
+    readings: dict[str, list] = defaultdict(list)
+    if g.get("total_playtime_secs"):
+        readings["orbit"].append({"source": "orbit", "secs": g["total_playtime_secs"]})
+    if g.get("manual_playtime_secs"):
+        readings["you"].append({"source": "manual", "secs": g["manual_playtime_secs"]})
+    if g.get("account_playtime_secs") is not None:
+        readings[provider].append({"source": "account",
+                                   "secs": g["account_playtime_secs"]})
+    for s in sources:
+        readings[launcher_of(s["source"], provider)].append(
+            {"source": s["source"], "secs": s["secs"]})
+    pick = g.get("playtime_pick") if _picked(g) is not None else None
+    rows = []
+    for key, rs in readings.items():
+        rs.sort(key=lambda r: (-r["secs"], r["source"] != "account", r["source"]))
+        secs = rs[0]["secs"]
+        rows.append({"key": key, "secs": secs, "readings": rs,
+                     "counted_secs": secs if pick is None else next(
+                         (r["secs"] for r in rs if r["source"] == pick), 0)})
+    rows.sort(key=lambda r: (-r["secs"], r["key"]))
+    return {"total": effective_playtime(g), "pick": pick, "launchers": rows}
+
+
+def replace_imported_hours(conn: Connection, via: str, rows) -> None:
+    """Replace every `<via>:…` source with `rows` = [(game_id, source, secs,
+    last_played_at)] and bring the game rows up to date. An import is a fresh
+    reading of the other program, so a game it no longer reports loses that
+    source — and only that source: orbit's sessions, the account's number and
+    the hours the user typed are other columns, never touched here. Does not commit."""
+    conn.execute("DELETE FROM playtime_sources WHERE source LIKE ? || ':%'", (via,))
+    conn.executemany(
+        "INSERT INTO playtime_sources (game_id, source, secs, last_played_at)"
+        " VALUES (?, ?, ?, ?)", rows)
+    refresh_imported_hours(conn)
+
+
+def playtime_sources_for(conn: Connection, game_id: int) -> list[dict]:
+    """The imported numbers of one game, biggest first (the game page lists
+    them, and `hours_by_launcher` groups them)."""
+    return [dict(r) for r in conn.execute(
+        "SELECT source, secs, last_played_at FROM playtime_sources"
+        " WHERE game_id = ? ORDER BY secs DESC, source", (game_id,))]
+
+
+def valid_playtime_pick(conn: Connection, game_id: int, pick) -> bool:
+    """None (the sum), 'orbit', 'account', 'manual', or a source this game HAS."""
+    if pick is None or pick in OWN_PICKS:
+        return True
+    return isinstance(pick, str) and conn.execute(
+        "SELECT 1 FROM playtime_sources WHERE game_id = ? AND source = ?",
+        (game_id, pick)).fetchone() is not None
+
+
+def set_playtime_pick(conn: Connection, game_id: int, pick: str | None) -> None:
+    """The user's choice of which number counts for this game (None = the sum).
+    Every page reads it through `effective_playtime`, so this is the only
+    switch there is."""
+    conn.execute("UPDATE games SET playtime_pick = ?, updated_at = ? WHERE id = ?",
+                 (pick, _now(), game_id))
+    refresh_imported_hours(conn, [game_id])
+    conn.commit()
+
+
 def save_open_sessions(conn: Connection, rows) -> None:
     """The watcher's heartbeat: every running session as (game_id, started_at,
     last_seen, duration_secs[, kind]), one row per game and kind, so a session
@@ -399,8 +609,10 @@ def close_open_sessions(conn: Connection) -> int:
 METADATA_FIELDS = {
     "igdb_id", "sgdb_id", "summary", "developer", "publisher",
     "release_date", "rating", "critics_rating", "multiplayer", "coop",
-    "controller_support",
+    "controller_support", "players_online", "players_local", "same_screen",
 }
+# NOT here, ever: `players_typed`. It is the number the user typed where IGDB has
+# none, and a fetch that could write it would be a second editor (0036).
 LIST_FIELDS = {"genres", "themes", "keywords", "videos", "franchises", "dlcs"}
 MEDIA_FIELDS = {"cover_path", "background_path", "icon_path", "logo_path"}
 
@@ -444,6 +656,32 @@ def set_multiplayer(conn: Connection, game_id: int, value: str) -> None:
 def set_coop_auto(conn: Connection, game_id: int, value: int) -> None:
     """Store IGDB's co-op verdict (1/0) from the light backfill job."""
     conn.execute("UPDATE games SET coop = ? WHERE id = ?", (value, game_id))
+    conn.commit()
+
+
+PLAYER_FIELDS = ("players_online", "players_local", "same_screen")
+
+
+def set_players_auto(conn: Connection, game_id: int, players: dict) -> None:
+    """Store IGDB's player numbers (0036) from the light backfill job — the
+    three `igdb.derive_players` returns, and never `players_typed`."""
+    conn.execute("UPDATE games SET players_online = ?, players_local = ?,"
+                 " same_screen = ? WHERE id = ?",
+                 (*(players.get(f) for f in PLAYER_FIELDS), game_id))
+    conn.commit()
+
+
+def set_players_typed(conn: Connection, game_id: int, value: int | None) -> None:
+    """The player count, typed on the game page where IGDB has none (None
+    clears it). Written to EVERY copy of the game — the rows sharing its
+    igdb_id — because the wall merges those into one tile and couch mode lists
+    whichever copy it meets first: a number the user typed on the Steam copy is the
+    game's number, not the Steam row's."""
+    conn.execute(
+        "UPDATE games SET players_typed = ?, updated_at = ? WHERE id = ?"
+        " OR (igdb_id IS NOT NULL"
+        "     AND igdb_id = (SELECT igdb_id FROM games WHERE id = ?))",
+        (value, _now(), game_id, game_id))
     conn.commit()
 
 
@@ -502,11 +740,11 @@ def update_user_fields(conn: Connection, game_id: int, fields: dict) -> dict:
 
 def rename_to_match(conn: Connection, game_id: int, title: str) -> None:
     """Rename a game to the title of the match the user just picked
-    ("Fix match - wrong game?"; e.g. RH6 -> Rally Horizon 6).
+    ("Fix match - wrong game?"; e.g. Sky Quest -> Sky Quest II).
 
     The name sticks against SCANS: `upsert_detected` rewrote every unlocked
-    title on each pass, so RH6 became "Rally Horizon 6" and then RH6 again at
-    the next scan (a real library's game still wore "RH6" with a matched igdb_id).
+    title on each pass, so "Sky Quest II" went back to "Sky Quest" at the next
+    scan (a game still wearing the old name with a matched igdb_id).
     It is pinned under `title_from_match`, NOT `title`, on purpose: `title` is
     a name the user TYPED, which the caller refuses to overwrite, and picking a
     different match later has to rename again.
@@ -521,21 +759,105 @@ def rename_to_match(conn: Connection, game_id: int, title: str) -> None:
 
 
 def update_art(conn: Connection, game_id: int, field: str, rel: str) -> None:
-    """User-chosen artwork; locks the path field so refetches keep it."""
+    """User-chosen artwork; locks the path field so refetches keep it.
+
+    `rel` was just written with a NEW picture — and the user's own picks reuse one
+    name (`<id>-custom.<ext>`) — so a point the user dragged on the picture that used
+    to live there goes with it (0038)."""
     if field not in MEDIA_FIELDS:
         raise ValueError(f"not an art field: {field}")
     conn.execute(f"UPDATE games SET {field} = ?, updated_at = ? WHERE id = ?",
                  (rel, _now(), game_id))
     conn.commit()
     lock_fields(conn, game_id, [field])
+    drop_focus(conn, game_id, [rel])
+
+
+def focus_map(raw) -> dict:
+    """`games.art_focus` read as `{path: [x, y]}` — {} for NULL or junk."""
+    try:
+        found = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _write_focus(conn: Connection, game_id: int, found: dict) -> None:
+    conn.execute("UPDATE games SET art_focus = ?, updated_at = ? WHERE id = ?",
+                 (json.dumps(found, sort_keys=True) if found else None,
+                  _now(), game_id))
+    conn.commit()
+
+
+def set_focus(conn: Connection, game_id: int, path: str, point) -> dict:
+    """The user's focus for ONE picture of this game (0038): `point` is (x, y) in
+    percent, or None for "the middle again". Keyed by the picture's media path,
+    so the point follows the picture into every place that crops it, and a
+    second picture of the same game keeps its own. Returns the map now.
+
+    Nothing but this (and the two clean-ups below) writes the column: not a
+    scan, not a fetch, not the art import."""
+    row = conn.execute("SELECT art_focus FROM games WHERE id = ?",
+                       (game_id,)).fetchone()
+    if row is None:
+        return {}
+    found = focus_map(row["art_focus"])
+    if point is None:
+        found.pop(path, None)
+    else:
+        x, y = (round(min(100.0, max(0.0, float(v))), 1) for v in point)
+        found[path] = [x, y]
+    _write_focus(conn, game_id, found)
+    return found
+
+
+def drop_focus(conn: Connection, game_id: int, paths) -> None:
+    """A picture REPLACED at a path it already had loses its point: the point
+    was dragged onto the old picture, and on a new one it marks nothing.
+
+    Called where orbit writes a new picture over an existing name — the user's own
+    pick (`update_art`, `-custom`), a per-place pick (`<id>-<surface>`) and a
+    Fix match (the wrong game's stock art is deleted and refetched under the
+    same name). A refetch that REUSES the file on disk drops nothing."""
+    paths = {p for p in paths if p}
+    if not paths:
+        return
+    row = conn.execute("SELECT art_focus FROM games WHERE id = ?",
+                       (game_id,)).fetchone()
+    if row is None or not row["art_focus"]:
+        return
+    found = focus_map(row["art_focus"])
+    if not paths & found.keys():
+        return
+    for p in paths:
+        found.pop(p, None)
+    _write_focus(conn, game_id, found)
+
+
+def fill_missing_art(conn: Connection, game_id: int, field: str, rel: str) -> bool:
+    """Point an EMPTY, unpinned art column at `rel` — the art import's one
+    write (`app/local_art.py`). Never pins it (it is not the user's choice, and a
+    SteamGridDB fetch may still replace it), and never touches a column that
+    already names a picture: the check and the write are one statement, so a
+    fetch that filled it a moment ago wins. True when it wrote."""
+    if field not in MEDIA_FIELDS:
+        raise ValueError(f"not an art field: {field}")
+    if field in locked_set(conn, game_id):
+        return False
+    cur = conn.execute(
+        f"UPDATE games SET {field} = ?, updated_at = ?"
+        f" WHERE id = ? AND ({field} IS NULL OR {field} = '')",
+        (rel, _now(), game_id))
+    conn.commit()
+    return cur.rowcount == 1
 
 
 def set_art_path(conn: Connection, game_id: int, field: str, rel) -> None:
     """Point an art column at a file - or at nothing - WITHOUT pinning it.
 
-    `update_art` records the USER's choice and locks the column; this is for a
-    path orbit itself puts back (Reset info restoring the stock cover once the
-    custom one is deleted), which must stay free for the next fetch to replace."""
+    `update_art` records the user's choice and locks the column; this is for a path
+    orbit itself puts back (Reset info restoring the stock cover once the user's custom
+    one is deleted), which must stay free for the next fetch to replace."""
     if field not in MEDIA_FIELDS:
         raise ValueError(f"not an art field: {field}")
     conn.execute(f"UPDATE games SET {field} = ?, updated_at = ? WHERE id = ?",
@@ -554,8 +876,8 @@ def forget_old_match(conn: Connection, game_id: int) -> list[str]:
     but never the columns, a missing new logo left `logo_path` pointing at a
     file that was gone.
 
-    What the user pinned by hand stays: a controller level they set, art
-    they chose. A Steam row keeps its controller level too: it comes from the
+    What the user pinned by hand stays: a controller level the user set, art
+    the user chose. A Steam row keeps its controller level too: it comes from the
     row's own appid, which a wrong IGDB match does not change, and clearing it
     would trade a known value for a second Steam request that can fail.
     Returns the columns it emptied."""
@@ -566,10 +888,14 @@ def forget_old_match(conn: Connection, game_id: int) -> list[str]:
     cleared = ["hltb_main_secs", "hltb_extra_secs", "hltb_full_secs"]
     if game["provider"] != "steam" and "controller_support" not in locked:
         cleared.append("controller_support")
-    cleared += [f for f in sorted(MEDIA_FIELDS) if f not in locked]
+    art = [f for f in sorted(MEDIA_FIELDS) if f not in locked]
+    cleared += art
     conn.execute(f"UPDATE games SET {', '.join(f'{c} = NULL' for c in cleared)},"
                  " updated_at = ? WHERE id = ?", (_now(), game_id))
     conn.commit()
+    # the wrong game's pictures are deleted and the right one's arrive under
+    # the SAME names — a point dragged on the old one marks nothing on the new
+    drop_focus(conn, game_id, [game.get(f) for f in art])
     return cleared
 
 
@@ -587,12 +913,15 @@ def lock_fields(conn: Connection, game_id: int, fields: list[str]) -> None:
 
 
 def unlock_all(conn: Connection, game_id: int) -> None:
-    """"Reset info": stop pinning what the user edited. Where they said the game lives
+    """"Reset info": stop pinning what the user edited. Where the user said the game lives
     (Re-link) is not info - a reset that forgot it would send the next scan's
-    old path straight back over it."""
+    old path straight back over it. The focus points the user dragged (0038) are
+    edits by the user too, and "Forget all manual edits and chosen art" forgets
+    them."""
     keep = sorted(locked_set(conn, game_id) & PATH_LOCKS)
-    conn.execute("UPDATE games SET user_locked = ?, updated_at = ?"
-                 " WHERE id = ?", (json.dumps(keep), _now(), game_id))
+    conn.execute("UPDATE games SET user_locked = ?, art_focus = NULL,"
+                 " updated_at = ? WHERE id = ?",
+                 (json.dumps(keep), _now(), game_id))
     conn.commit()
 
 
@@ -695,7 +1024,7 @@ def set_play_actions(conn: Connection, game_id: int, actions: list) -> None:
 
 
 def set_sidekicks(conn: Connection, game_id: int, kicks: list) -> None:
-    """Companion apps started with the launch (wave 7)."""
+    """Companion apps started with the launch."""
     conn.execute("UPDATE games SET sidekicks = ?, updated_at = ? WHERE id = ?",
                  (json.dumps(kicks), _now(), game_id))
     conn.commit()
@@ -765,7 +1094,7 @@ def list_benched(conn: Connection) -> list[dict]:
 
 
 def reset_benched_strikes(conn: Connection) -> list[int]:
-    """Clear strikes for every benched game (user pressed 'Retry all'); returns
+    """Clear strikes for every benched game (the user pressed 'Retry all'); returns
     the ids so the caller can re-queue them."""
     ids = [g["id"] for g in list_benched(conn)]
     if ids:
@@ -776,12 +1105,11 @@ def reset_benched_strikes(conn: Connection) -> list[int]:
 
 
 def list_collections(conn: Connection) -> list[dict]:
-    """Franchises/series shared by >=2 owned, non-hidden games (by rule).
+    """Franchises/series shared by >=2 owned, non-hidden games (the user's rule).
 
     Franchises whose member-game set is IDENTICAL are merged into one entry
-    (e.g. 'Starfall' and 'Iron Vanguard' both hold exactly the two Starfall:
-    Iron Vanguard games → one 'Starfall · Iron Vanguard' collection, not
-    two). Each entry carries a `keys` list so callers stay uniform;
+    (e.g. 'Sky' and 'Skyline' both hold exactly the same two games → one
+    'Sky · Skyline' collection, not two). Each entry carries a `keys` list so callers stay uniform;
     `kind`/`id` echo the first key for back-compat. Sorted by count desc, name.
     Derived live so hiding a game re-counts automatically.
     """
@@ -858,7 +1186,7 @@ def _longest_streak(days: list[str]) -> int:
 
 
 def _local_day(ended_at: str) -> str:
-    """The calendar day a session belongs to, in the USER's timezone.
+    """The calendar day a session belongs to, in the local timezone.
 
     Sessions are stored in UTC, and slicing the first 10 characters filed a
     late-evening session under the previous day (a 00:23 CEST finish is 22:23
@@ -880,13 +1208,11 @@ def is_play(session) -> bool:
     Two things have to be true: it lasted longer than nothing, and it knows
     which day it ended on. A launcher hand-off (orbit watches the process,
     Riot/Ubisoft/Epic takes over, the watched process dies instantly) writes a
-    row whose start and end are the same instant. That is a launch, and
-    `totals.sessions` still counts it — but it is not an evening played, and
-    counting it as one made the Stats deck contradict itself one chapter apart:
-    "Your rhythm" said 14 days you've played on while "A year of playing" drew
-    12 lit squares for the very same days, because `yearGrid` drops a 0-second
-    day and this function used to keep it. Such rows turn up in real
-    libraries.
+    row whose start and end are the same instant. That is a launch the user made, and
+    `totals.sessions` still counts it — but it is not an evening the user played, and
+    counting it as one made two Stats views disagree by a day: the rhythm line
+    counted a day the year grid left empty, because `yearGrid` drops a 0-second
+    day and this function used to keep it.
 
     ONE predicate, asked by everything that files a session under a day —
     `compute_stats` here and `orbit_achievements.gather_facts` — so the grid,
@@ -899,11 +1225,11 @@ def is_play(session) -> bool:
 def compute_stats(conn: Connection) -> dict:
     """Aggregate play history for the Stats page.
 
-    Two kinds of figure, two rules. What the user HAS — the game count,
-    installed, stores, genres, the top-games fallback — is the library on
-    screen, so hidden rows stay out: "120 worlds collected" sat beside a sidebar
-    reading 118. What the user DID — hours, sessions, days, streaks — keeps
-    hidden games in, because a game put away was still played."""
+    Two kinds of figure, two rules. What the user HAS — the game count, installed,
+    stores, genres, the top-games fallback — is the library the user sees, so hidden
+    rows stay out, or the count would disagree with the sidebar. What the user
+    DID — hours, sessions, days, streaks — keeps hidden games in, because a
+    game the user put away was still played."""
     every = [dict(r) for r in conn.execute("SELECT * FROM games")]
     games = [g for g in every if not g.get("hidden")]
     sessions = conn.execute(
@@ -938,9 +1264,9 @@ def compute_stats(conn: Connection) -> dict:
             "active_days": len(by_day),
             "longest_streak": longest_streak,
         },
-        # One entry per day actually played — which is the contract
-        # stats-derive.js states for `compute_stats`' `daily`, and `is_play` is
-        # what makes it true.
+        # One entry per day the user actually played — which is the contract
+        # stats-derive.js states for it ("compute_stats' `daily` is one entry
+        # per day the user actually played"), and `is_play` is what makes it true.
         "daily": [{"date": d, "secs": by_day[d]} for d in sorted(by_day)],
         # How long each sitting lasted, what it was, and WHEN. Raw on purpose:
         # the Stats deck buckets these into human bands in stats-derive.js, the

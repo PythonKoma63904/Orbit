@@ -1,12 +1,11 @@
 """Flask application factory and wiring."""
-import io
 import logging
 import re
 from pathlib import Path
 
 from flask import Flask, Response, jsonify, request
 
-from app import atomic, config, db
+from app import atomic, config, db, thumbs
 from app.api.routes import api
 from app.sync import connections_repo
 from app.db import games_repo
@@ -23,23 +22,6 @@ from app.sync.gog_sync import GOGSyncConnector
 from app.sync.steam_sync import SteamSyncConnector
 from app.sync.ubisoft_sync import UbisoftSyncConnector
 from app.sync.xbox_sync import XboxSyncConnector
-
-
-def _whole_webp(path: Path) -> bool:
-    """Is this cached thumbnail a COMPLETE file, not the stump of a killed one?
-
-    A WebP records its own byte length at offset 4, so the file can be asked
-    whether it is all there — no decode, twelve bytes. Needed because caches
-    written by the pre-2026-08-16 in-place writer may already be truncated on
-    disk, and a stump with a fresh mtime looks newer than its source forever.
-    """
-    try:
-        with open(path, "rb") as f:
-            head = f.read(12)
-        return (len(head) == 12 and head[:4] == b"RIFF" and head[8:] == b"WEBP"
-                and path.stat().st_size >= int.from_bytes(head[4:8], "little") + 8)
-    except OSError:
-        return False
 
 
 # The only names orbit answers to, on any port. A DNS-rebinding page sends its
@@ -108,7 +90,19 @@ def create_app(data_dir: Path | None = None) -> Flask:
                     "save backup after the session failed")
         finally:
             session_conn.close()
-        # wave 7: end the sidekicks orbit started for this game (only ones
+        # a launcher orbit had to start for this game closes a minute from
+        # now (only one it started, and only if it is still idle)
+        try:
+            app.config["LAUNCHER_CLOSER"].on_session_end(game_id)
+        except Exception:
+            logging.getLogger(__name__).exception("launcher close failed")
+        # a game started from couch: couch comes back to the front once it
+        # is over (couch_return.py; a stub's filing is never an ending)
+        try:
+            app.config["COUCH_RETURN"].on_session_end(game_id, duration_secs)
+        except Exception:
+            logging.getLogger(__name__).exception("couch return failed")
+        # End the sidekicks orbit started for this game (only ones
         # marked close_on_exit; a Discord the user had open already stays)
         try:
             from app import launcher as launcher_mod
@@ -127,6 +121,39 @@ def create_app(data_dir: Path | None = None) -> Flask:
 
     app.config["WATCHER"] = PlaytimeWatcher(on_session_end=end_session,
                                             on_heartbeat=save_heartbeat)
+    # built unarmed: only __main__ lets it end a process (launcher_close.py)
+    from app.launcher_close import LauncherCloser
+    app.config["LAUNCHER_CLOSER"] = LauncherCloser(
+        settings=lambda: config.load_settings(base),
+        active_game_ids=lambda: app.config["WATCHER"].active_game_ids())
+    # Steam starts -silent before its game's link when it is not running
+    # (app/launch_quiet.py); the tick is the "Start launchers quietly" setting
+    from app.launch_quiet import QuietLaunch
+    app.config["LAUNCH_QUIET"] = QuietLaunch(
+        enabled=lambda: config.load_settings(base).get("launch_quietly", True))
+    # couch comes back after a game started from it, and with the answer when
+    # one didn't start. FOREGROUND is built unarmed —
+    # only __main__ may put a real window in front (conftest refuses it).
+    from app import foreground, launch_outcome
+    from app.couch_return import CouchReturn, bring_couch_forward
+    app.config["FOREGROUND"] = foreground.Foreground()
+    app.config["COUCH_RETURN"] = CouchReturn(
+        bring=lambda then_js=None: bring_couch_forward(
+            app.config.get("WEBVIEW_WINDOW"), nudge=True,
+            foreground=app.config["FOREGROUND"], then_js=then_js),
+        active_game_ids=lambda: app.config["WATCHER"].active_game_ids(),
+        enabled=lambda: (config.load_settings(base).get("display", {})
+                         .get("couch", {}).get("returnAfterGame", True)),
+        quitting=lambda: bool(app.config.get("QUITTING")))
+    # what became of each Play (launch_outcome.py) — its loop is started by
+    # __main__ only; a test drives tick() with fakes
+    app.config["LAUNCH_OUTCOMES"] = launch_outcome.LaunchOutcomes(
+        steam_state=lambda appid: app.config["STEAM_UPDATES"].state(appid),
+        on_outcome=lambda gid, outcome: app.config["COUCH_RETURN"]
+        .on_launch_outcome(gid, outcome))
+    # the PC's own battery for couch's clock (battery.py); tests inject one
+    from app import battery
+    app.config["BATTERY"] = battery.status_real
 
     from app.metadata.igdb import IGDBClient, TwitchAuth
     from app.metadata.queue import MetadataWorker
@@ -135,7 +162,7 @@ def create_app(data_dir: Path | None = None) -> Flask:
     # One TwitchAuth per credential pair, kept for the life of the process.
     # The factory is called once PER GAME by the metadata worker, and a fresh
     # TwitchAuth starts with an empty token cache — so every game POSTed to
-    # id.twitch.tv/oauth2/token before its first query. Measured in round 23:
+    # id.twitch.tv/oauth2/token before its first query. Measured on a real account:
     # 20 games produced exactly 20 token requests, i.e. one needless auth
     # call per game on every full refresh (hundreds, 2000 for a big library),
     # against an endpoint Twitch explicitly asks you to cache against. The
@@ -164,10 +191,14 @@ def create_app(data_dir: Path | None = None) -> Flask:
         db_path, base, igdb_factory=igdb_factory, sgdb_factory=sgdb_factory)
     app.config["IGDB_FACTORY"] = igdb_factory
     app.config["SGDB_FACTORY"] = sgdb_factory
+    # moving covers (off unless the user turns them on): the lazy fetch,
+    # the 4 MB limit, the capped cache and the remembered "none"
+    from app.moving_covers import MovingCovers
+    app.config["MOVING_COVERS"] = MovingCovers(base)
     from app import store_deals, store_meta, epic_store, gog_store, steam_upcoming
     from app import region
 
-    # Every store call asks for the chosen country's prices (r27): read at CALL
+    # Every store call asks for the chosen country's prices: read at CALL
     # time, so changing the choice in Settings takes effect on the next request.
     # Caches inside the stores are keyed by this country.
     def _country(settings=None):
@@ -204,18 +235,33 @@ def create_app(data_dir: Path | None = None) -> Flask:
     from app import catalog
     app.config["CATALOG_FETCHER"] = lambda: catalog.fetch_gamepass_catalog(
         market=_country())
-    # the desktop wallpaper (r25-wp-*). The REAL desktop of whatever PC this
+    # the desktop wallpaper. The REAL desktop of whatever PC this
     # runs on — tests and screenshot servers replace it with
     # tests/wallpaper_fake.FakeDesktop, and conftest makes the real setter raise.
     from app import wallpaper
     app.config["WALLPAPER_DESKTOP"] = wallpaper.WindowsDesktop()
-    # rotation + "follow the game being played" (r25-wp-rotation/-nowplaying).
+    # rotation + "follow the game being played".
     # Started by __main__ only; it reads the desktop through app.config at
     # every use, so a screenshot server's FakeDesktop is the one it touches.
     from app.wallpaper_auto import WallpaperAuto
     app.config["WALLPAPER_AUTO"] = WallpaperAuto(
         base, db_path, desktop=lambda: app.config["WALLPAPER_DESKTOP"],
         watcher=app.config["WATCHER"])
+    # Couch mode picks its screen and its sound, and its ☰ menu can
+    # sleep, restart or shut the PC down. The REAL Windows parts of whatever
+    # PC this runs on: tests and screenshot servers replace COUCH_AUDIO,
+    # COUCH_PLACER and POWER with fakes, and conftest makes the real setters
+    # raise. Read through app.config at every use, so a swap after
+    # create_app() is the one that is used.
+    from app import couch_devices, power
+    app.config["COUCH_AUDIO"] = couch_devices.WindowsAudio()
+    app.config["COUCH_PLACER"] = couch_devices.WindowsPlacer()
+    app.config["COUCH_DEVICES"] = couch_devices.CouchDevices(
+        settings=lambda: config.load_settings(base).get("couch_devices"),
+        screens=lambda: app.config["WALLPAPER_DESKTOP"].screens(),
+        audio=lambda: app.config["COUCH_AUDIO"],
+        placer=lambda: app.config["COUCH_PLACER"])
+    app.config["POWER"] = power.act
     app.config["WEBVIEW_WINDOW"] = None  # set by __main__ in window mode
     app.config["LOGIN_WINDOW_OPENER"] = None  # set by __main__ in window mode
     from app import scanner
@@ -223,8 +269,16 @@ def create_app(data_dir: Path | None = None) -> Flask:
     # captures gallery: the user's own screenshots — Steam F12 + Game Bar
     from app.providers.steam import read_steam_root_from_registry
     app.config["CAPTURES_STEAM_ROOT"] = read_steam_root_from_registry
+    # "Update waiting" beside Play: Steam's own content log, read
+    # only. No root finder = the real Steam, looked up per call, which
+    # conftest points at nothing; tests and screenshot servers inject one.
+    from app.providers.steam_updates import SteamUpdates
+    app.config["STEAM_UPDATES"] = SteamUpdates()
     app.config["CAPTURES_DIR"] = lambda: Path.home() / "Videos" / "Captures"
-    # Each key works on its own (r28): IGDB alone matches games and fills
+    # where the game page reads the mod lists from (app/mods.py) — None = this
+    # PC's real folders; tests inject a mods.Places of their own
+    app.config["MOD_PLACES"] = None
+    # Each key works on its own: IGDB alone matches games and fills
     # their details and IGDB art, SteamGridDB alone fetches art. HAS_KEYS
     # means "the metadata worker has something to do", so it is either key;
     # what needs IGDB specifically (Fix match, the title search) asks
@@ -237,7 +291,7 @@ def create_app(data_dir: Path | None = None) -> Flask:
     from app.scheduler import ScanScheduler
 
     def _notices_check(conn, settings):
-        # wave 2: real fetchers wired here (injected into the scheduler like
+        # Real fetchers wired here (injected into the scheduler like
         # providers/connectors, so tests never touch the network)
         return notices.check_all(
             conn, settings=settings, igdb_factory=igdb_factory,
@@ -254,10 +308,30 @@ def create_app(data_dir: Path | None = None) -> Flask:
             # is the only place that knows the chosen style.
             notify=None)
 
+    # GOG Galaxy's library file — the hours import reads a COPY of it
+    # injectable so no test ever reads the real one
+    from app import galaxy_hours
+    app.config["GALAXY_DB"] = galaxy_hours.GALAXY_DB
+
+    # "Out of Early Access": Steam's raw appdetails, read from
+    # app.config at each request so a test or screenshot server's stub (every
+    # `*_FETCHER` is stubbed there) is the one the scan cycle calls
+    from app import early_access
+    app.config["EARLY_ACCESS_FETCHER"] = store_meta.appdetails
+
+    def _early_access_check(conn, hold):
+        return early_access.check(
+            conn, fetch=lambda appid: app.config["EARLY_ACCESS_FETCHER"](appid),
+            hold=hold)
+
     app.config["SCAN_SCHEDULER"] = ScanScheduler(
         db_path, base, app.config["PROVIDERS"], app.config["CONNECTORS"],
         app.config["METADATA_WORKER"], app.config["HAS_KEYS"],
-        scan_root=scanner.scan_root, notices_check=_notices_check)
+        scan_root=scanner.scan_root, notices_check=_notices_check,
+        galaxy_db=lambda: app.config["GALAXY_DB"],
+        # its own cycles wait while a game is played
+        quiet=app.config["WATCHER"].chores_may_run,
+        early_access_check=_early_access_check)
 
     # Steam achievements while a game is running. Its own thread rather than a
     # step in the scan cycle, because the scan cycle runs every few HOURS and
@@ -267,7 +341,7 @@ def create_app(data_dir: Path | None = None) -> Flask:
 
     def _poll_conn():
         # busy_timeout used to be set here and only here; db.connect() sets it
-        # for every caller now, along with WAL (round 23).
+        # for every caller now, along with WAL.
         return db.connect(db_path)
 
     def _local_unlocks(appid):
@@ -333,7 +407,7 @@ def create_app(data_dir: Path | None = None) -> Flask:
 
     @app.route("/hotkey/journal")
     def hotkey_journal_page():
-        # wave 6: the quick-note popup — the running game, else the most
+        # The quick-note popup — the running game, else the most
         # recently played one (the "note right after quitting" case)
         from app import hotkey_pages
         from app.db import games_repo as gr
@@ -394,29 +468,18 @@ def create_app(data_dir: Path | None = None) -> Flask:
             return ("", 404)
         cache = base / "media" / ".thumbs" / str(width) / rel
         cache = cache.with_suffix(".webp")
-        if (not _whole_webp(cache)
+        if (not thumbs.whole_webp(cache)
                 or cache.stat().st_mtime < src.stat().st_mtime):
             try:
-                from PIL import Image
-                buf = io.BytesIO()
-                with Image.open(src) as im:
-                    # Keep transparency. EVERY logo in the library is a PNG
-                    # with an alpha channel, and flattening one to RGB paints
-                    # a black box behind it — invisible while only the Backlog
-                    # (covers, opaque) used this endpoint, and a wall of black
-                    # rectangles the moment logos came through it.
-                    alpha = (im.mode in ("RGBA", "LA")
-                             or (im.mode == "P" and "transparency" in im.info))
-                    im = im.convert("RGBA" if alpha else "RGB")
-                    im.thumbnail((width, width * 4), Image.LANCZOS)
-                    im.save(buf, "WEBP", quality=82, method=4)
+                # the one encoder (app/thumbs.py): keeps a logo's alpha
+                data = thumbs.webp(src, width)
                 # All-or-nothing. Written in place, an encode killed halfway
                 # (the window closed while the wall is still filling) left a
                 # truncated file behind with a *fresh* mtime, so the freshness
                 # test above trusted it forever and that cover stayed blank
                 # through every reload — confirmed by experiment, 2026-08-16.
                 cache.parent.mkdir(parents=True, exist_ok=True)
-                atomic.write_bytes(cache, buf.getvalue())
+                atomic.write_bytes(cache, data)
             except Exception:
                 # the file's own idiom — there is no module-level `log` here,
                 # and a NameError in this handler would turn the graceful
@@ -433,7 +496,7 @@ def create_app(data_dir: Path | None = None) -> Flask:
         127.0.0.1 is not a wall. Any page in the user's browser can POST here
         with no CORS preflight (a self-submitting form, or fetch() with a
         text/plain body — and the routes' get_json(force=True) parses both),
-        and a DNS-rebinding page is SAME-ORIGIN outright. The round-25 audit
+        and a DNS-rebinding page is SAME-ORIGIN outright. An earlier audit
         proved both: a form launched an exe; a rebinding page read the API
         keys from /api/settings and rewrote a play action into `cmd.exe /c`.
         App-wide and before routing, so no route — blueprint, page, static,

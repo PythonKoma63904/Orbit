@@ -1,5 +1,6 @@
-// Release-calendar date math (wave 4) — pure, Node-tested
+// Release-calendar date math — pure, Node-tested
 // (tests/js/calendar-derive.test.mjs). Monday-first month grids.
+import { mediaUrl, WIDTHS } from "./game-art.js";
 
 // "2026-07" -> cells for a Mon-first grid: leading nulls, then
 // {iso: "2026-07-01", day: 1} per day.
@@ -45,7 +46,7 @@ export function bucketByDate(events) {
   return out;
 }
 
-// r7-calendar-empty: a month with nothing in it is thirty-one empty boxes and
+// A month with nothing in it is thirty-one empty boxes and
 // a sentence apologising for them. When the month being shown is empty, find
 // the nearest month in `dir` (+1 forward, -1 back) that actually holds
 // something, so the page can offer to jump there instead of drawing the void.
@@ -78,4 +79,25 @@ export function upcomingWindow(events, todayIso, { days = 60, cap = 8 } = {}) {
     .filter((e) => e && e.date && e.date >= todayIso && e.date <= endIso)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, cap);
+}
+
+/** The release calendar's events: the wishlist's unowned games with a date
+ *  (into orbit: the wishlist game's page) and the studios' upcoming games (out
+ *  to the store). `items` = getWishlist(), `up` = getStudiosUpcoming(). One
+ *  derivation for the desktop Calendar and couch's. */
+export function eventsOf(items = [], up = {}) {
+  const events = [];
+  for (const it of items) {
+    if (it.release_date && !it.owned) {
+      events.push({ date: it.release_date, title: it.title, kind: "wishlist",
+                    cover: mediaUrl(it.cover_path, WIDTHS.card) || null,
+                    href: `#/wl-game/${it.id}` });
+    }
+  }
+  for (const u of (up.upcoming || [])) {
+    events.push({ date: u.date, title: u.name, kind: "studio",
+                  company: u.company, cover: u.cover_url,
+                  url: `https://store.steampowered.com/search/?term=${encodeURIComponent(u.name)}` });
+  }
+  return events;
 }

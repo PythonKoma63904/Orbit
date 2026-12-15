@@ -1,0 +1,235 @@
+/* ---------- the top bar (topbar-nav, js/topbar.js) ----------
+   One slim bar across the top of the window holds every place the rail holds,
+   and the page gets the full width. This file styles the bar; it decides
+   nothing — nav.js paints the places from the same model the rail uses. The
+   rail stays in the DOM, hidden, and comes back exactly as it was.
+
+   Every size is a pixel; nothing here lifts on hover — colour and
+   background only, so tests/test_card_hover_clearance.py has nothing to budget. */
+
+/* Settings → Appearance → Navigation = "Top bar" (data-nav on <html>, set by
+   applyNavStyle). The bar goes above the page and the rail is gone: the body
+   stacks [bar][page], and the one `--sidebar-w` every fixed layer offsets by
+   is zero — the same mechanism wall-only uses, with the same `!important`,
+   because sidebar-resize.js writes the dragged width inline on <html>. */
+html[data-nav="topbar"] { --sidebar-w: 0px !important; }
+html[data-nav="topbar"] body { flex-direction: column; }
+html[data-nav="topbar"] #sidebar,
+html[data-nav="topbar"] #wall-only-out { display: none; }
+html[data-nav="topbar"] #view { min-height: 0; }
+
+#navbar {
+  flex: none;
+  position: relative;
+  z-index: 5;                       /* as the rail's own layer (sidebar.css) */
+  container: navbar / inline-size;  /* the search and Add shrink to fit it */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 12px 0 14px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
+}
+
+#navbar-brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 9px;
+  color: inherit;
+  text-decoration: none;
+}
+#navbar-logo { display: inline-flex; flex: none; }
+#navbar-logo .nb-mark { --om-size: 30px; }
+.nb-wm {
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1;
+}
+
+/* the places: a row whose overflow is measured and folded into More (fit) */
+#navbar-places {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+}
+.nb-place {
+  flex: none;
+  position: relative;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: .92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.nb-place:hover { background: #ffffff0d; color: var(--text); }
+.nb-place[aria-expanded="true"] { background: #ffffff14; color: var(--text); }
+/* the lit place: its own underline, the accent the rail uses for its active row */
+.nb-place.active { color: var(--text); }
+.nb-place.active::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.nb-caret { display: inline-flex; color: var(--text-faint); }
+.nb-more { flex: none; margin-left: 2px; }
+
+.nb-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+}
+#navbar-bell-slot { display: none; }
+/* the bell keeps its own panel (notify-bell.js places it under the bell); here
+   it is a round tool like the rest, not the rail's absolute corner badge */
+#navbar-tools > #bell {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+/* the version pill: its look is changelog-window.css's (widened to this host) */
+/* (#navbar #navbar-tools: one id more than changelog-window.css's own rule, which
+   loads later and would win this tie with its 8px top margin) */
+#navbar #navbar-tools #version-pill { align-self: center; margin: 0 0 0 6px; }
+
+.nb-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 240px;
+  height: 36px;
+  margin-right: 8px;
+  padding: 0 8px 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg-inset);
+  color: var(--text-faint);
+  font: inherit;
+  font-size: .88rem;
+  cursor: text;
+}
+.nb-search:hover { border-color: var(--line-strong); color: var(--text-dim); }
+.nb-search-ico { display: inline-flex; flex: none; }
+.nb-search-ph {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nb-search kbd {
+  font: 600 11px/1 Inter, system-ui;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: #ffffff14;
+  color: var(--text-dim);
+}
+
+.nb-ib {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  text-decoration: none;
+  cursor: pointer;
+}
+.nb-ib:hover { background: #ffffff14; color: var(--text); }
+
+.nb-add {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  margin-left: 6px;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nb-add:hover { background: var(--accent-soft); }
+
+/* the tools give room to the places first: at the narrow end the search is its
+   icon and Add game is its plus — the measured fold below does the rest */
+@container navbar (max-width: 1240px) {
+  .nb-search { width: 36px; margin-right: 2px; padding: 0; justify-content: center; }
+  .nb-search-ph, .nb-search kbd { display: none; }
+  .nb-add { width: 36px; padding: 0; justify-content: center; }
+  .nb-add-txt { display: none; }
+}
+
+/* the dropdowns: orbit's own menu (.ctx-menu, command-palette.css — the
+   --z-popup rung), with the rows a place shows in it */
+.ctx-menu.nb-menu {
+  min-width: 220px;
+  max-width: 300px;
+  overflow-y: auto;
+}
+.nb-menu .nav-thumb {
+  flex: none;
+  display: inline-block;
+  width: 30px;
+  height: 22px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.nb-menu .nav-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nb-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.nb-row.active { color: var(--accent-hover); }
+.nb-count {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: #ffffff10;
+  color: var(--text-faint);
+  font-size: .72rem;
+}

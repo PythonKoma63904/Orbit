@@ -1,4 +1,4 @@
-"""orbit:// protocol + per-game shortcuts (wave 7, additions round 2).
+"""orbit:// protocol + per-game shortcuts .
 
 A shortcut is a plain `.url` (InternetShortcut) file pointing at
 `orbit://launch/<id>` — launching through orbit keeps the splash, playtime
@@ -42,9 +42,10 @@ def make_game_ico(cover_file: Path, dest: Path) -> Path | None:
     Fail-soft None (the shortcut then uses orbit's own icon)."""
     try:
         from PIL import Image
-        img = Image.open(cover_file).convert("RGBA")
+        from app.images import open_image
+        img = open_image(cover_file).convert("RGBA")
         # centre-crop the square — the old top-left crop cut covers off
-        # mid-artwork (feedback S14)
+        # mid-artwork
         w, h = img.size
         side = min(w, h)
         left, top = (w - side) // 2, (h - side) // 2

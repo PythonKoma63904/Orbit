@@ -1,5 +1,9 @@
 // What the "Free up space" page prints and draws — pure, Node-tested
-// (tests/js/storage-derive.test.mjs). No DOM, no imports.
+// (tests/js/storage-derive.test.mjs). No DOM. The one import is game-signals'
+// lastPlayedMax, so "quiet for N months" reads the same account-aware date as
+// every other page (couch's Storage page says the same words).
+
+import { lastPlayedMax } from "./game-signals.js";
 
 /** Bytes → "731 MB" / "52.3 GB" / "—" (never measured) / "<1 MB" / "0 MB".
  *
@@ -41,4 +45,16 @@ export function storageStats(games) {
     if (bytes > biggest) biggest = bytes;
   }
   return { total, biggest, unmeasured };
+}
+
+/** "never played" · "played recently" · "quiet for 3 weeks" · "quiet for 2 months".
+ *  Account hours count (lastPlayedMax), so a Steam-only game is never "never
+ *  played" just because orbit didn't time it. */
+export function quietPhrase(g, now = Date.now()) {
+  const last = lastPlayedMax(g);
+  if (!last) return "never played";
+  const days = (now - new Date(last)) / 86400000;
+  if (days > 90) return `quiet for ${Math.round(days / 30)} months`;
+  if (days > 21) return `quiet for ${Math.round(days / 7)} weeks`;
+  return "played recently";
 }

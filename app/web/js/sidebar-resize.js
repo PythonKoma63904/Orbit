@@ -1,8 +1,8 @@
-// Drag the sidebar wider or narrower (requested in round 14).
+// Drag the sidebar wider or narrower.
 //
 // `--sidebar-w` is already the single source for the rail's width AND for the
 // left offset of the fixed hero, the now-playing dock and the topbar
-// (the tokens in docs/web-ui.md's CSS section), so the whole app follows one
+// (the token table in the surface stylesheets), so the whole app follows one
 // number. That is what makes this a stored value rather than a refactor: set
 // the custom property and everything that reads it moves together.
 //
@@ -16,6 +16,7 @@
 import { saveDisplay } from "./api.js";
 import { icon } from "./icons.js";
 import { applyWallOnly, wallOnly } from "./theme.js";
+import { navStyle } from "./topbar.js";
 
 const MIN = 180;      // below this the count pills collide with the labels
 const MAX = 420;      // beyond this the rail is eating the artwork
@@ -33,9 +34,8 @@ export function maxWidthFor(windowWidth) {
 const clamp = (n) => Math.max(MIN, Math.min(maxWidthFor(window.innerWidth),
                                              Math.round(n)));
 
-// The width the user chose. What is DRAWN may be less while the window is
-// small — growing the window back brings that width back, and only a drag
-// changes it.
+// The width the user chose. What is DRAWN may be less while the window is small —
+// growing the window back brings the user's width back, and only a drag changes it.
 let wanted = DEFAULT;
 
 function setWidth(px) {
@@ -55,7 +55,7 @@ export function mountSidebarResizer() {
 
   const grip = document.createElement("div");
   grip.className = "sb-grip";
-  // No `title=`; [data-tip] would be clipped by the rail's own
+  // No `title=` (native tooltips are banned); [data-tip] would be clipped by the rail's own
   // overflow, so the affordance is the cursor and the hover line.
   grip.setAttribute("role", "separator");
   grip.setAttribute("aria-label", "Drag to resize the sidebar");
@@ -93,7 +93,7 @@ export function mountSidebarResizer() {
     if (!Number.isFinite(px)) return;
     wanted = px;
     saveDisplay({ sidebar_w: px })
-      .catch(() => { /* the width you can see is already applied */ });
+      .catch(() => { /* the width on screen is already applied */ });
   }
 
   grip.addEventListener("pointerdown", (ev) => {
@@ -158,6 +158,8 @@ function mountWallOnly() {
     if ((ev.key || "").toLowerCase() !== "b") return;
     // Couch mode has no sidebar to toggle, and it owns the whole window.
     if (document.body.classList.contains("fs-active")) return;
+    // With the top bar there is no rail for wall-only to take away.
+    if (navStyle() === "topbar") return;
     ev.preventDefault();
     setWallOnly(!wallOnly());
   });
@@ -167,5 +169,5 @@ function mountWallOnly() {
 export function setWallOnly(on) {
   applyWallOnly(on);
   saveDisplay({ wall_only: !!on })
-    .catch(() => { /* the window you can see is already right */ });
+    .catch(() => { /* the window on screen is already right */ });
 }

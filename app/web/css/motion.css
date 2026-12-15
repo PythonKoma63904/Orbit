@@ -9,42 +9,32 @@
   --dur-2: .22s;   /* standard (transitions) */
 }
 
-/* ---- brand logo: colours track the user's accent ---- */
-.ol-ring { stroke: var(--accent-hover); stroke-width: 3; }
-.ol-ring-out { opacity: .55; }
-.ol-ring-in { opacity: .8; }
-.ol-planet { fill: color-mix(in srgb, var(--accent) 50%, white); }
-.ol-planet-in { fill: color-mix(in srgb, var(--accent) 62%, white); }
-.ol-core { fill: var(--accent); }
-/* the sidebar mark's planets are HTML (index.html) — same colours */
-.ol-x-out .ol-dot { background: color-mix(in srgb, var(--accent) 50%, white); }
-.ol-x-in .ol-dot { background: color-mix(in srgb, var(--accent) 62%, white); }
-.ol-core-dot { background: var(--accent); }
-
-/* ---- the sidebar mark's orbits, on the compositor ----
-   An ellipse is two sine waves a quarter-turn apart: x = -rx·cos, y = ry·sin.
-   Each is one transform swinging between -50% and +50% of its own box (the
-   orbit's bounding box, sidebar.css), half a period each way, on a sine ease.
-   Same path, period and phase as the SVG `animateMotion` it replaced (outer
-   16s from the left-hand end of the ring; inner 9s, begun 5s in), and — unlike
-   SMIL — it never touches the main thread. The resting transforms are where
-   the planets sat at t = 0, which is where reduced motion leaves them
-   (an animated element's resting rule is its finished pose). */
-@keyframes ol-x { from { transform: translateX(-50%); } to { transform: translateX(50%); } }
-@keyframes ol-y { from { transform: translateY(-50%); } to { transform: translateY(50%); } }
-.ol-x-out {
-  transform: translateX(-50%);
-  animation: ol-x 8s cubic-bezier(.37, 0, .63, 1) infinite alternate;
-}
-.ol-x-out > .ol-y { animation: ol-y 8s cubic-bezier(.37, 0, .63, 1) -4s infinite alternate; }
-.ol-x-in {
-  transform: translateX(47%);
-  animation: ol-x 4.5s cubic-bezier(.37, 0, .63, 1) -5s infinite alternate;
-}
-.ol-x-in > .ol-y {
-  transform: translateY(-17.1%);
-  animation: ol-y 4.5s cubic-bezier(.37, 0, .63, 1) -7.25s infinite alternate;
-}
+/* ---- the orbit mark (js/orbit-mark.js, surfaces/orbit-mark.css) ----
+   Each planet turns on the compositor: `om-turn` carries it round its ring and
+   `om-unturn` undoes the turn so the squash below can undo the ring's squash
+   and the dot stays round. Periods from the approved drawing: the big planet
+   16 s a lap, the small one 9 s, both backwards. `--om-speed` speeds a whole
+   mark up — the loading spinner runs six times faster.
+   The two copies of each planet swap at the ring's ends — 110/360
+   and 290/360 of a lap for both planets — so the far copy shows only behind
+   the core and the near one only in front of the rings. */
+@keyframes om-ccw { to { transform: rotate(-360deg); } }
+@keyframes om-cw { to { transform: rotate(360deg); } }
+@keyframes om-show-a { 0%, 30.55% { opacity: 1; } 30.56%, 80.55% { opacity: 0; } 80.56%, 100% { opacity: 1; } }
+@keyframes om-show-b { 0%, 30.55% { opacity: 0; } 30.56%, 80.55% { opacity: 1; } 80.56%, 100% { opacity: 0; } }
+.orbit-mark .om-mv { animation-timing-function: linear; animation-iteration-count: infinite; }
+.orbit-mark .om-p1 .om-mv { animation-duration: calc(16s / var(--om-speed, 1)); }
+.orbit-mark .om-p2 .om-mv { animation-duration: calc(9s / var(--om-speed, 1)); }
+.orbit-mark .om-turn { animation-name: om-ccw; }
+.orbit-mark .om-unturn { animation-name: om-cw; }
+.orbit-mark .om-p1 .om-near, .orbit-mark .om-p2 .om-far { animation-name: om-show-a; }
+.orbit-mark .om-p1 .om-far, .orbit-mark .om-p2 .om-near { animation-name: om-show-b; }
+.orbit-load { --om-speed: 6; }
+/* Settings → Appearance → "orbit logo: Still" (display.logo_motion, applied by
+   display-apply.js). Only the LOGOS park; a loading mark (`om-busy`: the
+   spinner, the start-up screen) keeps moving, because it means "working".
+   Reduce motion, below, stops both. */
+html[data-logo="still"] .orbit-mark:not(.om-busy) .om-mv { animation: none; }
 
 /* ---- reduce-motion: driven solely by the data attribute that theme.js sets
    from the Appearance choice (which already folds in the system pref when the
@@ -61,15 +51,12 @@ html[data-reduce-motion="on"] *::after {
      does not make it instant, it makes it LATE: `.wlg2-art` is
      `animation: wlg-art-in 2.2s ease 3.2s forwards` over an `opacity: 0` base,
      so with only the durations cut the wishlist page's backdrop sat invisible
-     for 3.2 seconds and then popped in — the opposite of reduced motion (F11).
+     for 3.2 seconds and then popped in — the opposite of reduced motion.
      The same goes for every stagger and `transition: … .3s ease .1s`. A zero
      delay + a ~zero duration = the resting pose at once. */
   animation-delay: 0s !important;
   transition-delay: 0s !important;
 }
-/* SVG animateMotion (the start-up mark's and orbitSpinner()'s planets)
-   ignores CSS animation rules; theme.js pauses those SVG timelines directly
-   when motion is reduced (idle.js syncMarks). The sidebar mark is CSS. */
 
 /* ---- asleep: nobody is looking (js/idle.js — the window is minimised, in
    the tray, or has been in the background for a minute). idle.js puts this
@@ -77,8 +64,8 @@ html[data-reduce-motion="on"] *::after {
    waking: the loop HOLDS where it is — paused, not cut, so it carries on from
    the same frame and nothing jumps. A loop asks for a new frame sixty times a
    second whether or not anyone sees it: idle on Home that was a quarter of a
-   core in the renderer and an eighth in the GPU process. Finite
-   animations are left alone — a
+   core in the renderer and an eighth in the GPU process.
+   Finite animations are left alone — a
    toast frozen at its first frame would be a toast nobody sees. ---- */
 .idle-hold,
 .idle-hold::before,
@@ -128,8 +115,8 @@ html[data-reduce-motion="on"] *::after {
 .nav-item[data-provider].active .brand-mark-svg { fill: var(--brand); }
 .nav-item[data-provider].active .nav-count { background: var(--brand, var(--accent)); }
 
-/* The now-playing halo lives in app.css (`run-breathe`, design round 4).
-   The round-1 `np-pulse` rule used to sit HERE — and because motion.css loads
+/* The now-playing halo lives in app.css (`run-breathe`).
+   An earlier `np-pulse` rule used to sit HERE — and because motion.css loads
    after app.css it silently won the cascade, so a running game glowed bright
    on Home and washed-out grey-green in the library. Don't re-add a
    `.running` rule in this file; tests/test_ui_interaction.py pins the
@@ -149,27 +136,24 @@ html[data-reduce-motion="on"] *::after {
 /* card hover: art zoom + a glossy shine sweep (lift/glow already in app.css) */
 /* --dur-2, not a long reveal time: this is a HOVER. The poster lifted in .18s
    while its own artwork was still zooming .4s later, which is the drag that
-   was reported (hovering and the border enlarging felt a bit slow,
-   2026-09-08). One card, one speed. (`--dur-3`, the .4s "expressive" token, was
+   reads as lag. One card, one speed. (`--dur-3`, the .4s "expressive" token, was
    deleted with that fix: nothing read it.) */
-/* `filter` is here, with the zoom, ON PURPOSE (H3). A not-installed cover greys
+/* `filter` is here, with the zoom, ON PURPOSE. A not-installed cover greys
    its art with `.poster.missing .poster-art { filter: … }` (poster-grid.css),
    and that rule is (0,3,0) — it used to carry its own `transition: filter .18s`,
-   which REPLACED this whole declaration for exactly those covers: most of a
-   real wall (over two thirds of it not installed) zoomed instantly on hover
-   while the installed ones eased. One transition list for the art, here,
-   both properties. */
+   which REPLACED this whole declaration for exactly those covers: most of the
+   wall (the uninstalled covers) zoomed instantly on hover while the
+   installed ones eased. One transition list for the art, here, both properties. */
 .poster-art { transition: transform var(--dur-2) var(--ease-out), filter .18s ease; }
 .poster:hover .poster-art { transform: scale(1.06); }
 .poster::before {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, .16) 48%, transparent 60%);
   transform: translateX(-130%); opacity: 0;
-  /* .35s (was .6s — H4). The lift and the zoom are on --dur-2 (.22s) since
-     hovers of "0.2s or so" were asked for; a glint still sweeping .4s after
-     the card has finished rising reads as lag. It stays a SWEEP — the gloss
-     crosses the cover once, a beat behind the lift — it just no longer
-     outlives the hover. */
+  /* .35s (was .6s). The lift and the zoom are on --dur-2 (.22s) since the user
+     asked for hovers of "0.2s or so"; a glint still sweeping .4s after the card
+     has finished rising reads as lag. It stays a SWEEP — the gloss crosses the
+     cover once, a beat behind the lift — it just no longer outlives the hover. */
   transition: transform .35s var(--ease-out), opacity .35s var(--ease-out);
 }
 .poster:hover::before { transform: translateX(130%); opacity: 1; }
@@ -281,7 +265,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--accent-s
   /* The RESTING look, and it has to be a finished one. The global
      reduce-motion switch cuts every animation to .001ms and these keyframes
      set no fill-mode, so with motion off the aura doesn't freeze mid-breath —
-     it reverts to whatever is declared here. Round 8 measured it landing on
+     it reverts to whatever is declared here. It was once measured landing on
      opacity 1: brighter than the breath ever reaches (.45 → .8) and stuck
      there for as long as the app is open. This is the middle of the breath. */
   opacity: .6;
@@ -294,7 +278,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--accent-s
    Pointer-driven (library.js sets --tilt-x/y); identity at rest, so
    the grid looks unchanged when you're not hovering a card.
    ============================================================ */
-#grid { perspective: 1000px; }
+#grid, #grid.grouped .lib-group-grid { perspective: 1000px; }  /* grouped: the covers' own grid */
 .poster { transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); }
 .poster:hover {
   transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))

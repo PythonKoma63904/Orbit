@@ -18,6 +18,8 @@ GAME_FIELDS = (
     "fields name, game_type, summary, first_release_date, total_rating, aggregated_rating,"
     " genres.name, themes.name, keywords.name, game_modes, multiplayer_modes.lancoop,"
     " multiplayer_modes.onlinecoop, multiplayer_modes.onlinemax,"
+    " multiplayer_modes.onlinecoopmax, multiplayer_modes.offlinemax,"
+    " multiplayer_modes.offlinecoopmax,"
     " multiplayer_modes.offlinecoop, multiplayer_modes.campaigncoop,"
     " multiplayer_modes.splitscreen,"
     " involved_companies.company.name, involved_companies.developer,"
@@ -95,8 +97,8 @@ def standalone_members(rows: list[dict], *, name: str = "",
     aren't really part of this series — kept only if the game's title contains the
     collection name OR this franchise/collection is the game's PRIMARY one
     (`primary_ids`, checked against the singular `franchise`/`collection` fields).
-    This removes loose tie-ins (e.g. 'Zen Pinball World', tagged into 14
-    franchises) while keeping differently-named entries whose primary
+    This removes loose tie-ins (e.g. 'Zen Pinball World', tagged into 14 franchises
+    incl. South Park) while keeping differently-named entries whose primary
     franchise is this one (e.g. 'Lara Croft GO' in Tomb Raider)."""
     want = _norm_title(name)
     out, seen = [], set()
@@ -159,13 +161,40 @@ def derive_coop(game_modes: list[int], multiplayer_modes: list[dict]) -> int:
     couch / campaign co-op or split screen. 0 otherwise — including "IGDB says
     nothing", on purpose: a thin entry is missed rather than re-asked at every
     launch. `derive_multiplayer` cannot answer this: its "online" is any
-    multiplayer at all, which is every battle royale, tactical shooter and arena
-    brawler too."""
+    multiplayer at all, which is Apex, Counter-Strike and Skirmish Arena too."""
     COOP, SPLITSCREEN = 3, 4
     if {COOP, SPLITSCREEN} & set(game_modes):
         return 1
     flags = ("lancoop", "onlinecoop", "offlinecoop", "campaigncoop", "splitscreen")
     return int(any(m.get(f) for m in multiplayer_modes for f in flags))
+
+
+def derive_players(game_modes: list[int], multiplayer_modes: list[dict]) -> dict:
+    """How many can play, from the same rows `derive_coop` reads (migration 0036).
+
+    `multiplayer_modes` is one row per PLATFORM, so each number is the biggest
+    any row gives. Online counts `onlinemax` and `onlinecoopmax`, local counts
+    `offlinemax` and `offlinecoopmax`. A "max" under 2 is no number at all (None):
+    one player is not a party, and 0 is how IGDB says "nobody filled this in".
+
+    `same_screen` is "two or more can play on ONE screen" — the sofa row's
+    question: the Split screen game mode (4), a row flagging split-screen or
+    couch co-op, or a local maximum of 2+ (local versus counts: Skirmish Arena on one
+    TV is four people on one sofa). Online co-op alone is not one screen."""
+    SPLITSCREEN = 4
+
+    def most(*fields):
+        n = max((int(m.get(f) or 0) for m in multiplayer_modes for f in fields),
+                default=0)
+        return n if n >= 2 else None
+
+    online = most("onlinemax", "onlinecoopmax")
+    local = most("offlinemax", "offlinecoopmax")
+    same = (SPLITSCREEN in set(game_modes) or local is not None
+            or any(m.get("splitscreen") or m.get("offlinecoop")
+                   for m in multiplayer_modes))
+    return {"players_online": online, "players_local": local,
+            "same_screen": int(same)}
 
 
 def parse_game(g: dict) -> dict:
@@ -210,6 +239,10 @@ def parse_game(g: dict) -> dict:
                                           g.get("multiplayer_modes") or []),
         "coop": derive_coop(g.get("game_modes") or [],
                             g.get("multiplayer_modes") or []),
+        # players_online / players_local / same_screen (0036). Never
+        # `players_typed`: that one is the user's, and no fetch carries it.
+        **derive_players(g.get("game_modes") or [],
+                         g.get("multiplayer_modes") or []),
         "videos": [v["video_id"] for v in g.get("videos") or []],
         "franchises": franchises,
         "dlcs": dlcs,
@@ -373,7 +406,7 @@ class IGDBClient:
 
     def _members(self, where: str, *, name: str = "",
                  primary_ids: frozenset = frozenset()) -> list[dict]:
-        # sort by NOTABILITY and pull a big slice: a long-running franchise has 100+
+        # sort by NOTABILITY and pull a big slice: a franchise like LEGO has 100+
         # entries, so a small/oldest-first limit would miss the recognisable modern
         # games. The caller curates (review-count floor) + orders for display.
         rows = self._query(
@@ -391,7 +424,7 @@ class IGDBClient:
         return self._members(f"where collection = ({cid});",
                              name=name, primary_ids=frozenset({cid}))
 
-    # ---- studios (wave 4, additions round 2) -----------------------------
+    # ---- studios (studios) -----------------------------
 
     def developers_for(self, game_ids) -> list[dict]:
         """Unique developer companies of the given IGDB games, in the order the
@@ -405,8 +438,8 @@ class IGDBClient:
             f" where game = ({','.join(map(str, ids))}) & developer = true;"
             " limit 100;")
         # IGDB answers in its own order; the caller keeps only the first few, so
-        # rank by the order ASKED (the user's most-played game first) or the cut
-        # drops the studio of their favourite as readily as the tenth.
+        # rank by the order ASKED (the most-played game first) or the cut drops
+        # the studio of the favourite as readily as the tenth.
         rank = {gid: n for n, gid in enumerate(ids)}
         rows = sorted(rows, key=lambda r: rank.get(r.get("game"), len(ids)))
         out, seen = [], set()
@@ -451,7 +484,7 @@ class IGDBClient:
         return out
 
     def games_by_company(self, company_id: int) -> list[dict]:
-        """A studio's best-known games (the studio PAGE):
+        """A studio's best-known games (the studio page):
         [{"igdb_id", "name", "year", "cover_url", "rating"}]."""
         rows = self._query(
             "games",
@@ -508,8 +541,8 @@ class IGDBClient:
 
         One Steam appid is listed under several IGDB records — the game, a
         bundle that contains it, an expansion — and this used to take `limit 1`
-        of them, unsorted: one game's Steam appid bridged to a bundle that
-        contains it, and a game's test-server appid to an expansion. Ask for
+        of them, unsorted: one Steam game bridged to a bundle that contains it, and
+        another to an expansion. Ask for
         a handful with their `game_type`, and take a real game over an add-on
         (then the oldest record, which is the base game).
         """

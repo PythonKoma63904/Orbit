@@ -1,0 +1,26 @@
+/* The Shelf in the desktop Library: the host section that the
+   engine's stage fills. #view is a column scroller, so the host takes the rest
+   of the column's height (flex) and the stage is laid over it (absolute), which
+   gives the stage a definite size without a percentage of an auto height.
+   Literal px and no aspect-ratio. */
+
+#shelf-host {
+  flex: 1 1 auto;
+  min-height: 480px;
+  position: relative;
+  overflow: hidden;
+}
+#shelf-host > .shelf-stage {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+
+/* The now-playing dock floats over the window's bottom edge (fixed, centred, about
+   --np-dock-h tall). The Shelf's scrubber and details strip sit on the stage's
+   bottom edge, so with the dock up they were under it. The host gives the dock its
+   band here, in CSS, and the engine measures the host it is given: no inset is
+   passed, and the stage re-lays out by its ResizeObserver when the dock appears. */
+body:has(#np-dock) #shelf-host {
+  margin-bottom: calc(var(--float-dock) + var(--float-edge));
+}

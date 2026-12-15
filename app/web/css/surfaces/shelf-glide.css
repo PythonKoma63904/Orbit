@@ -1,0 +1,30 @@
+/* Shelf: Glide's look (style-only). The card look is shared with Orbit, so it lives
+   here; Orbit's file holds only the ring. Transform and opacity only. */
+
+/* a cover card: the face, its shade (drawn over the picture) and its lit ring */
+.shelf-card .shelf-face { position: absolute; inset: 0; border-radius: 9px; overflow: hidden; background: #1b1d24; }
+.shelf-card .shelf-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shelf-card .shelf-shade { position: absolute; inset: 0; background: #08090b; pointer-events: none; }
+.shelf-card .shelf-face::after { content: ""; position: absolute; inset: 0; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+/* The focus's lit ring: the card pattern (a ring, then the card glow token), one
+   element, faded by opacity. The engine paints the opacity from the layout. */
+.shelf-card .shelf-lit { position: absolute; inset: 0; border-radius: 9px; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 1px var(--line-strong), var(--card-glow); transition: opacity 240ms ease; }
+.shelf-card:not(.on):hover .shelf-shade { opacity: .06 !important; }
+
+/* the reflection: the same picture flipped under the glass floor, faded out */
+.shelf-refl { position: absolute; left: 0; right: 0; top: calc(100% + 4px); height: 34%; border-radius: 9px; pointer-events: none;
+  background-size: 100% auto; background-position: center bottom; transform: scaleY(-1);
+  -webkit-mask-image: linear-gradient(180deg, transparent 15%, #000 100%); mask-image: linear-gradient(180deg, transparent 15%, #000 100%); }
+
+/* the floor: a glass strip, a pool of light under the focus, and the horizon line */
+.shelf-floor { position: absolute; inset: 0; pointer-events: none; }
+.shelf-pool { position: absolute; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(140,107,223,.34), rgba(140,107,223,.1) 55%, transparent); }
+.shelf-horizon { position: absolute; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(176,150,255,.55), transparent); }
+.shelf-glass { position: absolute; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(14,15,18,0), rgba(14,15,18,.55) 40%, rgba(14,15,18,.8)); }
+
+/* Glide's info: centred in the stage, a column with a 10px gap (the design's .c1 .info). */
+.shelf-info-glide { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }

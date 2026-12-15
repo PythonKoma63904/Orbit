@@ -1,4 +1,4 @@
-"""Is this PC a Windows gaming handheld? (r35)
+"""Is this PC a Windows gaming handheld?
 
 The answer comes from the SMBIOS strings Windows keeps in the registry
 (`HKLM\\HARDWARE\\DESCRIPTION\\System\\BIOS`) — the same values WMI's
@@ -46,9 +46,9 @@ REAL = {
 }
 
 NOT_HANDHELDS = [
-    # a desktop, as Windows reports one
-    {"SystemManufacturer": "ASRock",
-     "SystemProductName": "B650M Pro RS", "SystemFamily": "To Be Filled By O.E.M."},
+    # a desktop, as this PC reports it
+    {"SystemManufacturer": "Gigabyte Technology Co., Ltd.",
+     "SystemProductName": "B850 AORUS ELITE WIFI7", "SystemFamily": "B850 MB"},
     # Lenovo and ASUS make laptops too; a Legion LAPTOP is not a Legion Go
     {"SystemManufacturer": "LENOVO", "SystemProductName": "82JQ",
      "SystemFamily": "Legion 5 Pro 16ACH6H"},
@@ -105,7 +105,7 @@ def test_an_unreadable_registry_is_simply_not_a_handheld():
     ("auto", "Lenovo Legion Go", True), ("auto", None, False),
     ("handheld", None, True), ("desktop", "ASUS ROG Ally", False),
     ("nonsense", "MSI Claw", True), (None, None, False)])
-def test_the_users_override_beats_the_detector(setting, device, want):
+def test_user_override_beats_the_detector(setting, device, want):
     assert handheld.is_handheld(setting, device) is want
 
 
@@ -148,3 +148,50 @@ def test_the_api_says_what_was_detected_and_what_the_user_chose(tmp_path):
 def test_every_device_it_can_name_says_who_owns_its_extra_buttons():
     names = {handheld.identify(b) for b in REAL.values()}
     assert names <= set(handheld.EXTRA_BUTTONS), names - set(handheld.EXTRA_BUTTONS)
+
+
+# --- start in couch on a handheld -----------------------------------------
+
+def _settings(**kw):
+    s = {"handheld": "auto", "onboarded": True,
+         "display": {"couch": {"handheldStart": True}}}
+    s.update(kw)
+    return s
+
+
+def test_a_handheld_starts_in_couch_after_the_wizard_only():
+    assert handheld.starts_in_couch(_settings(), "Lenovo Legion Go") is True
+    # the first-run wizard always comes first
+    assert handheld.starts_in_couch(_settings(onboarded=False),
+                                    "Lenovo Legion Go") is False
+    assert handheld.starts_in_couch({}, "Lenovo Legion Go") is False
+    # a desktop never does
+    assert handheld.starts_in_couch(_settings(), None) is False
+
+
+def test_user_switch_wins():
+    # the handheld override, both ways
+    assert handheld.starts_in_couch(_settings(handheld="desktop"),
+                                    "ASUS ROG Ally") is False
+    assert handheld.starts_in_couch(_settings(handheld="handheld"), None) is True
+    # and the couch switch: off means a handheld opens on the desktop
+    off = _settings(display={"couch": {"handheldStart": False}})
+    assert handheld.starts_in_couch(off, "ASUS ROG Ally") is False
+    # the defaults say yes
+    from app import config
+    assert config.DEFAULT_SETTINGS["display"]["couch"]["handheldStart"] is True
+
+
+def test_main_opens_couch_on_the_start_url_and_on_the_first_tray_show():
+    """No desktop flash, no extra request: the window is MADE on #/fullscreen.
+    Autostart hidden in the tray enters couch on the first Show instead (a
+    hidden window is never put in OS fullscreen)."""
+    from pathlib import Path
+    main = (Path(__file__).resolve().parent.parent / "app" / "__main__.py"
+            ).read_text(encoding="utf-8")
+    assert "handheld.starts_in_couch(" in main
+    assert ('start_url = (url + "#/fullscreen"\n'
+            '                         if couch_start and not args.minimized else url)'
+            ) in main
+    assert "_make_main_window(start_url, hidden=bool(args.minimized))" in main
+    assert "first_show = [bool(couch_start and args.minimized)]" in main

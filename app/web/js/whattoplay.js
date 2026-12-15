@@ -3,7 +3,7 @@
 // got, a mood, installed/controller), plus "Try another" to walk the ranked list.
 // Mounted once from app.js; opened from the command palette and the library
 // toolbar. Vanilla, no deps; reuses the shared .overlay/.modal shell.
-import { mediaUrl, WIDTHS } from "./game-art.js";
+import { mediaUrl, WIDTHS, focusStyle } from "./game-art.js";
 import { getGames, launchGame } from "./api.js";
 import { pickForMe, moods, pruneSnoozed } from "./pick.js";
 import { icon } from "./icons.js";
@@ -126,7 +126,8 @@ function renderPick() {
   ].filter(Boolean).join("  ·  ");
   box.innerHTML = `<article class="wtp-hero${art ? "" : " noart"}">
     ${art ? `<div class="wtp-hero-art"
-      style="background-image:url('${cssUrl(mediaUrl(art, WIDTHS.home))}')"></div>` : ""}
+      style="background-image:url('${cssUrl(mediaUrl(art, WIDTHS.home))}');${
+        focusStyle(g, art, "background-position")}"></div>` : ""}
     <div class="wtp-hero-scrim"></div>
     <div class="wtp-hero-body">
       <p class="wtp-eyebrow">${esc(eyebrow(state.opts))}</p>
@@ -144,7 +145,8 @@ function renderPick() {
       </div>
     </div>
     ${g.cover_path ? `<div class="wtp-hero-cover" id="wtp-cover"><img
-      src="${esc(mediaUrl(g.cover_path, WIDTHS.card))}" alt=""></div>` : ""}
+      src="${esc(mediaUrl(g.cover_path, WIDTHS.card))}"
+      style="${focusStyle(g, g.cover_path)}" alt=""></div>` : ""}
   </article>`;
   el.querySelector("#wtp-play").addEventListener("click", playCurrent);
   el.querySelector("#wtp-another").addEventListener("click", another);

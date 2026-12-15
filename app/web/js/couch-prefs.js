@@ -2,10 +2,10 @@
 //
 // They used to live in the app window's own localStorage ("client-only
 // toggles, no backend churn"). That reasoning did not survive contact with the
-// stated priorities: **none of it was in the backup zip**, none of it came back
-// on a new PC, and clearing the WebView2 profile lost the lot. "Backup and
-// transfer of all app data" is one of the five core requirements from the
-// start, so this is a defect, not a preference (knobs-couch).
+// user's stated priorities: **none of it was in the backup zip**, none of it came back
+// on a new PC, and clearing the WebView2 profile lost the lot. Backup and
+// transfer of all app data is one of the five things the user asked for at the
+// start, so this is a defect, not a preference.
 //
 // Shape: `settings.display.couch`. The pure parts live here with Node tests
 // (tests/js/couch-prefs.test.mjs); the async load/save is a thin shell.
@@ -19,7 +19,7 @@ export const COUCH_DEFAULTS = {
   autoEnter: "prompt",        // prompt | always | off
   openOn: "resume",           // resume | lasttab
   hideNoController: false,
-  sounds: false,              // a deliberate call: off by default
+  sounds: false,              // the user's call, off by default
   attractIdleMins: 4,         // 0 = never
   attractPool: "all",         // all | favorites | backlog
   // The TV's own Look: "" = whatever the desktop is wearing, or one of the
@@ -29,11 +29,25 @@ export const COUCH_DEFAULTS = {
   // desktop dials; couch draws its own cards and has its own menu for the
   // rest. Applied on entry and put back on the way out (views/fullscreen.js).
   look: "",
-  // How big the covers are on the sofa (idea-couch-card-size: approved as a
-  // setting in the menu). Couch draws its own cards, so this is a
+  // How big the covers are on the sofa . Couch draws its own cards, so this is a
   // couch dial and not the desktop's cover size — three stops, because a TV is
   // looked at from one distance and a fourth would be a slider nobody moves.
   cardSize: "m",              // s | m | l
+  // Couch comes back to the front when a game started from it ends
+  // (app/couch_return.py), and a handheld opens straight in couch
+  // (app/handheld.py starts_in_couch). Both are the rule for every PC.
+  returnAfterGame: true,
+  handheldStart: true,
+  // Which way around couch is drawn: rail | bands | guide.
+  // Rail is the default; a shell that has not shipped yet falls back to
+  // Guide, today's TV couch (couch/shells/index.js `READY`).
+  layout: "rail",
+  // The stored names are the snake_case keys written into
+  // DEFAULT_SETTINGS (display.couch.shelf_style), so no mapping is needed here.
+  // shelf_style: glide | orbit | spines — the Shelf's style (shelfStyleOf).
+  // wall_view:   cards (the cover wall, as it always was) | shelf.
+  shelf_style: "glide",
+  wall_view: "cards",
 };
 
 /* The three stops, in pixels, because every couch grid track is an explicit
@@ -167,7 +181,7 @@ export function isLoaded() { return loaded; }
 /** Set one preference: cache first (the UI reads it immediately), then
  *  persist THAT ONE KEY. It used to read the settings and send the whole
  *  `display` back, so the launch-splash box (or any other screen) writing
- *  in between was undone by a couch toggle — and vice versa (S2). */
+ *  in between was undone by a couch toggle — and vice versa. */
 export async function setPref(name, value, { patchSettings } = {}) {
   cache = { ...cache, [name]: value };
   if (!patchSettings) return cache;

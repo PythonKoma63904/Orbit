@@ -1,4 +1,4 @@
-"""A renamed game folder is the same game — when the user says so.
+"""A renamed game folder is the same game, when the user says so.
 
 Games found in the user's own linked folders are keyed by their folder path
 (`scanner.scan_root`: provider = the linked folder's id, provider_game_id = the
@@ -17,8 +17,8 @@ Three pieces:
   never a launcher game, whose path is the launcher's to report.
 * `move_game` re-points the OLD row at the new folder in one transaction. The
   id stays, so everything filed under it stays attached and nothing is copied,
-  duplicated or re-numbered. The new path is pinned like a Re-link (it is the
-  user's decision), and paths that pointed INSIDE the old folder (a chosen exe, a
+  duplicated or re-numbered. The new path is pinned like a Re-link (it is the user's
+  decision), and paths that pointed INSIDE the old folder (an exe the user chose, a
   save folder, a play action, a sidekick) follow it.
 * `leave_notices` is how an automatic scan, which opens no pop-up, still asks:
   one notice per pair, which opens the question when clicked.
@@ -67,8 +67,8 @@ def _exe(path) -> str:
 
 
 def _title_match(cand: dict, game: dict) -> float:
-    """How alike the names are, 0..1 — against the game's title AND the old
-    folder's own cleaned name, because the title may be the one Fix match chose."""
+    """How alike the names are, 0..1, against the user's title AND the old folder's
+    own cleaned name, because the user's title may be the one Fix match chose."""
     new = _key(cand.get("title"))
     olds = (game.get("title"),
             clean_title(ntpath.basename(str(game.get("install_dir") or ""))))
@@ -120,10 +120,10 @@ def pair_moves(candidates, gone) -> dict[str, int]:
 
 
 def gone_folder_games(conn: Connection, *, is_dir=os.path.isdir) -> list[dict]:
-    """Folder games whose folder is no longer on the disk."""
+    """The user's folder games whose folder is no longer on the disk."""
     rows = conn.execute(
         "SELECT id, provider, title, install_dir, exe_path, cover_path,"
-        " total_playtime_secs, account_playtime_secs FROM games"
+        f" {games_repo.PLAYTIME_SQL} FROM games"
         " WHERE provider LIKE 'folder-%' AND install_dir IS NOT NULL"
         " AND install_dir != ''").fetchall()
     return [dict(r) for r in rows if not is_dir(r["install_dir"])]

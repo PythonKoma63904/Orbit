@@ -27,7 +27,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.providers.battlenet import (code_for, launch_uri_for,
-                                     product_for_id, product_for_title_id)
+                                     product_for_id, product_for_title_id,
+                                     products_on_account)
 from app.sync import connections_repo
 from app.sync.base import ConnectorError, OwnedGame, SyncConnector
 
@@ -116,8 +117,10 @@ class BattleNetSyncConnector(SyncConnector):
                 logger.debug("unknown Battle.net titleId %s — skipped",
                              acc.get("titleId"))
                 continue
-            out.append(OwnedGame(provider_game_id=product.id, title=product.name,
-                                 store_url=launch_uri_for(product)))
+            for p in products_on_account(product):
+                if all(g.provider_game_id != p.id for g in out):
+                    out.append(OwnedGame(provider_game_id=p.id, title=p.name,
+                                         store_url=launch_uri_for(p)))
         classic = data.get("classic") or {}
         for g in (classic.get("classicGames", []) if isinstance(classic, dict) else []):
             name = (g.get("localizedGameName") or "").replace("\xa0", " ").strip()

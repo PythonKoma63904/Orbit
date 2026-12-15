@@ -2,7 +2,7 @@
 // prints for a size and how long each bar is (audit V2-17). Run directly:
 // `node tests/js/storage-derive.test.mjs`, or via pytest (test_storage_derive_js.py).
 import assert from "node:assert/strict";
-import { formatSize, barPercent, storageStats }
+import { formatSize, barPercent, storageStats, quietPhrase }
   from "../../app/web/js/storage-derive.js";
 
 let failed = 0;
@@ -70,6 +70,15 @@ t("an all-zero or empty list has a zero biggest, and no bar is drawn", () => {
   assert.equal(barPercent(0, st.biggest), 0);
   assert.deepEqual(storageStats([]), { total: 0, biggest: 0, unmeasured: 0 });
   assert.deepEqual(storageStats(null), { total: 0, biggest: 0, unmeasured: 0 });
+});
+
+
+t("how long a game has been quiet, in one phrase (the desktop and couch say the same)", () => {
+  const now = Date.parse("2026-12-15T12:00:00Z");
+  assert.equal(quietPhrase({}, now), "never played");
+  assert.equal(quietPhrase({ last_played_at: "2026-12-10T12:00:00Z" }, now), "played recently");
+  assert.equal(quietPhrase({ last_played_at: "2026-11-01T12:00:00Z" }, now), "quiet for 6 weeks");
+  assert.equal(quietPhrase({ last_played_at: "2026-11-20T12:00:00Z" }, now), "quiet for 4 weeks");
 });
 
 if (failed) { console.error(`\n${failed} test(s) failed`); process.exit(1); }

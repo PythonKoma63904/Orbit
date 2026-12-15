@@ -1,0 +1,84 @@
+/* Couch's Rail shell — the default way around.
+   Everything is scoped to `.fs2[data-shell="rail"]`, so Guide (the approved
+   TV couch) keeps every rule it had. The shell's markup is built in
+   couch/shells/rail.js. Flex only, no grid: the rail is one column and the
+   stage fills what the header and the hint row leave (no
+   intrinsic grid rows, no aspect-ratio). Nothing here lifts on hover or focus:
+   the rows change colour and carry a ring, so no budget is owed in
+   tests/test_card_hover_clearance.py. */
+
+.fs2[data-shell="rail"] { flex-direction: row; }
+.fs2[data-shell="rail"] .fs-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* ---- the icon rail ---------------------------------------------------- */
+/* no z-index: a stacking context here would bury the clock under the ☰ list */
+.fs2[data-shell="rail"] .fs-rail { position: relative; flex: none; width: 88px;
+  display: flex; flex-direction: column; background: linear-gradient(180deg, #0d0e12f7, #09090cfa);
+  box-shadow: inset -1px 0 0 #ffffff12; }
+.fs-rail-mark { flex: none; height: 72px; display: flex; align-items: center; justify-content: center;
+  border: 0; background: none; color: #9a9da6; cursor: pointer; }
+/* the list scrolls when the window is too short for every pinned place; the
+   scroll-padding keeps a focused row's ring clear of the list's own edge */
+.fs-rail-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 0 12px;
+  scroll-padding: 12px 0; scrollbar-width: none; }
+.fs-rail-list::-webkit-scrollbar { display: none; }
+.fs-rail-item { display: flex; align-items: center; justify-content: center; width: 64px; height: 44px;
+  margin: 2px 12px; border: 0; border-radius: 14px; background: transparent; color: #8d909a; }
+.fs-rail-item:hover { background: #ffffff14; }
+.fs-rail-item.on { color: #fff; background: linear-gradient(135deg, rgba(157, 127, 240, .62), rgba(140, 107, 223, .3)); }
+.fs-rail-foot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 8px 0 12px; border-top: 1px solid #ffffff0d; }
+/* the clock sits in the rail's foot, in flow — not pinned to the window's corner.
+   It keeps its layer (--fsz-clock): the ☰ list and the lightbox never cover the
+   time, as in Guide. The panel takes it over while it covers the rail. */
+.fs2[data-shell="rail"] .fs-clock { position: relative; top: auto; right: auto; height: auto;
+  z-index: var(--fsz-clock); font-size: 16px; }
+/* While a whole-window layer is up (the game page's bar, the attract slideshow)
+   the clock takes the top-right corner Guide and Bands keep it in: the bar's
+   facts and the screensaver's logo sit exactly where the rail's clock does.
+   Its box is positioned against the window, so the rail (a positioned box,
+   88px wide, and the clock's parent) steps out of the way for as long as the
+   layer is up. Without that the clock sat at the rail's top-LEFT, under the
+   touch Back pill. */
+.fs2[data-shell="rail"]:has(.fs-overlay:not([hidden])) .fs-rail,
+.fs2[data-shell="rail"]:has(.fs-attract) .fs-rail { position: static; }
+.fs2[data-shell="rail"]:has(.fs-overlay:not([hidden])) .fs-clock,
+.fs2[data-shell="rail"]:has(.fs-attract) .fs-clock { position: absolute; top: 18px; right: 40px;
+  height: 34px; }
+.fs-foot-items { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+/* ---- the header: the place's title, the page's own tabs, Search, Menu -- */
+.fs2[data-shell="rail"] .fs-rail-head { padding: 18px 40px; }
+.fs-rail-title { flex: none; font-size: 22px; font-weight: 700; color: #fff; white-space: nowrap; }
+.fs2[data-shell="rail"] .fs-tabs { justify-content: flex-start; }
+
+/* ---- the labelled panel: the nav layer ------------------------------------ */
+.fs2[data-shell="rail"] .fs-scrim { position: absolute; inset: 0; z-index: var(--fsz-overlay);
+  background: rgba(5, 6, 10, .64); }
+.fs2[data-shell="rail"] .fs-panel { position: absolute; left: 0; top: 0; bottom: 0; width: 344px;
+  z-index: var(--fsz-sheet); display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #0f1014fc, #0b0c0ffc); box-shadow: inset -1px 0 0 #ffffff14; }
+.fs-phead { flex: none; height: 72px; display: flex; align-items: center; gap: 10px; padding: 0 20px 0 24px;
+  font-size: 23px; font-weight: 700; color: #b9a2ff; }
+.fs-pscan { flex: none; margin: 0 16px 8px; padding: 10px 12px; border-radius: 12px; background: #ffffff08;
+  font-size: 14px; color: #d5d8df; }
+.fs-pscan span { display: inline-flex; align-items: center; gap: 6px; }
+.fs-pscan b { margin-left: 8px; font-weight: 500; color: #9a9da6; font-variant-numeric: tabular-nums; }
+.fs-pbar { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: #ffffff14; overflow: hidden; }
+.fs-pbar i { display: block; height: 100%; background: #b9a2ff; transform-origin: left; }
+.fs-plist { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; position: relative; padding: 4px 0 12px;
+  scroll-padding: 12px 0; scrollbar-width: none; }
+.fs-plist::-webkit-scrollbar { display: none; }
+.fs-prow, .fs-pfold { position: relative; display: flex; align-items: center; gap: 12px; width: calc(100% - 24px);
+  height: 44px; margin: 2px 12px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent;
+  color: #c7cad2; font-size: 15px; font-weight: 600; text-align: left; }
+.fs-prow.on { color: #fff; }
+.fs-prow.focus, .fs-pfold.focus { background: #ffffff12; outline: 2px solid var(--fs-ring, #8c6bdf); }
+.fs-psub { width: calc(100% - 24px); padding-left: 46px; font-weight: 500; }
+.fs-prow-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-prow-count { flex: none; font-size: 13px; font-weight: 500; color: #9a9da6; font-variant-numeric: tabular-nums; }
+/* Rail's foot: the clock's chips stack under the clock, in the same column */
+.fs2[data-shell="rail"] .fs-chrome-chips { position: relative; top: auto; right: auto; height: auto;
+  z-index: var(--fsz-clock); flex-direction: column; align-items: center; gap: 4px; max-width: 100%;
+  font-size: 12px; color: #9aa0ad; }
+.fs2[data-shell="rail"] .fs-chrome-chips .fs-chip { max-width: 76px; }

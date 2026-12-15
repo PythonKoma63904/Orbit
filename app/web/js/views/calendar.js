@@ -1,6 +1,6 @@
-// Release calendar (wave 4) — the month ahead of the wishlist + upcoming
+// Release calendar — the month ahead of the wishlist + upcoming
 // games from followed studios. Data: wishlist rows already carry
-// release_date (wave 2); studio releases via /api/studios/upcoming.
+// release_date; studio releases via /api/studios/upcoming.
 import { mediaUrl, WIDTHS } from "../game-art.js";
 import { getWishlist, getStudiosUpcoming, openExternal } from "../api.js";
 import { appChoice } from "../dialogs.js";
@@ -8,7 +8,7 @@ import { icon } from "../icons.js";
 import { replaceHash } from "../router.js";
 import { esc, localIso } from "../text.js";
 import { bucketByDate, monthCells, monthLabel, monthName, shiftMonth,
-         nextMonthWithEvents } from "../calendar-derive.js";
+         nextMonthWithEvents, eventsOf } from "../calendar-derive.js";
 
 // How many release tiles one day shows before the rest fold into "+N more". A
 // cell is 96px tall; four tiles in it would be too thin to read a title.
@@ -19,20 +19,7 @@ export async function gatherEvents() {
     getWishlist().catch(() => []),
     getStudiosUpcoming().catch(() => ({ upcoming: [] })),
   ]);
-  const events = [];
-  for (const it of items) {
-    if (it.release_date && !it.owned) {
-      events.push({ date: it.release_date, title: it.title, kind: "wishlist",
-                    cover: mediaUrl(it.cover_path, WIDTHS.card) || null,
-                    href: `#/wl-game/${it.id}` });
-    }
-  }
-  for (const u of (up.upcoming || [])) {
-    events.push({ date: u.date, title: u.name, kind: "studio",
-                  company: u.company, cover: u.cover_url,
-                  url: `https://store.steampowered.com/search/?term=${encodeURIComponent(u.name)}` });
-  }
-  return events;
+  return eventsOf(items, up);
 }
 
 // One release: into the app (a wishlist game's page) or out to the store.
@@ -45,11 +32,10 @@ function openEvent(e) {
 export async function renderCalendar(view, rest = []) {
   // The machine's own today — `toISOString()` is the UTC date, which for the
   // first hour or two after local midnight is still yesterday: the calendar
-  // opened on LAST month on the 1st and ringed the wrong day (V2-06).
-  // The month you browsed to lives in the HASH (`#/calendar/2026-10`), the way
+  // opened on LAST month on the 1st and ringed the wrong day.
+  // The month the user browsed to lives in the HASH (`#/calendar/2026-10`), the way
   // the Store keeps its tab (router.js `replaceHash`): Back from a release used
-  // to rebuild this view from scratch and drop you on today's month again (QA
-  // r31 P09). The sidebar's plain `#/calendar` still opens on today.
+  // to rebuild this view from scratch and drop the user on today's month again. The sidebar's plain `#/calendar` still opens on today.
   let ym = /^\d{4}-\d{2}$/.test(rest[0] || "") ? rest[0] : localIso().slice(0, 7);
   const goMonth = (next) => { ym = next; replaceHash(`calendar/${ym}`); paint(); };
   const { loadingPane } = await import("../loading.js");
@@ -58,7 +44,7 @@ export async function renderCalendar(view, rest = []) {
   if (!view.isConnected) return;
   const byDate = bucketByDate(events);
 
-  // r7-calendar-empty: an empty month used to be thirty-one empty boxes with a
+  // An empty month used to be thirty-one empty boxes with a
   // line apologising for them. Point at the next month that actually holds
   // something instead — with the game's art, so it's a thing to look forward
   // to rather than a void. Only when there IS something ahead; otherwise the
@@ -87,7 +73,7 @@ export async function renderCalendar(view, rest = []) {
   // was `position: absolute; inset: 0`): the later one hid the earlier, and the
   // earlier could not be reached at all (V2-07). They share the cell now.
   // A real `href`, so Tab stops on it and Enter opens it (it had none, and the
-  // keyboard could not reach a single release — QA r31 P09). The click handler
+  // keyboard could not reach a single release). The click handler
   // still decides where it goes: a studio release leaves for the store through
   // openExternal, never by navigating the app's own window to a website.
   const tile = (e, i, iso) => `

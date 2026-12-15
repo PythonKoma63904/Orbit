@@ -1,0 +1,361 @@
+{
+ "note": "Everything the desktop app does, as couch must reach it: 80 feature ids in six groups (the couch plan maps each id to its couch page). game-actions-derive covers every gp-* id, settings-model every set-* id; the coverage guard checks the union of page.features against all of them. No private data.",
+ "groups": [
+  {
+   "id": "nav",
+   "label": "Getting around",
+   "items": [
+    {
+     "id": "nav-home",
+     "label": "Home page"
+    },
+    {
+     "id": "nav-library",
+     "label": "Library — all games"
+    },
+    {
+     "id": "nav-stores",
+     "label": "Each store's games (Steam, Epic, GOG, Xbox…)"
+    },
+    {
+     "id": "nav-favorites",
+     "label": "Favorites"
+    },
+    {
+     "id": "nav-backlog",
+     "label": "Backlog — the pile"
+    },
+    {
+     "id": "nav-finished",
+     "label": "Finished"
+    },
+    {
+     "id": "nav-collections",
+     "label": "Collections — yours and the smart ones"
+    },
+    {
+     "id": "nav-tags",
+     "label": "Tags"
+    },
+    {
+     "id": "nav-saved-views",
+     "label": "Saved views"
+    },
+    {
+     "id": "nav-hidden",
+     "label": "Hidden games"
+    },
+    {
+     "id": "nav-discover",
+     "label": "Discover — what to play"
+    },
+    {
+     "id": "nav-store",
+     "label": "Store — deals, free games, Game Pass"
+    },
+    {
+     "id": "nav-wishlist",
+     "label": "Wishlist"
+    },
+    {
+     "id": "nav-stats",
+     "label": "Stats — your story"
+    },
+    {
+     "id": "nav-achievements",
+     "label": "Achievements"
+    },
+    {
+     "id": "nav-calendar",
+     "label": "Calendar"
+    },
+    {
+     "id": "nav-storage",
+     "label": "Storage — disk space"
+    },
+    {
+     "id": "nav-wallpaper",
+     "label": "Wallpaper"
+    },
+    {
+     "id": "nav-studio",
+     "label": "A studio's games"
+    },
+    {
+     "id": "nav-settings",
+     "label": "Settings"
+    },
+    {
+     "id": "nav-search",
+     "label": "Search everything"
+    },
+    {
+     "id": "nav-notifications",
+     "label": "Notifications (the bell)"
+    },
+    {
+     "id": "nav-whats-new",
+     "label": "What's new + updates"
+    }
+   ]
+  },
+  {
+   "id": "lib",
+   "label": "Library tools",
+   "items": [
+    {
+     "id": "lib-sort",
+     "label": "Sort (name, last played, hours, release, added, rating)"
+    },
+    {
+     "id": "lib-filter",
+     "label": "Filters (installed, store, genre, players, controller, status)"
+    },
+    {
+     "id": "lib-group",
+     "label": "Group by"
+    },
+    {
+     "id": "lib-view",
+     "label": "Wall / list / card size"
+    },
+    {
+     "id": "lib-bulk",
+     "label": "Pick several games at once (favourite, collection, hide, delete)"
+    },
+    {
+     "id": "lib-add-game",
+     "label": "Add a game by hand"
+    },
+    {
+     "id": "lib-scan",
+     "label": "Scan / sync now"
+    }
+   ]
+  },
+  {
+   "id": "gp",
+   "label": "A game's page",
+   "items": [
+    {
+     "id": "gp-play",
+     "label": "Play / Install / Stop"
+    },
+    {
+     "id": "gp-hours",
+     "label": "Hours from every source, and which one counts"
+    },
+    {
+     "id": "gp-status",
+     "label": "Playing / beaten / completed / dropped"
+    },
+    {
+     "id": "gp-rating",
+     "label": "My rating"
+    },
+    {
+     "id": "gp-fav",
+     "label": "Favourite"
+    },
+    {
+     "id": "gp-collections",
+     "label": "Add to collections"
+    },
+    {
+     "id": "gp-tags",
+     "label": "Tags"
+    },
+    {
+     "id": "gp-notes",
+     "label": "My notes · Where I left off · What's next"
+    },
+    {
+     "id": "gp-story",
+     "label": "Your story · Activity (sessions)"
+    },
+    {
+     "id": "gp-achievements",
+     "label": "This game's achievements"
+    },
+    {
+     "id": "gp-hltb",
+     "label": "How long to beat"
+    },
+    {
+     "id": "gp-dlc",
+     "label": "DLC & expansions"
+    },
+    {
+     "id": "gp-extras",
+     "label": "Fixes & extras (PCGamingWiki, Nexus Mods, mods)"
+    },
+    {
+     "id": "gp-saves",
+     "label": "Save backups"
+    },
+    {
+     "id": "gp-launch",
+     "label": "Launch options"
+    },
+    {
+     "id": "gp-edit",
+     "label": "Edit info · Fix match · Choose art"
+    },
+    {
+     "id": "gp-repair",
+     "label": "Repair files · Updates"
+    },
+    {
+     "id": "gp-refund",
+     "label": "Refund window"
+    },
+    {
+     "id": "gp-key",
+     "label": "Paste a key"
+    },
+    {
+     "id": "gp-players",
+     "label": "How many can play"
+    },
+    {
+     "id": "gp-media",
+     "label": "Trailer · screenshots · captures"
+    },
+    {
+     "id": "gp-similar",
+     "label": "Similar games"
+    },
+    {
+     "id": "gp-shortcut",
+     "label": "Desktop / Start-menu shortcut"
+    },
+    {
+     "id": "gp-wallpaper",
+     "label": "Set as wallpaper"
+    },
+    {
+     "id": "gp-folder",
+     "label": "Open folder · web links"
+    },
+    {
+     "id": "gp-hide",
+     "label": "Hide · remove"
+    }
+   ]
+  },
+  {
+   "id": "st",
+   "label": "Store & wishlist",
+   "items": [
+    {
+     "id": "st-shelves",
+     "label": "Store shelves (deals, free, Game Pass)"
+    },
+    {
+     "id": "st-alerts",
+     "label": "Price alerts & price history"
+    },
+    {
+     "id": "st-wl-game",
+     "label": "A wishlist game's page"
+    },
+    {
+     "id": "st-region",
+     "label": "Whose prices (region / currency)"
+    }
+   ]
+  },
+  {
+   "id": "set",
+   "label": "Settings (every section)",
+   "items": [
+    {
+     "id": "set-look",
+     "label": "Theme · accent colour · motion · display"
+    },
+    {
+     "id": "set-home",
+     "label": "Home page rows · start page · sidebar · row order"
+    },
+    {
+     "id": "set-folders",
+     "label": "Game folders · automatic scanning · fetch queue"
+    },
+    {
+     "id": "set-accounts",
+     "label": "Store accounts (connections) · API keys"
+    },
+    {
+     "id": "set-hours",
+     "label": "Hours from other launchers · League playtime"
+    },
+    {
+     "id": "set-saves",
+     "label": "Save-game snapshots"
+    },
+    {
+     "id": "set-notify",
+     "label": "Notifications · Discord"
+    },
+    {
+     "id": "set-gaming",
+     "label": "While gaming"
+    },
+    {
+     "id": "set-hotkeys",
+     "label": "Global hotkeys"
+    },
+    {
+     "id": "set-couch",
+     "label": "Couch mode · This PC (handheld)"
+    },
+    {
+     "id": "set-screen-sound",
+     "label": "Which screen and speakers couch uses (new in v3.60.0)"
+    },
+    {
+     "id": "set-backup",
+     "label": "Backup & restore"
+    },
+    {
+     "id": "set-updates",
+     "label": "Updates · start with Windows · about"
+    },
+    {
+     "id": "set-cleanup",
+     "label": "Couldn't match · not interested · not games · your lists"
+    }
+   ]
+  },
+  {
+   "id": "sys",
+   "label": "Always there",
+   "items": [
+    {
+     "id": "sys-progress",
+     "label": "Scan / sync progress"
+    },
+    {
+     "id": "sys-toasts",
+     "label": "Notices (toasts)"
+    },
+    {
+     "id": "sys-now-playing",
+     "label": "Now playing — the running game, stop it"
+    },
+    {
+     "id": "sys-battery",
+     "label": "Battery + clock"
+    },
+    {
+     "id": "sys-power",
+     "label": "Sleep · restart · shut down the PC (new in v3.60.0)"
+    },
+    {
+     "id": "sys-exit",
+     "label": "Leave couch for the desktop"
+    }
+   ]
+  }
+ ]
+}
